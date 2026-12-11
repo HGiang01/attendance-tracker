@@ -1,0 +1,21 @@
+# Repository Guidelines
+
+## Project Structure
+
+The root `README.md` identifies the attendance-tracker project. The repository is at its initial commit, with no application source, tests, or assets yet. When introducing an application, follow the conventions of the chosen framework and document where contributors can find the entry point, tests, and any static assets.
+
+## Build, Test, and Development Commands
+
+There are currently no build, test, or local startup commands. When adding tooling, update `README.md` with the prerequisites, dependency installation steps, and exact commands contributors should run from the repository root. Explain what each command does and list any required environment variables by name, using placeholders for secrets.
+
+## Coding Style and Naming
+
+Use descriptive file and symbol names that reflect their purpose. Match adjacent files once a pattern exists. If you introduce a language or framework, use its standard naming and indentation conventions. Document any formatter or linter alongside the commands for running it.
+
+## Testing
+
+The repository has no test framework, test naming convention, or coverage threshold yet. When adding behavior, add tests for the expected result and relevant edge cases. Follow the chosen framework’s test discovery conventions and document how to run the suite. For documentation-only changes, review the rendered Markdown and run `git diff --check HEAD` for whitespace errors after staging any new files.
+
+## Commits and Pull Requests
+
+The Git history contains only `first commit`. For future commits, use a short, descriptive subject such as `Document local setup`. In pull requests, summarize what changed and why, describe how you verified it, and link a related issue when one exists. Include screenshots when the change affects a user-facing screen. Using .agents/skills/clean-commit/SKILL.md for commit.
