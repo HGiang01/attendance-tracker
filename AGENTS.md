@@ -19,3 +19,7 @@ The repository has no test framework, test naming convention, or coverage thresh
 ## Commits and Pull Requests
 
 The Git history contains only `first commit`. For future commits, use a short, descriptive subject such as `Document local setup`. In pull requests, summarize what changed and why, describe how you verified it, and link a related issue when one exists. Include screenshots when the change affects a user-facing screen. Using .agents/skills/clean-commit/SKILL.md for commit.
+
+## Personal Skill and Corrections
+
+Use the `my-dev` skill for any coding task. When I correct your code or say I fixed it, follow that skill to record the lesson. Put project-specific rules in the project's root AGENTS.md, not in this file or the skill.
