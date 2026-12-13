@@ -38,4 +38,4 @@ out/
 
 application.yaml
 
-src/main/resources/db/migration/
+src/main/resources/db/migration/**
