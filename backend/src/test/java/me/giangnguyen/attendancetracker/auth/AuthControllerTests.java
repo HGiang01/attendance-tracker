@@ -1,0 +1,91 @@
+package me.giangnguyen.attendancetracker.auth;
+
+import me.giangnguyen.attendancetracker.auth.dto.LoginRequest;
+import me.giangnguyen.attendancetracker.auth.dto.LoginResponse;
+import me.giangnguyen.attendancetracker.auth.dto.SignupRequest;
+import me.giangnguyen.attendancetracker.auth.exception.InvalidCredentialsException;
+import me.giangnguyen.attendancetracker.user.exception.InactiveUserException;
+import me.giangnguyen.attendancetracker.common.exception.GlobalExceptionHandler;
+import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+class AuthControllerTests {
+    private final AuthService service = mock(AuthService.class);
+    private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new AuthController(service))
+            .setControllerAdvice(new GlobalExceptionHandler()).build();
+
+    private static final String SIGNUP_FORM = """
+                {"full_name":"An","citizen_id":"012345678901","password":"secret","email":"an@example.com",
+                 "position_id":"a5000000-0000-4000-8000-000000000003",
+                 "manager_id":"a5000000-0000-4000-8000-000000000001","default_work_mode":"FIELD",
+                 "default_project_id":"a5000000-0000-4000-8000-000000000002"}
+                """;
+
+    @Test
+    void hidesDatabaseDetailsOnSignupConflict() throws Exception {
+        doThrow(new DataIntegrityViolationException("internal SQL details")).when(service).signup(any());
+
+        mvc.perform(post("/api/v1/auth/signup").contentType(MediaType.APPLICATION_JSON).content(SIGNUP_FORM))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("DATA_CONFLICT"))
+                .andExpect(jsonPath("$.detail").value("Unable to save the supplied data"));
+    }
+
+    @Test
+    void acceptsSignupFormAndRejectsMissingFields() throws Exception {
+        mvc.perform(post("/api/v1/auth/signup").contentType(MediaType.APPLICATION_JSON).content(SIGNUP_FORM))
+                .andExpect(status().isCreated());
+
+        for (String field : new String[]{"position_id", "manager_id", "default_project_id"}) {
+            String incomplete = SIGNUP_FORM.replace(field, "missing");
+            mvc.perform(post("/api/v1/auth/signup").contentType(MediaType.APPLICATION_JSON).content(incomplete))
+                    .andExpect(status().isBadRequest());
+        }
+
+        mvc.perform(post("/api/v1/auth/signup").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest());
+        verify(service).signup(any(SignupRequest.class));
+    }
+
+    @Test
+    void distinguishesInvalidCredentialsFromInactiveAccounts() throws Exception {
+        when(service.login(any())).thenThrow(new InvalidCredentialsException(), new InactiveUserException());
+        String body = """
+                {"account":"an@example.com","password":"secret"}
+                """;
+
+        mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.errorCode").value("INVALID_CREDENTIALS"))
+                .andExpect(header().doesNotExist("Set-Cookie"));
+
+        mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("USER_INACTIVE"))
+                .andExpect(header().doesNotExist("Set-Cookie"));
+    }
+
+    @Test
+    void returnsAccessTokenAndSetsPrivateRefreshCookie() throws Exception {
+        when(service.login(new LoginRequest("012345678901", "secret"))).thenReturn(new LoginResponse("access", "refresh"));
+        mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content("""
+                {"account":"012345678901","password":"secret"}
+                """)).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.access_token").value("access"))
+                .andExpect(jsonPath("$.refresh_token").doesNotExist())
+                .andExpect(cookie().value("refresh_token", "refresh"))
+                .andExpect(cookie().httpOnly("refresh_token", true))
+                .andExpect(cookie().secure("refresh_token", true))
+                .andExpect(cookie().path("refresh_token", "/api/v1/auth"))
+                .andExpect(cookie().maxAge("refresh_token", 2592000))
+                .andExpect(header().string("Set-Cookie", org.hamcrest.Matchers.containsString("SameSite=Strict")));
+    }
+}

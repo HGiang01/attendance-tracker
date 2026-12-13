@@ -1,0 +1,128 @@
+package me.giangnguyen.attendancetracker.auth;
+
+import me.giangnguyen.attendancetracker.auth.dto.LoginRequest;
+import me.giangnguyen.attendancetracker.auth.token.TokenService;
+import me.giangnguyen.attendancetracker.auth.dto.SignupRequest;
+import me.giangnguyen.attendancetracker.auth.exception.DuplicateAccountException;
+import me.giangnguyen.attendancetracker.auth.exception.InvalidCredentialsException;
+import me.giangnguyen.attendancetracker.auth.exception.InvalidSignupException;
+import me.giangnguyen.attendancetracker.user.User;
+import me.giangnguyen.attendancetracker.user.UserRepository;
+import me.giangnguyen.attendancetracker.user.UserService;
+import me.giangnguyen.attendancetracker.user.exception.InactiveUserException;
+import me.giangnguyen.attendancetracker.auth.token.RefreshTokenRepository;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import me.giangnguyen.attendancetracker.user.Position;
+import me.giangnguyen.attendancetracker.user.PositionRepository;
+import me.giangnguyen.attendancetracker.project.Project;
+import me.giangnguyen.attendancetracker.project.ProjectRepository;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+
+import java.time.OffsetDateTime;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+class AuthServiceTests {
+    private final UserRepository users = mock(UserRepository.class);
+    private final RefreshTokenRepository refreshTokens = mock(RefreshTokenRepository.class);
+    private final TokenService tokens = spy(new TokenService(null, new BCryptPasswordEncoder(4), refreshTokens));
+    private final ProjectRepository projects = mock(ProjectRepository.class);
+    private final PositionRepository positions = mock(PositionRepository.class);
+    private final UserService userService = new UserService(users, projects, positions);
+    private final AuthService service = new AuthService(userService, users, tokens);
+    private final SignupRequest signup = new SignupRequest("An", "secret", "012345678901", "An@example.com",
+            UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), SignupRequest.WorkMode.OFFICE);
+
+    @Test
+    void normalizesEmailAndHashesPasswordBeforeInsert() {
+        Position position = new Position();
+        when(positions.findById(signup.positionId())).thenReturn(Optional.of(position));
+        User manager = new User();
+        Project project = new Project();
+        project.setWorkMode("OFFICE");
+        when(users.findById(signup.managerId())).thenReturn(Optional.of(manager));
+        when(projects.findById(signup.defaultProjectId())).thenReturn(Optional.of(project));
+
+        service.signup(signup);
+
+        var saved = ArgumentCaptor.forClass(User.class);
+        verify(users).save(saved.capture());
+        User user = saved.getValue();
+        assertEquals("an@example.com", user.getEmail());
+        assertTrue(tokens.matchesPassword("secret", user.getPasswordHash()));
+        assertSame(manager, user.getManager());
+        assertSame(position, user.getPositions());
+        assertSame(project, user.getDefaultProject());
+        assertFalse(user.getIsActive());
+    }
+
+    @Test
+    void rejectsMissingManagerProjectOrPosition() {
+        assertThrows(InvalidSignupException.class, () -> service.signup(signup));
+
+        when(users.findById(signup.managerId())).thenReturn(Optional.of(new User()));
+        assertThrows(InvalidSignupException.class, () -> service.signup(signup));
+        verify(projects).findById(signup.defaultProjectId());
+
+        when(projects.findById(signup.defaultProjectId())).thenReturn(Optional.of(new Project()));
+        assertThrows(InvalidSignupException.class, () -> service.signup(signup));
+        verify(positions).findById(signup.positionId());
+        verify(users, never()).save(any());
+    }
+
+    @Test
+    void rejectsDuplicateAccount() {
+        when(users.existsByEmailOrCitizenId("an@example.com", signup.citizenId())).thenReturn(true);
+        assertThrows(DuplicateAccountException.class, () -> service.signup(signup));
+        verify(users, never()).save(any());
+    }
+
+    @Test
+    void hashesRefreshTokensAsSha256Hex() {
+        String expected = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+        assertEquals(expected, tokens.hashRefreshToken("abc"));
+    }
+
+    @Test
+    void rotatesTokenAcrossEmailAndCitizenIdLogins() {
+        User user = account(true);
+        doReturn("access").when(tokens).generateToken(user.getId(), "EMPLOYEE");
+
+        var response = service.login(new LoginRequest(signup.email(), "secret"));
+        assertEquals("access", response.accessToken());
+        var first = response.refreshToken();
+        var next = service.login(new LoginRequest(signup.citizenId(), "secret")).refreshToken();
+        assertNotEquals(first, next);
+        assertTrue(first.matches("[A-Za-z0-9_-]{43}"));
+
+        String firstHash = tokens.hashRefreshToken(first);
+        String nextHash = tokens.hashRefreshToken(next);
+
+        verify(refreshTokens).replace(eq(user.getId()), eq(firstHash), any(OffsetDateTime.class));
+        verify(refreshTokens).replace(eq(user.getId()), eq(nextHash), any(OffsetDateTime.class));
+    }
+
+    @Test
+    void deniesUnknownWrongPasswordAndInactiveAccounts() {
+        account(false);
+        assertThrows(InvalidCredentialsException.class, () -> service.login(new LoginRequest("unknown", "secret")));
+        assertThrows(InvalidCredentialsException.class, () -> service.login(new LoginRequest(signup.email(), "bad")));
+        assertThrows(InactiveUserException.class, () -> service.login(new LoginRequest(signup.email(), "secret")));
+        verifyNoInteractions(refreshTokens);
+    }
+
+    private User account(boolean active) {
+        User user = new User();
+        user.setId(UUID.randomUUID());
+        user.setIsActive(active);
+        user.setRole("EMPLOYEE");
+        user.setPasswordHash(tokens.hashPassword("secret"));
+        when(users.findByAccount("an@example.com")).thenReturn(Optional.of(user));
+        when(users.findByAccount(signup.citizenId())).thenReturn(Optional.of(user));
+        return user;
+    }
+}

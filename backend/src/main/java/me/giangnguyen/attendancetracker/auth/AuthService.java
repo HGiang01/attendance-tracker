@@ -1,0 +1,69 @@
+package me.giangnguyen.attendancetracker.auth;
+
+import lombok.RequiredArgsConstructor;
+import me.giangnguyen.attendancetracker.auth.dto.LoginRequest;
+import me.giangnguyen.attendancetracker.auth.token.TokenService;
+import me.giangnguyen.attendancetracker.auth.dto.LoginResponse;
+import me.giangnguyen.attendancetracker.auth.dto.SignupRequest;
+import me.giangnguyen.attendancetracker.auth.exception.InvalidCredentialsException;
+import me.giangnguyen.attendancetracker.auth.exception.InvalidSignupException;
+import me.giangnguyen.attendancetracker.user.User;
+import me.giangnguyen.attendancetracker.user.UserRepository;
+import me.giangnguyen.attendancetracker.user.UserService;
+import me.giangnguyen.attendancetracker.user.exception.InactiveUserException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
+
+@Service
+@RequiredArgsConstructor
+public class AuthService {
+    private final UserService userService;
+    private final UserRepository userRepository;
+    private final TokenService tokenService;
+
+    public void signup(SignupRequest request) {
+        if (exceedsBcryptLimit(request.password())) {
+            throw new InvalidSignupException();
+        }
+
+        String passwordHash = tokenService.hashPassword(request.password());
+        userService.createInactiveUser(request, passwordHash);
+    }
+
+    @Transactional
+    public LoginResponse login(LoginRequest request) {
+        String account = request.account().strip().toLowerCase(Locale.ROOT);
+        User user = userRepository.findByAccount(account)
+                .orElseThrow(InvalidCredentialsException::new);
+
+        verifyCredentials(user, request.password());
+
+        String accessToken = tokenService.generateToken(user.getId(), user.getRole());
+        String refreshToken = tokenService.issueRefreshToken(user.getId());
+
+        return new LoginResponse(accessToken, refreshToken);
+    }
+
+    // Report inactive status only after the password has been verified.
+    private void verifyCredentials(User user, String password) {
+        if (exceedsBcryptLimit(password)) {
+            throw new InvalidCredentialsException();
+        }
+
+        boolean matches = tokenService.matchesPassword(password, user.getPasswordHash());
+        if (!matches) {
+            throw new InvalidCredentialsException();
+        }
+
+        if (!Boolean.TRUE.equals(user.getIsActive())) {
+            throw new InactiveUserException();
+        }
+    }
+
+    private boolean exceedsBcryptLimit(String password) {
+        return password.getBytes(StandardCharsets.UTF_8).length > 72;
+    }
+}
