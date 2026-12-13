@@ -8,6 +8,10 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface UserRepository extends JpaRepository<User, UUID> {
+    Optional<User> findByEmail(String email);
+
+    Optional<User> findByCitizenId(String citizenId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<User> findForUpdateById(UUID userId);
 }

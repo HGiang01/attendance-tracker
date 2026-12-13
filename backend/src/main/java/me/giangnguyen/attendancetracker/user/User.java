@@ -28,6 +28,9 @@ public class User {
     @Column(name = "email", nullable = false, length = Integer.MAX_VALUE)
     private String email;
 
+    @Column(name = "password_hash")
+    private String passwordHash;
+
     @NotNull
     @Column(name = "citizen_id", nullable = false, length = Integer.MAX_VALUE)
     private String citizenId;
@@ -37,9 +40,11 @@ public class User {
 
     @NotNull
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "position_id")
     private Position positions;
 
     @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "manager_id")
     private User users;
 
     @NotNull
@@ -49,6 +54,7 @@ public class User {
 
     @NotNull
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "default_project_id")
     private Project projects;
 
     @NotNull
