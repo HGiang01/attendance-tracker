@@ -37,7 +37,11 @@ public class Project {
 
     @NotNull
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "shift_id")
     private Shift shifts;
+
+    @Column(name = "work_mode", nullable = false)
+    private String workMode;
 
     @NotNull
     @Column(name = "location", nullable = false, length = Integer.MAX_VALUE)

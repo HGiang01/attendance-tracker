@@ -4,6 +4,7 @@ import me.giangnguyen.attendancetracker.common.exception.GlobalExceptionHandler;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import me.giangnguyen.attendancetracker.project.ProjectRepository;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -45,7 +46,8 @@ class UserControllerTests {
         user.setCreatedAt(CREATED_AT);
         user.setUpdatedAt(UPDATED_AT);
 
-        mockMvc = MockMvcBuilders.standaloneSetup(new UserController(new UserService(userRepository)))
+        var service = new UserService(userRepository, mock(ProjectRepository.class), mock(PositionRepository.class));
+        mockMvc = MockMvcBuilders.standaloneSetup(new UserController(service))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .build();
@@ -66,7 +68,7 @@ class UserControllerTests {
         user.setPositions(position);
         User manager = new User();
         manager.setId(UUID.randomUUID());
-        user.setUsers(manager);
+        user.setManager(manager);
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
 
         mockMvc.perform(get(PROFILE_URL))

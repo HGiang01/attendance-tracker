@@ -1,20 +1,57 @@
 package me.giangnguyen.attendancetracker.user;
 
-import lombok.RequiredArgsConstructor;
-import me.giangnguyen.attendancetracker.user.dto.GetMeResponse;
-import me.giangnguyen.attendancetracker.user.dto.UpdateProfileRequest;
-import me.giangnguyen.attendancetracker.user.exception.InactiveUserException;
-import me.giangnguyen.attendancetracker.user.exception.UserNotFoundException;
+import java.util.Locale;
+import java.util.UUID;
+
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import me.giangnguyen.attendancetracker.project.Project;
+import me.giangnguyen.attendancetracker.project.ProjectRepository;
+import me.giangnguyen.attendancetracker.auth.dto.SignupRequest;
+import me.giangnguyen.attendancetracker.auth.exception.DuplicateAccountException;
+import me.giangnguyen.attendancetracker.auth.exception.InvalidSignupException;
+import me.giangnguyen.attendancetracker.user.dto.GetMeResponse;
+import me.giangnguyen.attendancetracker.user.dto.UpdateProfileRequest;
+import me.giangnguyen.attendancetracker.user.exception.InactiveUserException;
+import me.giangnguyen.attendancetracker.user.exception.UserNotFoundException;
 
 @Service
 @RequiredArgsConstructor
 public class UserService {
     private final UserRepository userRepository;
+    private final ProjectRepository projectRepository;
+    private final PositionRepository positionRepository;
+
+    @Transactional
+    public void createInactiveUser(SignupRequest request, String passwordHash) {
+        String email = request.email().strip().toLowerCase(Locale.ROOT);
+        if (userRepository.existsByEmailOrCitizenId(email, request.citizenId())) {
+            throw new DuplicateAccountException();
+        }
+
+        User manager = userRepository.findById(request.managerId())
+                .orElseThrow(InvalidSignupException::new);
+        Project project = projectRepository.findById(request.defaultProjectId())
+                .orElseThrow(InvalidSignupException::new);
+        Position position = positionRepository.findById(request.positionId())
+                .orElseThrow(InvalidSignupException::new);
+
+        User user = new User();
+        user.setFullName(request.fullName().strip());
+        user.setEmail(email);
+        user.setCitizenId(request.citizenId());
+        user.setPasswordHash(passwordHash);
+        user.setManager(manager);
+        user.setPositions(position);
+        user.setDefaultProject(project);
+        user.setRole("FIELD".equals(project.getWorkMode()) ? "FIELD_WORKER" : "EMPLOYEE");
+        user.setIsActive(false);
+
+        userRepository.save(user);
+    }
 
     @Transactional(readOnly = true)
     public GetMeResponse getMe(UUID userId) {
@@ -48,7 +85,7 @@ public class UserService {
 
     private GetMeResponse toProfileResponse(User user) {
         Position position = user.getPositions();
-        User manager = user.getUsers();
+        User manager = user.getManager();
         return new GetMeResponse(
                 user.getId(),
                 user.getFullName(),
