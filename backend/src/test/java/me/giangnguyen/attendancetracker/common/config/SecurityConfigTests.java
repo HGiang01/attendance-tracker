@@ -1,5 +1,8 @@
 package me.giangnguyen.attendancetracker.common.config;
 
+import jakarta.servlet.DispatcherType;
+import org.springframework.http.ResponseEntity;
+
 import me.giangnguyen.attendancetracker.auth.token.TokenService;
 import me.giangnguyen.attendancetracker.auth.token.RefreshTokenRepository;
 import static org.mockito.Mockito.mock;
@@ -45,6 +48,11 @@ class SecurityConfigTests {
     @EnableWebMvc
     @RestController
     static class Endpoints {
+        @GetMapping("/error")
+        ResponseEntity<Void> error() {
+            return ResponseEntity.badRequest().build();
+        }
+
         @GetMapping("/api/**")
         String endpoint(@AuthenticationPrincipal UUID id) {
             return String.valueOf(id);
@@ -63,6 +71,16 @@ class SecurityConfigTests {
             when(decoder.decode(role)).thenReturn(Jwt.withTokenValue(role).header("alg", "HS256")
                     .subject(id.toString()).claim("role", role).build());
         }
+    }
+
+    @Test
+    void preservesInternalErrorsWhileProtectingDirectRequests() throws Exception {
+        mvc.perform(get("/error").with(request -> {
+            request.setDispatcherType(DispatcherType.ERROR);
+            return request;
+        })).andExpect(status().isBadRequest());
+
+        mvc.perform(get("/error")).andExpect(status().isUnauthorized());
     }
 
     @Test

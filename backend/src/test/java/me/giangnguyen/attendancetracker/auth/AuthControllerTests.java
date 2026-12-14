@@ -29,6 +29,19 @@ class AuthControllerTests {
                 """;
 
     @Test
+    void rejectsMissingBodyAndMalformedJson() throws Exception {
+        mvc.perform(post("/api/v1/auth/login"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("INVALID_REQUEST_BODY"))
+                .andExpect(jsonPath("$.detail").value("Request body is missing or invalid"));
+
+        mvc.perform(post("/api/v1/auth/signup").contentType(MediaType.APPLICATION_JSON).content("{"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("INVALID_REQUEST_BODY"));
+        verifyNoInteractions(service);
+    }
+
+    @Test
     void hidesDatabaseDetailsOnSignupConflict() throws Exception {
         doThrow(new DataIntegrityViolationException("internal SQL details")).when(service).signup(any());
 
