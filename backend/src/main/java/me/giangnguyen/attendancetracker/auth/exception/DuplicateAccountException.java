@@ -5,6 +5,6 @@ import org.springframework.http.HttpStatus;
 
 public class DuplicateAccountException extends ApplicationException {
     public DuplicateAccountException() {
-        super(HttpStatus.CONFLICT, "ACCOUNT_EXISTS", "Email or citizen ID already registered");
+        super(HttpStatus.CONFLICT, "ACCOUNT_EXISTS", "Email, citizen ID or phone number already in use by an active account");
     }
 }

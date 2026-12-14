@@ -34,7 +34,7 @@ class AuthServiceTests {
     private final PositionRepository positions = mock(PositionRepository.class);
     private final UserService userService = new UserService(users, projects, positions);
     private final AuthService service = new AuthService(userService, users, tokens);
-    private final SignupRequest signup = new SignupRequest("An", "secret", "012345678901", "An@example.com",
+    private final SignupRequest signup = new SignupRequest("An", "secret", "012345678901", "An@example.com", "0912345678",
             UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), SignupRequest.WorkMode.OFFICE);
 
     @Test
@@ -53,6 +53,7 @@ class AuthServiceTests {
         verify(users).save(saved.capture());
         User user = saved.getValue();
         assertEquals("an@example.com", user.getEmail());
+        assertEquals("0912345678", user.getPhoneNumber());
         assertTrue(tokens.matchesPassword("secret", user.getPasswordHash()));
         assertSame(manager, user.getManager());
         assertSame(position, user.getPositions());
@@ -76,7 +77,7 @@ class AuthServiceTests {
 
     @Test
     void rejectsDuplicateAccount() {
-        when(users.existsByEmailOrCitizenId("an@example.com", signup.citizenId())).thenReturn(true);
+        when(users.existsActiveAccount("an@example.com", signup.citizenId(), signup.phoneNumber())).thenReturn(true);
         assertThrows(DuplicateAccountException.class, () -> service.signup(signup));
         verify(users, never()).save(any());
     }

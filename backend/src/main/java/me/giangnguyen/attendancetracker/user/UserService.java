@@ -28,7 +28,7 @@ public class UserService {
     @Transactional
     public void createInactiveUser(SignupRequest request, String passwordHash) {
         String email = request.email().strip().toLowerCase(Locale.ROOT);
-        if (userRepository.existsByEmailOrCitizenId(email, request.citizenId())) {
+        if (userRepository.existsActiveAccount(email, request.citizenId(), request.phoneNumber())) {
             throw new DuplicateAccountException();
         }
 
@@ -43,6 +43,7 @@ public class UserService {
         user.setFullName(request.fullName().strip());
         user.setEmail(email);
         user.setCitizenId(request.citizenId());
+        user.setPhoneNumber(request.phoneNumber());
         user.setPasswordHash(passwordHash);
         user.setManager(manager);
         user.setPositions(position);

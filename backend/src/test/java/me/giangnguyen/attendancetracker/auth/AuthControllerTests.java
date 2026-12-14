@@ -55,6 +55,18 @@ class AuthControllerTests {
     }
 
     @Test
+    void validatesOptionalSignupPhone() throws Exception {
+        String form = SIGNUP_FORM.replace("{", "{\"phone_number\":\"+84912345678\",");
+        mvc.perform(post("/api/v1/auth/signup").contentType(MediaType.APPLICATION_JSON).content(form))
+                .andExpect(status().isCreated());
+        verify(service).signup(argThat(request -> "+84912345678".equals(request.phoneNumber())));
+
+        mvc.perform(post("/api/v1/auth/signup").contentType(MediaType.APPLICATION_JSON)
+                        .content(form.replace("+84912345678", "123")))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void distinguishesInvalidCredentialsFromInactiveAccounts() throws Exception {
         when(service.login(any())).thenThrow(new InvalidCredentialsException(), new InactiveUserException());
         String body = """
