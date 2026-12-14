@@ -1,0 +1,48 @@
+import i18n from "i18next"
+import LanguageDetector from "i18next-browser-languagedetector"
+import { initReactI18next } from "react-i18next"
+import viCommon from "@/locales/vi/common.json"
+import viAuth from "@/locales/vi/auth.json"
+import viIntroduction from "@/locales/vi/introduction.json"
+import viAttendance from "@/locales/vi/attendance.json"
+import viEmployee from "@/locales/vi/employee.json"
+import enCommon from "@/locales/en/common.json"
+import enAuth from "@/locales/en/auth.json"
+import enIntroduction from "@/locales/en/introduction.json"
+import enAttendance from "@/locales/en/attendance.json"
+import enEmployee from "@/locales/en/employee.json"
+
+const vi = {
+  common: viCommon,
+  auth: viAuth,
+  introduction: viIntroduction,
+  attendance: viAttendance,
+  employee: viEmployee,
+}
+
+const en = {
+  common: enCommon,
+  auth: enAuth,
+  introduction: enIntroduction,
+  attendance: enAttendance,
+  employee: enEmployee,
+} satisfies typeof vi
+
+export const resources = { vi, en }
+
+i18n.on("languageChanged", (language) => {
+  document.documentElement.lang = language
+})
+
+void i18n
+  .use(LanguageDetector)
+  .use(initReactI18next)
+  .init({
+    resources,
+    ns: Object.keys(vi),
+    defaultNS: "common",
+    supportedLngs: Object.keys(resources),
+    fallbackLng: "vi",
+    detection: { order: ["localStorage"], caches: ["localStorage"] },
+    interpolation: { escapeValue: false },
+  })
