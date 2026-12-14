@@ -1,5 +1,40 @@
 # Frontend (React, shadcn/ui)
 
+## Structure (feature-based) React + shadcn/ui
+
+```
+frontend/src/
+├── app/                     # router, providers, layouts
+├── components/
+│   ├── ui/                  # shadcn primitives (generated, do not hand-edit)
+│   └── shared/              # app-wide reusable components
+├── features/
+│   └── <feature>/
+│       ├── api/             # API calls + query/mutation hooks
+│       ├── components/      # feature-only components
+│       ├── hooks/
+│       ├── schemas.ts       # zod schemas + inferred types
+│       ├── types.ts
+│       └── index.ts         # public API of the feature
+├── pages/                   # thin route components, composition only
+├── hooks/                   # generic hooks
+├── lib/                     # utils.ts (cn), api client, constants
+└── main.tsx
+```
+
 ## Preferences
+- Keep pages thin: read route params, pick a layout and compose feature components. Business logic lives in `features/`.
+- No cross-feature imports; combine features in `pages/`. Import features only via their `index.ts`.
+- Dependency flow: `app -> pages -> features -> components/hooks/lib`. Never upward.
+- Add shadcn components via the shadcn CLI (with pnpm). To customize, wrap in `components/shared/`; do not edit `components/ui/`.
+- Use `cn()` from `@/lib/utils` and the `@/` alias. No `../../..` imports.
+- Naming: components `PascalCase.tsx`, hooks `useXxx.ts`, others `kebab-case.ts`.
+- Page naming: `<Entity><View>Page.tsx` (e.g. `ProductListPage.tsx`, `ProductDetailPage.tsx`). Group by domain when `pages/` grows (`pages/product/`).
+- URL paths use kebab-case (`/forgot-password`).
 
 ## Lessons
+- When creating or renaming application components, match the filename to the PascalCase component name instead of using kebab-case.
+- When an API is unavailable, isolate mock data and interactions in the feature instead of inventing a backend contract or completing every dependent flow.
+- When running frontend tests, track the processes you start, stop them in a finally block even on failure or cancellation, and verify they exited and released their ports instead of leaving them running. Preserve pre-existing processes.
+- When naming a page and its feature, use their purpose (IntroductionPage, introduction) instead of assuming the root route should be named HomePage.
+- When styling a header logo, align the visible artwork with adjacent text, account for uneven image padding, and verify contrast in both themes instead of placing it on a fixed white tile.
