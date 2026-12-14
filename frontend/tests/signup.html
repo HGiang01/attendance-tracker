@@ -1,0 +1,89 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Signup smoke test</title>
+<pre id="results"></pre>
+<script type="module">
+  const results = document.querySelector("#results")
+  for (const width of [327, 1280]) {
+    const frame = document.createElement("iframe")
+    frame.width = width
+    frame.height = 1000
+    frame.src = "/signup"
+    frame.onload = async () => {
+      const doc = frame.contentDocument
+      await doc.fonts.ready
+      const get = (selector) => doc.querySelector(selector)
+      function check(condition, message) {
+        results.textContent +=
+          (condition ? "PASS " : "FAIL ") + width + " " + message + "\n"
+      }
+      check(doc.documentElement.scrollWidth <= width, "no horizontal overflow")
+      check(
+        (get("#fullName").getBoundingClientRect().top ===
+          get("#identity")
+            .closest("[data-slot=input-group]")
+            .getBoundingClientRect().top) ===
+          width > 640,
+        "responsive columns"
+      )
+      get('[value="FIELD"]').click()
+      check(get('[value="FIELD"]').checked, "field mode")
+      const payload = new FormData(get("form"))
+      check(
+        ["full_name", "password", "citizen_id", "email", "phone_number"].every(
+          (name) => payload.has(name)
+        ) && payload.get("default_work_mode") === "FIELD",
+        "signup field names"
+      )
+      check(
+        ["position_id", "manager_id", "default_project_id"].every((name) =>
+          /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(payload.get(name))
+        ),
+        "assignment UUIDs"
+      )
+      get('[aria-label="Hiện mật khẩu"],[aria-label="Show password"]').click()
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      check(get("#password").type === "text", "show password")
+      get("#identity").value = "123"
+      check(!get("#identity").checkValidity(), "reject short ID")
+      get("#identity").value = "012345678901"
+      check(
+        get("#identity").checkValidity() && get("#phone").checkValidity(),
+        "leading zero and optional phone"
+      )
+      get('header a[href="/"]').click()
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      check(
+        doc.location.pathname === "/" &&
+          doc
+            .querySelector("main p")
+            ?.textContent.includes("GIS"),
+        "introduction"
+      )
+      check(doc.documentElement.scrollWidth <= width, "introduction page fits")
+      get('a[href="/signup"]').click()
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      check(
+        doc.location.pathname === "/signup" && !!get("#fullName"),
+        "return to signup"
+      )
+      const wait = () => new Promise((resolve) => setTimeout(resolve, 250))
+      const initial = doc.documentElement.lang
+      const next = initial === "vi" ? "en" : "vi"
+      async function switchTo(language) {
+        get("header button").click()
+        await wait()
+        get(`[role="menuitemradio"][lang="${language}"]`)?.click()
+        await wait()
+      }
+      get("#fullName").value = "Test"
+      await switchTo(next)
+      check(doc.documentElement.lang === next && doc.title.startsWith(next === "en" ? "Sign up" : "Đăng ký"), "translated title")
+      check(get("#fullName").value === "Test" && doc.documentElement.scrollWidth <= width, "form preserved and fits")
+      check(localStorage.getItem("i18nextLng") === next, "language saved")
+      await switchTo(initial)
+      check(doc.documentElement.lang === initial, "original language restored")
+    }
+    document.body.append(frame)
+  }
+</script>
