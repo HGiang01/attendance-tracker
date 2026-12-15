@@ -5,10 +5,9 @@ import { SignupForm } from "@/features/auth"
 export function SignupPage() {
   const { t } = useTranslation("auth", { keyPrefix: "signup" })
   return (
-    <main className="mx-auto flex min-h-svh w-full max-w-2xl flex-col justify-center gap-4 px-3 py-5 sm:px-6 sm:py-8">
+    <main className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col gap-3 px-3 py-3 sm:gap-5 sm:px-6 sm:py-5">
       <title>{`${t("title")} | DiG Trần Vương`}</title>
       <SiteHeader />
-      <h1 className="sr-only">{t("title")}</h1>
       <SignupForm />
     </main>
   )

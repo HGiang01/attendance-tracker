@@ -10,7 +10,7 @@ import {
   MapPin,
   Phone,
 } from "lucide-react"
-import { toast } from "sonner"
+import { toast } from "@/components/ui/sonner"
 import { Button } from "@/components/ui/button"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
@@ -187,7 +187,7 @@ export function SignupForm() {
   return (
     <form
       aria-label={t("title")}
-      className="flex flex-col gap-4 rounded-xl border bg-card p-4 text-card-foreground shadow-sm sm:p-6"
+      className="my-auto flex min-h-[min(56rem,calc(100dvh-8rem))] flex-col justify-evenly gap-4 rounded-xl border bg-card p-4 text-card-foreground shadow-sm sm:p-6"
       onSubmit={async (event) => {
         event.preventDefault()
         if (pending) return
@@ -210,7 +210,11 @@ export function SignupForm() {
         }
       }}
     >
-      <fieldset disabled={pending} className="flex min-w-0 flex-col gap-4">
+      <h1 className="text-2xl font-semibold">{t("title")}</h1>
+      <fieldset
+        inert={pending}
+        className="flex min-w-0 grow flex-col justify-evenly gap-4"
+      >
         <WorkMode />
         <Separator />
         <PersonalInfo />
@@ -242,7 +246,12 @@ export function SignupForm() {
           </FieldGroup>
         </fieldset>
       </fieldset>
-      <Button type="submit" disabled={pending} size="lg" className="h-11">
+      <Button
+        type="submit"
+        aria-disabled={pending}
+        size="lg"
+        className="h-11 translate-y-0!"
+      >
         {pending ? t("pending") : t("submit")}
       </Button>
     </form>
