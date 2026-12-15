@@ -16,7 +16,7 @@ function response(data) {
 
 test("shows the problem title and detail", () => {
   assert.deepEqual(apiErrorToast(response(problem), "Check details"), {
-    title: problem.title,
+    message: problem.title,
     description: problem.detail,
   })
 })
@@ -24,7 +24,7 @@ test("shows the problem title and detail", () => {
 test("uses localized fallback for missing or malformed responses", () => {
   for (const error of [new Error(), response(null), response({ title: 1, detail: {} })]) {
     assert.deepEqual(apiErrorToast(error, "Try again"), {
-      title: "Try again",
+      message: "Try again",
       description: undefined,
     })
   }
