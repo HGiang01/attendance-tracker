@@ -1,4 +1,6 @@
 {
+  "back": "Back",
+  "forward": "Forward",
   "language": "Choose language",
   "attendance": "Attendance tracker"
 }
