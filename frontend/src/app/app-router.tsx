@@ -1,7 +1,7 @@
 import { BrowserRouter, Route, Routes } from "react-router"
-import { IntroductionPage } from "@/pages/IntroductionPage"
-import { SignupPage } from "@/pages/SignupPage"
-import { LoginPage } from "@/pages/LoginPage"
+import { IntroductionPage } from "@/pages/introduction-page"
+import { SignupPage } from "@/pages/signup-page"
+import { LoginPage } from "@/pages/login-page"
 
 export function AppRouter() {
   return (

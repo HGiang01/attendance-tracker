@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next"
-import { LanguageMenu } from "./LanguageMenu"
+import { LanguageMenu } from "./language-menu"
 import { Link } from "react-router"
-import { HistoryNavigation } from "./HistoryNavigation"
+import { HistoryNavigation } from "./history-navigation"
 import logo from "@/assets/logo-dig-tran-vuong.png"
 
 export function SiteHeader() {

@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next"
-import { SiteHeader } from "@/components/shared/SiteHeader"
+import { SiteHeader } from "@/components/shared/site-header"
 import { LoginForm } from "@/features/auth"
 
 export function LoginPage() {

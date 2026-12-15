@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next"
 import { ArrowRight } from "lucide-react"
 import { Link } from "react-router"
 import { Button } from "@/components/ui/button"
-import { TerrainIllustration } from "./TerrainIllustration"
+import { TerrainIllustration } from "./terrain-illustration"
 
 export function Introduction() {
   const { t } = useTranslation("introduction")

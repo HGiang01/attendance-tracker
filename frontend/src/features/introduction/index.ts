@@ -1,1 +1,1 @@
-export { Introduction } from "./components/Introduction"
+export { Introduction } from "./components/introduction"

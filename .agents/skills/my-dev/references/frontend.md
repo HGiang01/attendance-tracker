@@ -28,12 +28,12 @@ frontend/src/
 - Dependency flow: `app -> pages -> features -> components/hooks/lib`. Never upward.
 - Add shadcn components via the shadcn CLI (with pnpm). To customize, wrap in `components/shared/`; do not edit `components/ui/`.
 - Use `cn()` from `@/lib/utils` and the `@/` alias. No `../../..` imports.
-- Naming: components `PascalCase.tsx`, hooks `useXxx.ts`, others `kebab-case.ts`.
-- Page naming: `<Entity><View>Page.tsx` (e.g. `ProductListPage.tsx`, `ProductDetailPage.tsx`). Group by domain when `pages/` grows (`pages/product/`).
+- Naming: all source filenames use kebab-case, including components (`login-form.tsx`) and hooks (`use-xxx.ts`).
+- Page naming: `<entity>-<view>-page.tsx` (e.g. `product-list-page.tsx`, `product-detail-page.tsx`). Group by domain when `pages/` grows (`pages/product/`).
 - URL paths use kebab-case (`/forgot-password`).
 
 ## Lessons
-- When creating or renaming application components, match the filename to the PascalCase component name instead of using kebab-case.
+- When creating or renaming React files, use kebab-case filenames instead of matching symbol casing. Keep component names in PascalCase and hook names in camelCase.
 - When an API is unavailable, isolate mock data and interactions in the feature instead of inventing a backend contract or completing every dependent flow.
 - When running frontend tests, track the processes you start, stop them in a finally block even on failure or cancellation, and verify they exited and released their ports instead of leaving them running. Preserve pre-existing processes.
 - When naming a page and its feature, use their purpose (IntroductionPage, introduction) instead of assuming the root route should be named HomePage.
