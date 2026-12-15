@@ -5,9 +5,11 @@
 <script type="module">
   const results = document.querySelector("#results")
   for (const width of [327, 1280]) {
+    // Frames share the tab's history, so run navigation checks sequentially.
+    const { promise, resolve } = Promise.withResolvers()
     const frame = document.createElement("iframe")
     frame.width = width
-    frame.height = 1000
+    frame.height = width < 640 ? 568 : 720
     frame.src = "/signup"
     frame.onload = async () => {
       const doc = frame.contentDocument
@@ -18,6 +20,7 @@
           (condition ? "PASS " : "FAIL ") + width + " " + message + "\n"
       }
       check(doc.documentElement.scrollWidth <= width, "no horizontal overflow")
+      check(get("header").offsetHeight <= 54, "compact header")
       check(
         (get("#fullName").getBoundingClientRect().top ===
           get("#identity")
@@ -60,7 +63,9 @@
             ?.textContent.includes("GIS"),
         "introduction"
       )
-      check(doc.documentElement.scrollWidth <= width, "introduction page fits")
+      check(!get("header") && doc.documentElement.scrollHeight <= frame.height && doc.documentElement.scrollWidth <= width, "introduction page fits")
+      get('a[href="/login"]').click()
+      await new Promise((resolve) => setTimeout(resolve, 100))
       get('a[href="/signup"]').click()
       await new Promise((resolve) => setTimeout(resolve, 100))
       check(
@@ -71,7 +76,7 @@
       const initial = doc.documentElement.lang
       const next = initial === "vi" ? "en" : "vi"
       async function switchTo(language) {
-        get("header button").click()
+        get("header button[aria-haspopup]").click()
         await wait()
         get(`[role="menuitemradio"][lang="${language}"]`)?.click()
         await wait()
@@ -83,7 +88,16 @@
       check(localStorage.getItem("i18nextLng") === next, "language saved")
       await switchTo(initial)
       check(doc.documentElement.lang === initial, "original language restored")
+      get("header nav button:first-child").click()
+      await wait()
+      check(doc.location.pathname === "/login", "back to login")
+      get("header nav button:last-child").click()
+      await wait()
+      check(doc.location.pathname === "/signup", "forward to signup")
+      resolve()
     }
     document.body.append(frame)
+    await promise
+    frame.remove()
   }
 </script>

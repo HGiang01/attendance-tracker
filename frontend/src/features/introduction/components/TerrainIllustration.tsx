@@ -16,7 +16,7 @@ export function TerrainIllustration() {
     <svg
       aria-hidden="true"
       viewBox="0 0 520 370"
-      className="mx-auto w-full max-w-lg text-primary"
+      className="mx-auto h-full min-h-0 w-full max-w-lg text-primary [@media(max-height:500px)]:hidden"
     >
       <path
         d="M20 234 260 354 500 234 260 114Z"

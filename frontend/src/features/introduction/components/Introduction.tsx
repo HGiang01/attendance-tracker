@@ -7,21 +7,21 @@ import { TerrainIllustration } from "./TerrainIllustration"
 export function Introduction() {
   const { t } = useTranslation("introduction")
   return (
-    <main className="grid flex-1 content-center items-center gap-8 py-10 lg:grid-cols-2">
-      <div className="flex max-w-xl flex-col items-start gap-5">
-        <h1 className="text-4xl font-bold tracking-tight sm:text-6xl">
+    <main className="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] items-center justify-items-center gap-[3dvh] max-[500px]:gap-2 lg:grid-cols-2 lg:grid-rows-1 [@media(max-height:500px)]:grid-rows-1">
+      <div className="flex max-w-xl flex-col items-start gap-[clamp(0.5rem,2.5dvh,1.25rem)]">
+        <h1 className="text-[clamp(1.75rem,7vmin,3.75rem)] leading-tight font-bold tracking-tight">
           DiG Trần Vương
         </h1>
-        <p className="text-base leading-relaxed text-muted-foreground sm:text-lg">
+        <p className="text-sm leading-relaxed text-muted-foreground sm:text-base lg:text-lg [@media(max-height:500px)]:text-sm">
           {t("description")}
         </p>
         <Button
-          render={<Link to="/signup" />}
+          render={<Link to="/login" />}
           nativeButton={false}
           size="lg"
-          className="mt-2 h-11 px-5"
+          className="h-11 px-5"
         >
-          {t("createAccount")} <ArrowRight data-icon="inline-end" />
+          {t("login")} <ArrowRight data-icon="inline-end" />
         </Button>
       </div>
       <TerrainIllustration />
