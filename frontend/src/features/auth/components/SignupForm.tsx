@@ -10,6 +10,7 @@ import {
   MapPin,
   Phone,
 } from "lucide-react"
+import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
@@ -21,7 +22,6 @@ import {
 } from "@/components/ui/input-group"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Separator } from "@/components/ui/separator"
-import { toast } from "@/components/ui/toast"
 import { apiErrorToast } from "@/lib/api-error"
 
 import { mockAssignments } from "../api/signup-mock"
@@ -194,15 +194,17 @@ export function SignupForm() {
         const form = event.currentTarget
         setPending(true)
         try {
-          await toast.promise(signup(new FormData(form)), {
-            loading: t("pending"),
-            success: t("success"),
-            error: (error: unknown) =>
-              apiErrorToast(error, t(signupErrorKey(error))),
-          })
+          await toast
+            .promise(signup(new FormData(form)), {
+              loading: t("pending"),
+              success: t("success"),
+              error: (error: unknown) =>
+                apiErrorToast(error, t(signupErrorKey(error))),
+            })
+            .unwrap()
           form.reset()
         } catch {
-          // toast.promise displays the error and rethrows it.
+          // Sonner displays the error. Keep the form populated for retry.
         } finally {
           setPending(false)
         }

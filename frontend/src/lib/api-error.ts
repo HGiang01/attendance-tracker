@@ -10,7 +10,7 @@ export function apiErrorToast(error: unknown, fallback: string) {
   const detail = message(data?.detail)
 
   return {
-    title: title || fallback,
+    message: title || fallback,
     description: detail && detail !== title ? detail : undefined,
   }
 }
