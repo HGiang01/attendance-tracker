@@ -11,7 +11,9 @@ public record GetMeResponse(
         String phoneNumber,
         UUID positionId,
         UUID managerId,
+        UUID projectId,
         String role,
+        Boolean isAttendanceRequired,
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt
 ) {

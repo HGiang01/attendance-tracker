@@ -6,7 +6,6 @@ import java.util.UUID;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import lombok.RequiredArgsConstructor;
 import me.giangnguyen.attendancetracker.project.Project;
 import me.giangnguyen.attendancetracker.project.ProjectRepository;
@@ -92,6 +91,8 @@ public class UserService {
     private GetMeResponse toProfileResponse(User user) {
         Position position = user.getPosition();
         User manager = user.getManager();
+        Project project = user.getDefaultProject();
+
         return new GetMeResponse(
                 user.getId(),
                 user.getFullName(),
@@ -100,7 +101,9 @@ public class UserService {
                 user.getPhoneNumber(),
                 position == null ? null : position.getId(),
                 manager == null ? null : manager.getId(),
+                project.getId(),
                 user.getRole(),
+                user.getIsAttendanceRequired(),
                 user.getCreatedAt(),
                 user.getUpdatedAt());
     }
