@@ -10,6 +10,8 @@ There are currently no build, test, or local startup commands. When adding tooli
 
 ## Coding Style and Naming
 
+- When displaying notifications, import `toast` and `Toaster` from `@/components/ui/sonner` instead of importing directly from `sonner`.
+
 Use descriptive file and symbol names that reflect their purpose. Match adjacent files once a pattern exists. If you introduce a language or framework, use its standard naming and indentation conventions. Document any formatter or linter alongside the commands for running it.
 
 ## Testing

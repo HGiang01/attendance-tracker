@@ -38,3 +38,5 @@ frontend/src/
 - When running frontend tests, track the processes you start, stop them in a finally block even on failure or cancellation, and verify they exited and released their ports instead of leaving them running. Preserve pre-existing processes.
 - When naming a page and its feature, use their purpose (IntroductionPage, introduction) instead of assuming the root route should be named HomePage.
 - When styling a header logo, align the visible artwork with adjacent text, account for uneven image padding, and verify contrast in both themes instead of placing it on a fixed white tile.
+- When integrating a frontend with a configured API URL, preserve direct requests instead of silently adding a development proxy to bypass CORS.
+- When submitting a centered form, keep its dimensions and field styling stable instead of shifting the layout or dimming every input.
