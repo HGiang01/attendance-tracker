@@ -34,7 +34,7 @@ public class AuthService {
     }
 
     @Transactional
-    public LoginResponse login(LoginRequest request) {
+    public LoginResponse login(LoginRequest request, String currentToken) {
         String account = request.account().strip().toLowerCase(Locale.ROOT);
         User user = userRepository.findByAccount(account)
                 .orElseThrow(InvalidCredentialsException::new);
@@ -42,7 +42,7 @@ public class AuthService {
         verifyCredentials(user, request.password());
 
         String accessToken = tokenService.generateToken(user.getId(), user.getRole());
-        String refreshToken = tokenService.issueRefreshToken(user.getId());
+        String refreshToken = tokenService.issueRefreshTokenIfNeeded(user.getId(), currentToken);
 
         return new LoginResponse(accessToken, refreshToken);
     }

@@ -10,6 +10,7 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -28,8 +29,14 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
-        LoginResponse response = service.login(request);
+    public ResponseEntity<LoginResponse> login(
+            @Valid @RequestBody LoginRequest request,
+            @CookieValue(name = "refresh_token", required = false) String currentToken) {
+        LoginResponse response = service.login(request, currentToken);
+        var result = ResponseEntity.ok().cacheControl(CacheControl.noStore());
+        if (response.refreshToken() == null) {
+            return result.body(response);
+        }
 
         ResponseCookie cookie = ResponseCookie.from("refresh_token", response.refreshToken())
                 .httpOnly(true)
@@ -39,9 +46,6 @@ public class AuthController {
                 .maxAge(TokenService.REFRESH_TOKEN_LIFETIME)
                 .build();
 
-        return ResponseEntity.ok()
-                .header(HttpHeaders.SET_COOKIE, cookie.toString())
-                .cacheControl(CacheControl.noStore())
-                .body(response);
+        return result.header(HttpHeaders.SET_COOKIE, cookie.toString()).body(response);
     }
 }

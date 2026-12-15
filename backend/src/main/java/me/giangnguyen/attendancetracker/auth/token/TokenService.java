@@ -36,10 +36,19 @@ public class TokenService {
 
     // Return the random token to the client and store only its hash.
     @Transactional
-    public String issueRefreshToken(UUID userId) {
+    public String issueRefreshTokenIfNeeded(UUID userId, String currentToken) {
+        var now = OffsetDateTime.now();
+        // Keep the original cookie expiration when the browser already has a valid token.
+        if (currentToken != null && !currentToken.isBlank()
+                && refreshTokens.existsByUserIdAndRefreshTokenAndIsRevokedFalseAndExpiresAtAfter(
+                        userId, hashRefreshToken(currentToken), now)) {
+            return null;
+        }
+
+
         String token = generator.generateKey();
         String hash = hashRefreshToken(token);
-        var expiresAt = OffsetDateTime.now().plus(REFRESH_TOKEN_LIFETIME);
+        var expiresAt = now.plus(REFRESH_TOKEN_LIFETIME);
 
         refreshTokens.replace(userId, hash, expiresAt);
         return token;

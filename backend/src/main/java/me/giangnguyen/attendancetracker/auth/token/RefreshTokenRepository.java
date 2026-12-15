@@ -1,13 +1,16 @@
 package me.giangnguyen.attendancetracker.auth.token;
 
+import java.time.OffsetDateTime;
+import java.util.UUID;
+
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.NativeQuery;
 import org.springframework.data.repository.Repository;
 
-import java.time.OffsetDateTime;
-import java.util.UUID;
-
 public interface RefreshTokenRepository extends Repository<RefreshToken, UUID> {
+    boolean existsByUserIdAndRefreshTokenAndIsRevokedFalseAndExpiresAtAfter(
+            UUID userId, String tokenHash, OffsetDateTime now);
+
     // Rotate atomically so concurrent logins leave only one token per user.
     @Modifying
     @NativeQuery("""

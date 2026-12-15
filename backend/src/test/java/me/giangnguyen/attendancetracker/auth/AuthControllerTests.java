@@ -89,7 +89,7 @@ class AuthControllerTests {
 
     @Test
     void distinguishesInvalidCredentialsFromInactiveAccounts() throws Exception {
-        when(service.login(any())).thenThrow(new InvalidCredentialsException(), new InactiveUserException());
+        when(service.login(any(), any())).thenThrow(new InvalidCredentialsException(), new InactiveUserException());
         String body = """
                 {"account":"an@example.com","password":"secret"}
                 """;
@@ -106,8 +106,23 @@ class AuthControllerTests {
     }
 
     @Test
+    void preservesExistingRefreshCookie() throws Exception {
+        when(service.login(new LoginRequest("012345678901", "secret"), "current"))
+                .thenReturn(new LoginResponse("access", null));
+        mvc.perform(post("/api/v1/auth/login")
+                        .cookie(new jakarta.servlet.http.Cookie("refresh_token", "current"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"account":"012345678901","password":"secret"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.access_token").value("access"))
+                .andExpect(header().doesNotExist("Set-Cookie"));
+    }
+
+    @Test
     void returnsAccessTokenAndSetsPrivateRefreshCookie() throws Exception {
-        when(service.login(new LoginRequest("012345678901", "secret"))).thenReturn(new LoginResponse("access", "refresh"));
+        when(service.login(new LoginRequest("012345678901", "secret"), null)).thenReturn(new LoginResponse("access", "refresh"));
         mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content("""
                 {"account":"012345678901","password":"secret"}
                 """)).andExpect(status().isOk())

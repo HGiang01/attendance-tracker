@@ -102,14 +102,33 @@ class AuthServiceTests {
     }
 
     @Test
+    void replacesPresentedTokenOnlyWhenItIsNoLongerValid() {
+        User user = account(true);
+        doReturn("access").when(tokens).generateToken(user.getId(), "EMPLOYEE");
+        String currentHash = tokens.hashRefreshToken("current");
+        when(refreshTokens.existsByUserIdAndRefreshTokenAndIsRevokedFalseAndExpiresAtAfter(
+                eq(user.getId()), eq(currentHash), any(OffsetDateTime.class)))
+                .thenReturn(true, false);
+
+        var request = new LoginRequest(signup.email(), "secret");
+        assertNull(service.login(request, "current").refreshToken());
+        verify(refreshTokens, never()).replace(any(), any(), any());
+
+        var replacement = service.login(request, "current").refreshToken();
+        assertNotNull(replacement);
+        String replacementHash = tokens.hashRefreshToken(replacement);
+        verify(refreshTokens).replace(eq(user.getId()), eq(replacementHash), any());
+    }
+
+    @Test
     void rotatesTokenAcrossEmailAndCitizenIdLogins() {
         User user = account(true);
         doReturn("access").when(tokens).generateToken(user.getId(), "EMPLOYEE");
 
-        var response = service.login(new LoginRequest(signup.email(), "secret"));
+        var response = service.login(new LoginRequest(signup.email(), "secret"), null);
         assertEquals("access", response.accessToken());
         var first = response.refreshToken();
-        var next = service.login(new LoginRequest(signup.citizenId(), "secret")).refreshToken();
+        var next = service.login(new LoginRequest(signup.citizenId(), "secret"), null).refreshToken();
         assertNotEquals(first, next);
         assertTrue(first.matches("[A-Za-z0-9_-]{43}"));
 
@@ -123,9 +142,9 @@ class AuthServiceTests {
     @Test
     void deniesUnknownWrongPasswordAndInactiveAccounts() {
         account(false);
-        assertThrows(InvalidCredentialsException.class, () -> service.login(new LoginRequest("unknown", "secret")));
-        assertThrows(InvalidCredentialsException.class, () -> service.login(new LoginRequest(signup.email(), "bad")));
-        assertThrows(InactiveUserException.class, () -> service.login(new LoginRequest(signup.email(), "secret")));
+        assertThrows(InvalidCredentialsException.class, () -> service.login(new LoginRequest("unknown", "secret"), null));
+        assertThrows(InvalidCredentialsException.class, () -> service.login(new LoginRequest(signup.email(), "bad"), null));
+        assertThrows(InactiveUserException.class, () -> service.login(new LoginRequest(signup.email(), "secret"), null));
         verifyNoInteractions(refreshTokens);
     }
 
