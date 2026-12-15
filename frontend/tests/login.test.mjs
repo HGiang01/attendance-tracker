@@ -20,6 +20,32 @@ const { api } = await vite.ssrLoadModule("/src/lib/axios.ts")
 const { login, loginErrorKey } = await vite.ssrLoadModule(
   "/src/features/auth/api/login.ts"
 )
+const { currentUserOptions } = await vite.ssrLoadModule(
+  "/src/features/auth/api/get-me.ts"
+)
+
+test("skip profile lookup without a usable session token", () => {
+  assert.equal(currentUserOptions().enabled, false)
+  storage.set("access_token", " ")
+  assert.equal(currentUserOptions().enabled, false)
+  storage.clear()
+})
+
+test("fetch the current profile with the session token", async (t) => {
+  storage.set("access_token", "restored")
+  t.after(() => storage.clear())
+  const user = { id: "demo" }
+  api.defaults.adapter = async (config) => {
+    assert.equal(config.method, "get")
+    assert.equal(config.url, "/users/me")
+    assert.equal(config.headers.Authorization, "Bearer restored")
+    return { data: user, status: 200, config }
+  }
+  const options = currentUserOptions()
+  assert.equal(options.enabled, true)
+  const { signal } = new AbortController()
+  assert.deepEqual(await options.queryFn({ signal }), user)
+})
 
 for (const account of ["staff@example.com", "001234567890"]) {
   test(`sign in with ${account}`, async () => {

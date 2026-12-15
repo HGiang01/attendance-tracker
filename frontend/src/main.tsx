@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
 
@@ -7,6 +8,8 @@ import { AppRouter } from "@/app/app-router"
 import { ThemeProvider, useTheme } from "@/app/providers/theme-provider"
 import { Toaster } from "@/components/ui/sonner"
 
+const queryClient = new QueryClient()
+
 function AppToaster() {
   const { theme } = useTheme()
   return <Toaster theme={theme} position="top-center" closeButton />
@@ -15,7 +18,9 @@ function AppToaster() {
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <ThemeProvider>
-      <AppRouter />
+      <QueryClientProvider client={queryClient}>
+        <AppRouter />
+      </QueryClientProvider>
       <AppToaster />
     </ThemeProvider>
   </StrictMode>
