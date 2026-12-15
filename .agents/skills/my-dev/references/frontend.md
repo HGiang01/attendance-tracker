@@ -33,6 +33,8 @@ frontend/src/
 - URL paths use kebab-case (`/forgot-password`).
 
 ## Lessons
+- When laying out action tiles, verify proportions and spacing on both mobile and desktop instead of assuming one aspect ratio fits every screen.
+- When styling shadcn interfaces, use only existing theme colors instead of introducing custom colors or deriving new hues.
 - When creating or renaming React files, use kebab-case filenames instead of matching symbol casing. Keep component names in PascalCase and hook names in camelCase.
 - When an API is unavailable, isolate mock data and interactions in the feature instead of inventing a backend contract or completing every dependent flow.
 - When running frontend tests, track the processes you start, stop them in a finally block even on failure or cancellation, and verify they exited and released their ports instead of leaving them running. Preserve pre-existing processes.
