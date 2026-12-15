@@ -65,7 +65,7 @@ class UserControllerTests {
     void returnsProfileForAuthenticatedUser() throws Exception {
         Position position = new Position();
         position.setId(UUID.randomUUID());
-        user.setPositions(position);
+        user.setPosition(position);
         User manager = new User();
         manager.setId(UUID.randomUUID());
         user.setManager(manager);

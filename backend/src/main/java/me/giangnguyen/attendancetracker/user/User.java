@@ -50,7 +50,7 @@ public class User {
     @NotNull
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "position_id")
-    private Position positions;
+    private Position position;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "manager_id")
@@ -65,6 +65,11 @@ public class User {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "default_project_id")
     private Project defaultProject;
+
+    @NotNull
+    @ColumnDefault("true")
+    @Column(name = "is_attendance_required", nullable = false)
+    private Boolean isAttendanceRequired;
 
     @NotNull
     @ColumnDefault("true")

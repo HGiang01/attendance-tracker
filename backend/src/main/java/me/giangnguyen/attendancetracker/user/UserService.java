@@ -32,8 +32,12 @@ public class UserService {
             throw new DuplicateAccountException();
         }
 
-        User manager = userRepository.findById(request.managerId())
-                .orElseThrow(InvalidSignupException::new);
+        User manager = null;
+        if (request.managerId() != null) {
+            manager = userRepository.findById(request.managerId())
+                    .orElseThrow(InvalidSignupException::new);
+        }
+
         Project project = projectRepository.findById(request.defaultProjectId())
                 .orElseThrow(InvalidSignupException::new);
         Position position = positionRepository.findById(request.positionId())
@@ -46,9 +50,10 @@ public class UserService {
         user.setPhoneNumber(request.phoneNumber());
         user.setPasswordHash(passwordHash);
         user.setManager(manager);
-        user.setPositions(position);
+        user.setPosition(position);
         user.setDefaultProject(project);
         user.setRole("FIELD".equals(project.getWorkMode()) ? "FIELD_WORKER" : "EMPLOYEE");
+        user.setIsAttendanceRequired(true);
         user.setIsActive(false);
 
         userRepository.save(user);
@@ -85,7 +90,7 @@ public class UserService {
     }
 
     private GetMeResponse toProfileResponse(User user) {
-        Position position = user.getPositions();
+        Position position = user.getPosition();
         User manager = user.getManager();
         return new GetMeResponse(
                 user.getId(),

@@ -56,7 +56,7 @@ class AuthControllerTests {
         mvc.perform(post("/api/v1/auth/signup").contentType(MediaType.APPLICATION_JSON).content(SIGNUP_FORM))
                 .andExpect(status().isCreated());
 
-        for (String field : new String[]{"position_id", "manager_id", "default_project_id"}) {
+        for (String field : new String[]{"position_id", "default_project_id"}) {
             String incomplete = SIGNUP_FORM.replace(field, "missing");
             mvc.perform(post("/api/v1/auth/signup").contentType(MediaType.APPLICATION_JSON).content(incomplete))
                     .andExpect(status().isBadRequest());
@@ -65,6 +65,14 @@ class AuthControllerTests {
         mvc.perform(post("/api/v1/auth/signup").contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest());
         verify(service).signup(any(SignupRequest.class));
+    }
+
+    @Test
+    void acceptsSignupWithoutManager() throws Exception {
+        String form = SIGNUP_FORM.replace("\"manager_id\":\"a5000000-0000-4000-8000-000000000001\",", "");
+        mvc.perform(post("/api/v1/auth/signup").contentType(MediaType.APPLICATION_JSON).content(form))
+                .andExpect(status().isCreated());
+        verify(service).signup(argThat(request -> request.managerId() == null));
     }
 
     @Test

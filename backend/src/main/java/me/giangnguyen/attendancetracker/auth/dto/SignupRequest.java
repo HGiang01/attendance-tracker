@@ -15,7 +15,7 @@ public record SignupRequest(
         @NotBlank @Email @Pattern(regexp = "[^@\\s]+@[^@\\s]+\\.[^@\\s]+") String email,
         @JsonProperty("phone_number") @Pattern(regexp = "(?:0|\\+84)[0-9]{9}") String phoneNumber,
         @JsonProperty("position_id") @NotNull UUID positionId,
-        @JsonProperty("manager_id") @NotNull UUID managerId,
+        @JsonProperty("manager_id") UUID managerId,
         @JsonProperty("default_project_id") @NotNull UUID defaultProjectId,
         @JsonProperty("default_work_mode") @NotNull WorkMode defaultWorkMode
 ) {

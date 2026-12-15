@@ -56,13 +56,26 @@ class AuthServiceTests {
         assertEquals("0912345678", user.getPhoneNumber());
         assertTrue(tokens.matchesPassword("secret", user.getPasswordHash()));
         assertSame(manager, user.getManager());
-        assertSame(position, user.getPositions());
+        assertSame(position, user.getPosition());
         assertSame(project, user.getDefaultProject());
         assertFalse(user.getIsActive());
     }
 
     @Test
-    void rejectsMissingManagerProjectOrPosition() {
+    void createsInactiveUserWithoutManager() {
+        var request = new SignupRequest(signup.fullName(), signup.password(), signup.citizenId(), signup.email(),
+                signup.phoneNumber(), signup.positionId(), null, signup.defaultProjectId(), signup.defaultWorkMode());
+        when(positions.findById(request.positionId())).thenReturn(Optional.of(new Position()));
+        when(projects.findById(request.defaultProjectId())).thenReturn(Optional.of(new Project()));
+
+        service.signup(request);
+
+        verify(users, never()).findById(any());
+        verify(users).save(argThat(user -> user.getManager() == null && !user.getIsActive()));
+    }
+
+    @Test
+    void rejectsUnknownManagerProjectOrPosition() {
         assertThrows(InvalidSignupException.class, () -> service.signup(signup));
 
         when(users.findById(signup.managerId())).thenReturn(Optional.of(new User()));
