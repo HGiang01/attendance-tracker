@@ -2,5 +2,14 @@
   "back": "Back",
   "forward": "Forward",
   "language": "Choose language",
-  "attendance": "Attendance tracker"
+  "attendance": "Attendance tracker",
+  "notifications": "Notifications",
+  "comingSoon": "This feature is coming soon",
+  "manager": {
+    "title": "Manager portal",
+    "attendance": "Manage attendance",
+    "requests": "Review requests",
+    "workflows": "Request workflows",
+    "projects": "Manage projects"
+  }
 }

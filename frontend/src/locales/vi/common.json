@@ -2,5 +2,14 @@
   "back": "Quay lại",
   "forward": "Tiến tới",
   "language": "Chọn ngôn ngữ",
-  "attendance": "Chấm công nhân sự"
+  "attendance": "Chấm công nhân sự",
+  "notifications": "Thông báo",
+  "comingSoon": "Chức năng đang được phát triển",
+  "manager": {
+    "title": "Cổng quản lý",
+    "attendance": "Quản lý chấm công",
+    "requests": "Tiếp nhận đơn từ",
+    "workflows": "Quy trình đơn từ",
+    "projects": "Quản lý dự án"
+  }
 }

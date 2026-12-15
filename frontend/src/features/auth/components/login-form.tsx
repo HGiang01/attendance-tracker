@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
-import { Link } from "react-router"
+import { Link, useNavigate } from "react-router"
 import { toast } from "@/components/ui/sonner"
 import { Eye, EyeOff, Lock, UserRound } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -15,6 +15,7 @@ import { login, loginErrorKey } from "../api/login"
 
 export function LoginForm() {
   const { t } = useTranslation("auth")
+  const navigate = useNavigate()
   const [visible, setVisible] = useState(false)
   const [pending, setPending] = useState(false)
   const [success, setSuccess] = useState(false)
@@ -32,6 +33,7 @@ export function LoginForm() {
           await login(data)
           form.reset()
           setSuccess(true)
+          void navigate("/", { replace: true })
         } catch (error) {
           toast.error(t(loginErrorKey(error)))
         } finally {

@@ -1,13 +1,43 @@
-import { BrowserRouter, Route, Routes } from "react-router"
+import {
+  BrowserRouter,
+  Navigate,
+  Outlet,
+  Route,
+  Routes,
+  useLocation,
+} from "react-router"
+import { LoaderCircle } from "lucide-react"
+import { useCurrentUser } from "@/features/auth"
+import { ManagerPortalPage } from "@/pages/manager/manager-portal-page"
+import { portalRedirect } from "./portal-redirect"
 import { IntroductionPage } from "@/pages/introduction-page"
 import { SignupPage } from "@/pages/signup-page"
 import { LoginPage } from "@/pages/login-page"
+
+function PortalLayout() {
+  const { pathname } = useLocation()
+  const { user, checking } = useCurrentUser()
+
+  if (checking) {
+    return (
+      <div className="grid min-h-dvh place-items-center" role="status">
+        <LoaderCircle className="animate-spin text-muted-foreground" />
+      </div>
+    )
+  }
+
+  const redirect = portalRedirect(pathname, user?.role)
+  return redirect ? <Navigate to={redirect} replace /> : <Outlet />
+}
 
 export function AppRouter() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<IntroductionPage />} />
+        <Route element={<PortalLayout />}>
+          <Route path="/" element={<IntroductionPage />} />
+          <Route path="/manager" element={<ManagerPortalPage />} />
+        </Route>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />
       </Routes>

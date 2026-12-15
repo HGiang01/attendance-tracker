@@ -1,19 +1,26 @@
+import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { LanguageMenu } from "./language-menu"
 import { Link } from "react-router"
+import { cn } from "@/lib/utils"
 import { HistoryNavigation } from "./history-navigation"
 import logo from "@/assets/logo-dig-tran-vuong.png"
 
-export function SiteHeader() {
+type SiteHeaderProps = {
+  subtitle?: string
+  actions?: ReactNode
+}
+
+export function SiteHeader({ subtitle, actions }: SiteHeaderProps) {
   const { t } = useTranslation("common")
 
   return (
     <header className="flex items-center gap-2 border-b pb-2">
-      <HistoryNavigation />
+      {!actions && <HistoryNavigation />}
       <Link
-        to="/"
+        to={actions ? "." : "/"}
         aria-label="DiG Trần Vương"
-        className="mx-auto flex items-center gap-1"
+        className={cn("mr-auto flex items-center gap-1", !actions && "ml-auto")}
       >
         <img
           src={logo}
@@ -24,15 +31,23 @@ export function SiteHeader() {
           <span className="block text-sm font-bold tracking-tight sm:text-base">
             DiG Trần Vương
           </span>
-          <span className="hidden text-xs text-muted-foreground sm:block">
-            {t("attendance")}
+          <span
+            className={cn(
+              "block text-xs text-muted-foreground",
+              !subtitle && "hidden sm:block"
+            )}
+          >
+            {subtitle ?? t("attendance")}
           </span>
         </span>
       </Link>
-      <span className="mr-2 ml-auto hidden font-mono text-xs text-muted-foreground sm:inline">
-        v{import.meta.env.VITE_APP_VERSION}
-      </span>
+      {!actions && (
+        <span className="mr-2 ml-auto hidden font-mono text-xs text-muted-foreground sm:inline">
+          v{import.meta.env.VITE_APP_VERSION}
+        </span>
+      )}
       <LanguageMenu />
+      {actions}
     </header>
   )
 }
