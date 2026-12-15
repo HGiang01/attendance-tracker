@@ -7,6 +7,12 @@ description: "Write short, clean git commit messages following Conventional Comm
 
 Write commit messages that are short and describe ONLY what the diff actually changes. Never invent changes, motivations or tests that are not visible in the diff or stated by the user.
 
+## Before writing or reviewing a commit message
+
+1. Always read recent subjects with `git log -20 --format="%s"` and inspect related history with `git log -10 --format="%s" -- <paths>` for the affected files or directories.
+2. Compare the diff with similar commits. Follow established type, scope and wording conventions. Use the rules below when there is no relevant precedent. Keep the same recommendation for the same diff unless new evidence warrants a change.
+3. Write the entire message in lowercase, including the type, scope, description, body, footer, product names and acronyms. Check the final message for uppercase letters.
+
 ## Format
 
 ```
@@ -37,8 +43,8 @@ Security fixes → `fix(security): ...`. Config file changes → `chore(config):
 
 ## Header rules
 
-- Type and scope in lowercase; scope is optional, use the module/folder name (`auth`, `api`, `navbar`).
-- Description: imperative mood ("add", "fix", "remove" — not "added", "fixes"), lowercase first letter, no trailing period.
+- Scope is optional. Prefer an existing scope for the affected area (`auth`, `api`, `navbar`).
+- Description: imperative mood ("add", "fix", "remove" — not "added", "fixes"), no trailing period.
 - Header ≤ 72 characters, aim for ~50.
 - Be specific: name WHAT changed, not "update code" / "fix bug" / "add information".
 - One logical change per commit. If the diff mixes unrelated changes, say so and propose splitting into separate commits, with one message each.
@@ -53,29 +59,29 @@ Add a body only when the header can't carry enough context (non-obvious reason, 
 
 ## Footer (optional)
 
-- Closes the issue: `Fixes #123`, `Closes #123`, `Resolves #123`
-- Reference without closing: `Refs #123`
-- Breaking change: add `!` after type/scope (`feat(api)!: ...`) AND a footer `BREAKING CHANGE: <what breaks>`
+- Closes the issue: `fixes #123`, `closes #123`, `resolves #123`
+- Reference without closing: `refs #123`
+- Breaking change: add `!` after type/scope (`feat(api)!: ...`) and explain the breaking change in the body
 - Only add issue numbers the user gave. Never guess them.
 
 ## Examples
 
 ✅ Good
 ```
-feat(auth): add Google OAuth login
+feat(auth): add google oauth login
 fix(footer): correct broken privacy policy link
 refactor(parser): extract date parsing into helper
-docs: add installation steps to README
+docs: add installation steps to readme
 ```
 
 ✅ Good, with body and footer
 ```
 feat(auth): add password reset via email
 
-Send a one-time token valid for 15 minutes and add
+send a one-time token valid for 15 minutes and add
 /reset-password endpoint.
 
-Closes #214
+closes #214
 ```
 
 ❌ Bad → why
