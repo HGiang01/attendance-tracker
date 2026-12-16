@@ -34,5 +34,5 @@ public interface UserRepository extends JpaRepository<User, UUID> {
                                 @Param("phoneNumber") String phoneNumber);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    Optional<User> findForUpdateById(UUID userId);
+    Optional<User> findForUpdateById(@Param("userId") UUID userId);
 }

@@ -6,10 +6,11 @@ import java.util.UUID;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.NativeQuery;
 import org.springframework.data.repository.Repository;
+import org.springframework.data.repository.query.Param;
 
 public interface RefreshTokenRepository extends Repository<RefreshToken, UUID> {
     boolean existsByUserIdAndRefreshTokenAndIsRevokedFalseAndExpiresAtAfter(
-            UUID userId, String tokenHash, OffsetDateTime now);
+            @Param("userId") UUID userId, @Param("tokenHash") String tokenHash, @Param("now") OffsetDateTime now);
 
     // Rotate atomically so concurrent logins leave only one token per user.
     @Modifying
@@ -20,5 +21,6 @@ public interface RefreshTokenRepository extends Repository<RefreshToken, UUID> {
             SET refresh_token = excluded.refresh_token, is_revoked = false,
                 expires_at = excluded.expires_at, created_at = excluded.created_at
             """)
-    void replace(UUID userId, String tokenHash, OffsetDateTime expiresAt);
+    void replace(@Param("userId") UUID userId, @Param("tokenHash") String tokenHash,
+                 @Param("expiresAt") OffsetDateTime expiresAt);
 }
