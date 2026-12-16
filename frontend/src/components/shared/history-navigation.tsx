@@ -15,6 +15,7 @@ export function HistoryNavigation() {
       <Button
         variant="outline"
         size="icon-lg"
+        className="size-10"
         aria-label={t("back")}
         title={t("back")}
         onClick={() => {
@@ -30,6 +31,7 @@ export function HistoryNavigation() {
       <Button
         variant="outline"
         size="icon-lg"
+        className="size-10"
         aria-label={t("forward")}
         title={t("forward")}
         disabled={canGoForward === false}

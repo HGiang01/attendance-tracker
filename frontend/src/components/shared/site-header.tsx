@@ -3,7 +3,7 @@ import { SiteMenu } from "./site-menu"
 import { Link } from "react-router"
 import { cn } from "@/lib/utils"
 import { HistoryNavigation } from "./history-navigation"
-import logo from "@/assets/logo-dig-tran-vuong.png"
+import { CompanyLogo } from "./company-logo"
 
 type SiteHeaderProps = {
   subtitle?: string
@@ -13,20 +13,16 @@ export function SiteHeader({ subtitle }: SiteHeaderProps) {
   const { t } = useTranslation("common")
 
   return (
-    <header className="flex items-center gap-2 border-b pb-2">
+    <header className="grid grid-cols-[1fr_auto_1fr] items-center gap-1 border-b pb-2 [&>button]:justify-self-end">
       {!subtitle && <HistoryNavigation />}
       <Link
         to={subtitle ? "." : "/"}
         aria-label="DiG Trần Vương"
-        className={cn("mr-auto flex items-center gap-1", !subtitle && "ml-auto")}
+        className="col-start-2 flex items-center gap-1"
       >
-        <img
-          src={logo}
-          alt=""
-          className="size-9 shrink-0 -translate-y-1 object-contain mix-blend-multiply max-[370px]:hidden sm:size-11 dark:mix-blend-screen dark:filter-[invert(1)_grayscale(1)_brightness(1.7)]"
-        />
+        <CompanyLogo className="size-9 -translate-y-1 max-[359px]:hidden sm:size-11" />
         <span>
-          <span className="block text-sm font-bold tracking-tight sm:text-base">
+          <span className="block text-sm font-bold tracking-tight max-[359px]:text-xs sm:text-base">
             DiG Trần Vương
           </span>
           <span
@@ -39,11 +35,6 @@ export function SiteHeader({ subtitle }: SiteHeaderProps) {
           </span>
         </span>
       </Link>
-      {!subtitle && (
-        <span className="mr-2 ml-auto hidden font-mono text-xs text-muted-foreground sm:inline">
-          v{import.meta.env.VITE_APP_VERSION}
-        </span>
-      )}
       <SiteMenu />
     </header>
   )
