@@ -15,6 +15,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -43,6 +44,7 @@ import me.giangnguyen.attendancetracker.auth.exception.InvalidJwtSecretException
 
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity
 public class SecurityConfig {
     private static final Pattern UUID_SUBJECT = Pattern.compile(
             "(?i)[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}");
@@ -59,8 +61,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/api/{version}/auth/signup", "/api/{version}/auth/login").permitAll()
-                        .requestMatchers("/api/{version}/admin/**").hasAuthority("ADMIN")
-                        .requestMatchers("/api/{version}/manager/**").hasAuthority("MANAGER")
+                        .requestMatchers("/api/{version}/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/api/{version}/manager/**", "/api/manager/**").hasRole("MANAGER")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(server -> server
                         // Unauthenticated requests
@@ -125,7 +127,7 @@ public class SecurityConfig {
 
         List<SimpleGrantedAuthority> authorities = jwt.getClaims().get("role") instanceof String role
                 && !role.isBlank()
-                ? List.of(new SimpleGrantedAuthority(role))
+                ? List.of(new SimpleGrantedAuthority("ROLE_" + role))
                 : List.of();
 
         return UsernamePasswordAuthenticationToken.authenticated(UUID.fromString(subject), null, authorities);

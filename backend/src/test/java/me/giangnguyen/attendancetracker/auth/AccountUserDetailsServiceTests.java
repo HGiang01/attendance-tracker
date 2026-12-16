@@ -29,7 +29,7 @@ class AccountUserDetailsServiceTests {
         var details = service.loadUserByUsername(" USER@example.com ");
         assertEquals(email, details.getUsername());
         assertEquals(user.getPasswordHash(), details.getPassword());
-        assertEquals("EMPLOYEE", details.getAuthorities().iterator().next().getAuthority());
+        assertEquals("ROLE_EMPLOYEE", details.getAuthorities().iterator().next().getAuthority());
         assertTrue(details.isEnabled());
 
         user.setIsActive(false);
