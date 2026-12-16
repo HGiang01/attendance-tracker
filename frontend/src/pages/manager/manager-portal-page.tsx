@@ -1,4 +1,4 @@
-import { Bell, Clock3, FolderKanban, GitBranch, Inbox } from "lucide-react"
+import { Clock3, FolderKanban, GitBranch, Inbox } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { SiteHeader } from "@/components/shared/site-header"
 import { Button } from "@/components/ui/button"
@@ -21,20 +21,7 @@ export function ManagerPortalPage() {
   return (
     <main className="flex min-h-dvh flex-col gap-3 p-3 sm:gap-5 sm:p-5">
       <title>{`${t("manager.title")} | DiG Trần Vương`}</title>
-      <SiteHeader
-        subtitle={t("manager.title")}
-        actions={
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label={t("notifications")}
-            title={t("notifications")}
-            onClick={showComingSoon}
-          >
-            <Bell />
-          </Button>
-        }
-      />
+      <SiteHeader subtitle={t("manager.title")} />
       <section
         aria-label={t("manager.title")}
         className="grid flex-1 grid-cols-2 grid-rows-2 gap-3 sm:gap-5"

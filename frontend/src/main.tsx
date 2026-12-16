@@ -5,7 +5,8 @@ import { createRoot } from "react-dom/client"
 import "./index.css"
 import "@/lib/i18n"
 import { AppRouter } from "@/app/app-router"
-import { ThemeProvider, useTheme } from "@/app/providers/theme-provider"
+import { useTheme } from "@/hooks/use-theme"
+import { ThemeProvider } from "@/app/providers/theme-provider"
 import { Toaster } from "@/components/ui/sonner"
 
 const queryClient = new QueryClient()

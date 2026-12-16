@@ -1,6 +1,5 @@
-import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
-import { LanguageMenu } from "./language-menu"
+import { SiteMenu } from "./site-menu"
 import { Link } from "react-router"
 import { cn } from "@/lib/utils"
 import { HistoryNavigation } from "./history-navigation"
@@ -8,19 +7,18 @@ import logo from "@/assets/logo-dig-tran-vuong.png"
 
 type SiteHeaderProps = {
   subtitle?: string
-  actions?: ReactNode
 }
 
-export function SiteHeader({ subtitle, actions }: SiteHeaderProps) {
+export function SiteHeader({ subtitle }: SiteHeaderProps) {
   const { t } = useTranslation("common")
 
   return (
     <header className="flex items-center gap-2 border-b pb-2">
-      {!actions && <HistoryNavigation />}
+      {!subtitle && <HistoryNavigation />}
       <Link
-        to={actions ? "." : "/"}
+        to={subtitle ? "." : "/"}
         aria-label="DiG Trần Vương"
-        className={cn("mr-auto flex items-center gap-1", !actions && "ml-auto")}
+        className={cn("mr-auto flex items-center gap-1", !subtitle && "ml-auto")}
       >
         <img
           src={logo}
@@ -41,13 +39,12 @@ export function SiteHeader({ subtitle, actions }: SiteHeaderProps) {
           </span>
         </span>
       </Link>
-      {!actions && (
+      {!subtitle && (
         <span className="mr-2 ml-auto hidden font-mono text-xs text-muted-foreground sm:inline">
           v{import.meta.env.VITE_APP_VERSION}
         </span>
       )}
-      <LanguageMenu />
-      {actions}
+      <SiteMenu />
     </header>
   )
 }
