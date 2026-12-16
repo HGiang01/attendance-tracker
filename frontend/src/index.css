@@ -49,6 +49,7 @@
 }
 
 :root {
+    color-scheme: only light;
     --background: oklch(1 0 0);
     --foreground: oklch(0.145 0 0);
     --card: oklch(1 0 0);
@@ -84,6 +85,7 @@
 }
 
 .dark {
+    color-scheme: dark;
     --background: oklch(0.145 0 0);
     --foreground: oklch(0.985 0 0);
     --card: oklch(0.205 0 0);
@@ -128,6 +130,42 @@
     cursor: pointer;
     }
   html {
-    @apply font-sans;
+    @apply bg-background font-sans;
     }
+}
+
+@layer components {
+  .site-page {
+    @apply flex min-h-dvh w-full flex-col gap-3 p-3 sm:gap-5 sm:px-6 sm:py-5;
+  }
+
+  .auth-form {
+    @apply m-auto flex w-full max-w-3xl flex-col justify-evenly gap-4 rounded-xl border bg-card p-4 text-card-foreground shadow-sm sm:p-6;
+    min-height: min(32rem, calc(100dvh - 8rem));
+  }
+
+  .auth-form > fieldset {
+    @apply gap-4;
+  }
+
+  @media (width >= 64rem) {
+    .auth-form {
+      min-height: clamp(46rem, 80dvh, 52rem);
+    }
+  }
+
+  @media (width >= 64rem) and (height < 54rem) {
+    .site-page {
+      @apply gap-3 py-2.5;
+    }
+
+    .auth-form {
+      @apply gap-3 py-4;
+      min-height: clamp(42.5rem, calc(100dvh - 6rem), 46rem);
+    }
+
+    .auth-form > fieldset {
+      @apply gap-2;
+    }
+  }
 }

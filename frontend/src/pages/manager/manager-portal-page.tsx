@@ -19,7 +19,7 @@ export function ManagerPortalPage() {
   }
 
   return (
-    <main className="flex min-h-dvh flex-col gap-3 p-3 sm:gap-5 sm:p-5">
+    <main className="site-page">
       <title>{`${t("manager.title")} | DiG Trần Vương`}</title>
       <SiteHeader subtitle={t("manager.title")} />
       <section
