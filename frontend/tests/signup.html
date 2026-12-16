@@ -63,6 +63,7 @@
             ?.textContent.includes("GIS"),
         "introduction"
       )
+      check(get("main img").getBoundingClientRect().bottom <= get("h1").getBoundingClientRect().top, "company logo above title")
       check(!get("header") && doc.documentElement.scrollHeight <= frame.height && doc.documentElement.scrollWidth <= width, "introduction page fits")
       get('a[href="/login"]').click()
       await new Promise((resolve) => setTimeout(resolve, 100))
