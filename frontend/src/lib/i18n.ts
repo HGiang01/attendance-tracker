@@ -2,11 +2,13 @@ import i18n from "i18next"
 import LanguageDetector from "i18next-browser-languagedetector"
 import { initReactI18next } from "react-i18next"
 import viCommon from "@/locales/vi/common.json"
+import viHelp from "@/locales/vi/help.json"
 import viAuth from "@/locales/vi/auth.json"
 import viIntroduction from "@/locales/vi/introduction.json"
 import viAttendance from "@/locales/vi/attendance.json"
 import viEmployee from "@/locales/vi/employee.json"
 import enCommon from "@/locales/en/common.json"
+import enHelp from "@/locales/en/help.json"
 import enAuth from "@/locales/en/auth.json"
 import enIntroduction from "@/locales/en/introduction.json"
 import enAttendance from "@/locales/en/attendance.json"
@@ -14,6 +16,7 @@ import enEmployee from "@/locales/en/employee.json"
 
 const vi = {
   common: viCommon,
+  help: viHelp,
   auth: viAuth,
   introduction: viIntroduction,
   attendance: viAttendance,
@@ -22,6 +25,7 @@ const vi = {
 
 const en = {
   common: enCommon,
+  help: enHelp,
   auth: enAuth,
   introduction: enIntroduction,
   attendance: enAttendance,

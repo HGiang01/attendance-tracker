@@ -1,12 +1,16 @@
 <!doctype html>
 <meta charset="utf-8">
+<style>#root:has(> button) { display: flex; justify-content: flex-end; padding: 12px; }</style>
 <div id="root"></div>
 <output>Running</output>
 <script type="module">
   import { createElement } from "react"
   import { createRoot } from "react-dom/client"
+  import { MemoryRouter, Routes, Route } from "react-router"
+  import { HelpPage } from "/src/pages/help-page.tsx"
   import { ThemeProvider } from "/src/app/providers/theme-provider.tsx"
   import { SiteMenu } from "/src/components/shared/site-menu.tsx"
+  import { useUserStore } from "/src/features/auth/user-store.ts"
   import { toast } from "/src/components/ui/sonner.tsx"
   import i18n from "i18next"
   import "/src/lib/i18n.ts"
@@ -14,12 +18,17 @@
 
   const key = "test-menu-theme"
   const output = document.querySelector("output")
-  const pause = () => new Promise(resolve => setTimeout(resolve, 100))
+  const pause = () => new Promise(resolve => setTimeout(resolve, 200))
   const root = createRoot(document.querySelector("#root"))
   const previousClass = document.documentElement.className
   try {
     localStorage.setItem(key, "light")
-    root.render(createElement(ThemeProvider, { storageKey: key }, createElement(SiteMenu)))
+    root.render(createElement(ThemeProvider, { storageKey: key },
+      createElement(MemoryRouter, null, createElement(Routes, null,
+        createElement(Route, { path: "/", element: createElement(SiteMenu) }),
+        createElement(Route, { path: "/help", element: createElement(HelpPage) })
+      ))
+    ))
     await pause()
     function checkSize(element) {
       if (element.offsetHeight !== 40 || element.offsetWidth < 40) {
@@ -32,31 +41,89 @@
       trigger.click()
       await pause()
       const items = document.querySelectorAll('[role="menuitem"]')
-      if (items.length !== 4) throw Error("Expected four menu items")
+      if (items.length !== 3 || Array.from(items).some(item => item.textContent === i18n.t("common:account"))) {
+        throw Error("Guest menu must hide Account")
+      }
       items.forEach(checkSize)
-      items[2].click()
+      items[1].click()
       await pause()
       const options = document.querySelectorAll('[role="menuitemradio"]')
+      if (options[0].getBoundingClientRect().right > items[1].getBoundingClientRect().left) {
+        throw Error("Expected submenu to open to the left")
+      }
       options.forEach(checkSize)
       options[theme === "dark" ? 1 : 0].click()
       await pause()
+      if (trigger.getAttribute("aria-expanded") === "true") {
+        trigger.click()
+        await pause()
+      }
       for (const key of ["d", "D"]) {
         window.dispatchEvent(new KeyboardEvent("keydown", { key }))
         await pause()
+        const scheme = getComputedStyle(document.documentElement).colorScheme
+        if (!scheme.includes(theme) || (theme === "light" && !scheme.includes("only"))) {
+          throw Error("Unexpected browser color scheme " + scheme)
+        }
         if (!document.documentElement.classList.contains(theme) ||
             localStorage.getItem("test-menu-theme") !== theme) {
           throw Error("Expected " + theme + " after " + key)
         }
       }
     }
-    for (const index of [0, 3]) {
+    for (const index of [0, 2]) {
+      useUserStore.setState({ user: index === 0 ? { id: "demo" } : null })
+      await pause()
       document.querySelector("#root button").click()
       await pause()
       const item = document.querySelectorAll('[role="menuitem"]')[index]
+      if (index === 0 && item.textContent !== i18n.t("common:account")) {
+        throw Error("Signed-in menu must show Account")
+      }
       const count = toast.getHistory().length
       item.click()
       await pause()
       const messages = toast.getHistory().slice(count)
+      if (index === 2) {
+        const env = import.meta.env
+        const logo = document.querySelector("section img")
+        if (!logo?.naturalWidth || logo.src !== document.querySelector("header img").src) {
+          throw Error("Expected the company logo in Help")
+        }
+        if (document.querySelector("header").textContent.includes(env.VITE_APP_VERSION)) {
+          throw Error("Unexpected header version")
+        }
+        if (messages.length || !document.querySelector("header nav") ||
+            document.querySelector("h1")?.textContent !== i18n.t("help:title")) {
+          throw Error("Expected help page with site navigation")
+        }
+        const links = Array.from(document.querySelectorAll("section a"), a => a.getAttribute("href"))
+        for (const href of ["tel:" + env.VITE_COMPANY_HOTLINE, "mailto:" + env.VITE_COMPANY_EMAIL,
+          env.VITE_COMPANY_WEBSITE, env.VITE_COMPANY_FACEBOOK, env.VITE_COMPANY_YOUTUBE]) {
+          if (!links.includes(href)) throw Error("Missing contact " + href)
+        }
+        const values = Array.from(document.querySelectorAll("section:last-child dd"), dd => dd.textContent)
+        const parts = env.VITE_APP_LASTEST_UPDATE.split("/")
+        const date = parts[0].length === 4 ? parts.reverse().join("/") : env.VITE_APP_LASTEST_UPDATE
+        for (const value of ["v" + env.VITE_APP_VERSION, env.VITE_APP_ID, date]) {
+          if (!values.includes(value)) throw Error("Missing app detail " + value)
+        }
+        const copied = []
+        Object.defineProperty(navigator, "clipboard", {
+          configurable: true,
+          value: { writeText: async value => copied.push(value) },
+        })
+        try {
+          document.querySelectorAll("section button").forEach(button => button.click())
+          await pause()
+          if (copied.join(",") !== [env.VITE_COMPANY_HOTLINE, env.VITE_COMPANY_EMAIL].join(",")) {
+            throw Error("Expected raw hotline and email")
+          }
+        } finally {
+          delete navigator.clipboard
+        }
+        continue
+      }
       if (messages.length !== 1 || messages[0].title !== i18n.t("common:comingSoon") || messages[0].description) {
         throw Error("Expected only the coming soon notice for " + item.textContent)
       }

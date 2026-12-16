@@ -1,0 +1,22 @@
+{
+  "title": "Help & Information",
+  "company": "Company information",
+  "tax": "Tax ID",
+  "mission": "Mission",
+  "purpose": "Supporting project design and planning",
+  "fields": "Specialties",
+  "services": "2D/3D digital surveying • UAV • 3D scanning • Reverse engineering • Monitoring • Construction IoT • Trimble GEDO railway surveying",
+  "office": "Head office",
+  "address": "18 Street 05, Cityland Park Hills, Gò Vấp Ward, Ho Chi Minh City",
+  "support": "Contact information",
+  "phone": "24/7 hotline",
+  "youtube": "YouTube channel",
+  "website": "Official website",
+  "copy": "Copy {{label}}",
+  "copied": "Copied to clipboard",
+  "failed": "Unable to copy",
+  "app": "Current version",
+  "version": "Version number",
+  "id": "Build ID",
+  "updated": "Last updated"
+}

@@ -13,6 +13,7 @@ import { portalRedirect } from "./portal-redirect"
 import { IntroductionPage } from "@/pages/introduction-page"
 import { SignupPage } from "@/pages/signup-page"
 import { LoginPage } from "@/pages/login-page"
+import { HelpPage } from "@/pages/help-page"
 
 function PortalLayout() {
   const { pathname } = useLocation()
@@ -39,6 +40,7 @@ export function AppRouter() {
           <Route path="/manager" element={<ManagerPortalPage />} />
         </Route>
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/help" element={<HelpPage />} />
         <Route path="/signup" element={<SignupPage />} />
       </Routes>
     </BrowserRouter>

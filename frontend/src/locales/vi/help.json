@@ -1,0 +1,22 @@
+{
+  "title": "Trợ giúp & Thông tin",
+  "company": "Thông tin công ty",
+  "tax": "Mã số thuế",
+  "mission": "Tôn chỉ",
+  "purpose": "Phục vụ thiết kế và Quy hoạch dự án",
+  "fields": "Lĩnh vực mũi nhọn",
+  "services": "Trắc địa số 2D/3D UAV • Đo Scan 3D • Thiết kế ngược • Quan trắc công trình • IoT • Trắc địa đường ray Trimble GEDO",
+  "office": "Trụ sở chính",
+  "address": "18 Đường số 05, KDC Cityland Park Hills, P. Gò Vấp, Tp.HCM",
+  "support": "Thông tin liên hệ",
+  "phone": "Hotline tư vấn 24/7",
+  "youtube": "Kênh YouTube",
+  "website": "Website chính thức",
+  "copy": "Sao chép {{label}}",
+  "copied": "Đã sao chép",
+  "failed": "Không thể sao chép",
+  "app": "Phiên bản hiện tại",
+  "version": "Số phiên bản",
+  "id": "Mã phiên bản",
+  "updated": "Cập nhật mới nhất"
+}

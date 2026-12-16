@@ -1,8 +1,10 @@
 import { CircleHelp, Languages, Menu, Moon, Sun, UserRound } from "lucide-react"
 import { useTranslation } from "react-i18next"
+import { Link } from "react-router"
 import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/sonner"
 import { useTheme } from "@/hooks/use-theme"
+import { useUserStore } from "@/features/auth"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,12 +18,14 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 
-const menuItemClass = "min-h-10 gap-2 px-2.5 text-[15px]"
+const menuItemClass = "relative min-h-10 gap-2 pr-2 pl-7 text-[15px]"
+const submenuClass = `${menuItemClass} [&>svg:last-child]:absolute [&>svg:last-child]:left-1 [&>svg:last-child]:rotate-180`
 const optionClass = "min-h-10 pl-2.5 text-[15px]"
 
 export function SiteMenu() {
   const { t, i18n } = useTranslation("common")
   const { resolvedTheme, setTheme } = useTheme()
+  const isSignedIn = useUserStore((state) => state.user !== null)
 
   function showComingSoon() {
     toast.info(t("comingSoon"))
@@ -35,18 +39,28 @@ export function SiteMenu() {
       >
         <Menu className="size-5" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
+      <DropdownMenuContent
+        align="end"
+        className="w-[clamp(9.5rem,calc(100vw-10.75rem),14rem)]"
+      >
         <DropdownMenuGroup>
-          <DropdownMenuItem className={menuItemClass} onClick={showComingSoon}>
-            <UserRound className="size-4.5" />
-            {t("account")}
-          </DropdownMenuItem>
+          {isSignedIn && (
+            <DropdownMenuItem className={menuItemClass} onClick={showComingSoon}>
+              <UserRound className="size-4.5" />
+              {t("account")}
+            </DropdownMenuItem>
+          )}
           <DropdownMenuSub>
-            <DropdownMenuSubTrigger className={menuItemClass}>
+            <DropdownMenuSubTrigger className={submenuClass}>
               <Languages className="size-4.5" />
               {t("language")}
             </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent className="min-w-30">
+            <DropdownMenuSubContent
+              side="left"
+              sideOffset={6}
+              alignOffset={-4}
+              className="w-36"
+            >
               <DropdownMenuRadioGroup
                 value={i18n.resolvedLanguage ?? i18n.language}
                 onValueChange={(value) => void i18n.changeLanguage(value)}
@@ -69,7 +83,7 @@ export function SiteMenu() {
             </DropdownMenuSubContent>
           </DropdownMenuSub>
           <DropdownMenuSub>
-            <DropdownMenuSubTrigger className={menuItemClass}>
+            <DropdownMenuSubTrigger className={submenuClass}>
               {resolvedTheme === "dark" ? (
                 <Moon className="size-4.5" />
               ) : (
@@ -77,7 +91,12 @@ export function SiteMenu() {
               )}
               {t("theme")}
             </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent className="min-w-30">
+            <DropdownMenuSubContent
+              side="left"
+              sideOffset={6}
+              alignOffset={-4}
+              className="w-36"
+            >
               <DropdownMenuRadioGroup
                 value={resolvedTheme}
                 onValueChange={(value) => {
@@ -93,7 +112,10 @@ export function SiteMenu() {
               </DropdownMenuRadioGroup>
             </DropdownMenuSubContent>
           </DropdownMenuSub>
-          <DropdownMenuItem className={menuItemClass} onClick={showComingSoon}>
+          <DropdownMenuItem
+            className={menuItemClass}
+            render={<Link to="/help" />}
+          >
             <CircleHelp className="size-4.5" />
             {t("help")}
           </DropdownMenuItem>
