@@ -38,11 +38,16 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@TestPropertySource(properties = "app.security.jwt.secret=01234567890123456789012345678901")
+@TestPropertySource(properties = {
+        "app.security.jwt.secret=01234567890123456789012345678901",
+        "app.frontend.url=http://localhost:5173,http://192.168.1.10:5173"
+})
 @SpringJUnitWebConfig({SecurityConfig.class, SecurityConfigTests.Endpoints.class, GlobalExceptionHandler.class})
 class SecurityConfigTests {
     @EnableWebMvc
@@ -62,6 +67,26 @@ class SecurityConfigTests {
     @MockitoBean
     JwtDecoder decoder;
     private MockMvc mvc;
+
+    @ParameterizedTest
+    @ValueSource(strings = {"http://localhost:5173", "http://192.168.1.10:5173"})
+    void allowsConfiguredFrontendOrigins(String origin) throws Exception {
+        mvc.perform(options("/api/v1/auth/login")
+                        .header("Origin", origin)
+                        .header("Access-Control-Request-Method", "POST")
+                        .header("Access-Control-Request-Headers", "authorization,content-type"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", origin))
+                .andExpect(header().string("Access-Control-Allow-Credentials", "true"));
+    }
+
+    @Test
+    void rejectsUnlistedPort() throws Exception {
+        mvc.perform(options("/api/v1/auth/login")
+                        .header("Origin", "http://192.168.1.10:5174")
+                        .header("Access-Control-Request-Method", "POST"))
+                .andExpect(status().isForbidden());
+    }
     private final UUID id = UUID.randomUUID();
 
     @BeforeEach

@@ -46,7 +46,7 @@ import me.giangnguyen.attendancetracker.auth.exception.InvalidJwtSecretException
 public class SecurityConfig {
     private static final Pattern UUID_SUBJECT = Pattern.compile(
             "(?i)[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}");
-    @Value("${app.frontend.url}") private String frontendUrl;
+    @Value("${app.frontend.url}") private List<String> frontendUrls;
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http,
@@ -80,7 +80,7 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource configurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(List.of(frontendUrl));
+        configuration.setAllowedOrigins(frontendUrls);
         configuration.setAllowedMethods(List.of("*"));
         configuration.setAllowedHeaders(List.of("*"));
         configuration.setAllowCredentials(true);
