@@ -1,0 +1,76 @@
+import { FileClock, UserPlus } from "lucide-react"
+import { useTranslation } from "react-i18next"
+import { Button } from "@/components/ui/button"
+import { toast } from "@/components/ui/sonner"
+import { cn } from "@/lib/utils"
+
+const sampleNotifications = [
+  { key: "requests", icon: FileClock, count: 5, highlighted: true },
+  { key: "accounts", icon: UserPlus, count: 2, highlighted: false },
+] as const
+
+export function ManagerNotifications() {
+  const { t } = useTranslation("common")
+
+  function showComingSoon() {
+    toast.info(t("comingSoon"))
+  }
+
+  return (
+    <section
+      aria-labelledby="manager-notifications"
+      className="grid gap-2 lg:grid-cols-2 lg:gap-x-5 lg:gap-y-3"
+    >
+      <div className="col-span-full flex items-center justify-between text-sm font-medium text-muted-foreground lg:text-base">
+        <h2 id="manager-notifications">{t("manager.notifications.title")}</h2>
+        <Button
+          variant="link"
+          className="h-6 px-0 text-inherit underline lg:text-base"
+          onClick={showComingSoon}
+        >
+          {t("manager.notifications.viewAll")}
+        </Button>
+      </div>
+      {sampleNotifications.map(({ key, icon: Icon, count, highlighted }) => {
+        const total = String(count).padStart(2, "0")
+
+        return (
+          <Button
+            key={key}
+            variant="outline"
+            className="h-auto min-h-17 gap-2.5 rounded-none bg-card p-3 text-left whitespace-normal hover:border-primary lg:min-h-24 lg:gap-4 lg:px-6 lg:py-5 lg:text-base dark:bg-card"
+            onClick={showComingSoon}
+          >
+            <Icon
+              aria-hidden
+              className="size-4 text-muted-foreground lg:size-7"
+            />
+            <span className="min-w-0 flex-1">
+              <span className="flex items-center gap-1.5 font-semibold">
+                {t(`manager.notifications.${key}.title`)}
+                <span className="size-1.5 shrink-0 rounded-full bg-primary">
+                  <span className="sr-only">
+                    {t("manager.notifications.unread")}
+                  </span>
+                </span>
+              </span>
+              <span className="block font-normal text-muted-foreground">
+                {t(`manager.notifications.${key}.description`, { total })}
+              </span>
+            </span>
+            <span
+              className={cn(
+                "shrink-0 border px-2 py-1 font-mono tabular-nums lg:px-3 lg:py-1.5",
+                highlighted
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "bg-muted"
+              )}
+            >
+              {total}
+            </span>
+          </Button>
+        )
+      })}
+    </section>
+  )
+}

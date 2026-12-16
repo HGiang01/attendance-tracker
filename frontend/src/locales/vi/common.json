@@ -11,6 +11,19 @@
   "attendance": "Chấm công nhân sự",
   "comingSoon": "Chức năng đang được phát triển",
   "manager": {
+    "notifications": {
+      "title": "Thông báo",
+      "viewAll": "Xem tất cả",
+      "unread": "Chưa đọc",
+      "requests": {
+        "title": "Đơn từ mới được tiếp nhận",
+        "description": "{{total}} đơn chờ xét duyệt"
+      },
+      "accounts": {
+        "title": "Tài khoản đăng ký mới",
+        "description": "Chờ xác nhận vào hệ thống"
+      }
+    },
     "title": "Cổng quản lý",
     "attendance": "Quản lý chấm công",
     "requests": "Tiếp nhận đơn từ",

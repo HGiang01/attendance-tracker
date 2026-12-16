@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next"
 import { SiteHeader } from "@/components/shared/site-header"
 import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/sonner"
+import { ManagerNotifications } from "@/features/manager"
 
 const tools = [
   { key: "manager.attendance", icon: Clock3 },
@@ -24,24 +25,25 @@ export function ManagerPortalPage() {
       <SiteHeader subtitle={t("manager.title")} />
       <section
         aria-label={t("manager.title")}
-        className="grid flex-1 grid-cols-2 grid-rows-2 gap-3 sm:gap-5"
+        className="grid auto-rows-fr grid-cols-2 gap-3 pt-1 sm:gap-5 sm:pt-0"
       >
         {tools.map(({ key, icon: Icon }) => (
           <Button
             key={key}
             variant="outline"
-            className="h-auto flex-col gap-4 px-2 py-3 whitespace-normal sm:gap-6"
+            className="h-auto min-h-36 flex-col justify-start gap-3 rounded-none bg-card px-2 pt-7 pb-4 whitespace-normal hover:border-primary sm:min-h-44 sm:gap-4 sm:pt-9 dark:bg-card"
             onClick={showComingSoon}
           >
-            <span className="grid size-12 shrink-0 place-items-center bg-primary text-primary-foreground sm:size-16">
-              <Icon aria-hidden className="size-6 sm:size-8" />
+            <span className="grid size-11 shrink-0 place-items-center bg-primary text-primary-foreground sm:size-14">
+              <Icon aria-hidden className="size-5 sm:size-7" />
             </span>
-            <span className="text-base font-semibold text-balance sm:text-xl">
+            <span className="w-full text-center text-sm leading-5 font-semibold text-balance min-[400px]:text-base sm:text-lg">
               {t(key)}
             </span>
           </Button>
         ))}
       </section>
+      <ManagerNotifications />
     </main>
   )
 }

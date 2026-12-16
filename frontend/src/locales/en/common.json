@@ -11,6 +11,19 @@
   "attendance": "Attendance tracker",
   "comingSoon": "This feature is coming soon",
   "manager": {
+    "notifications": {
+      "title": "Notifications",
+      "viewAll": "View all",
+      "unread": "Unread",
+      "requests": {
+        "title": "New requests received",
+        "description": "{{total}} requests awaiting review"
+      },
+      "accounts": {
+        "title": "New account registrations",
+        "description": "Awaiting account approval"
+      }
+    },
     "title": "Manager portal",
     "attendance": "Manage attendance",
     "requests": "Review requests",
