@@ -33,7 +33,7 @@ frontend/src/
 - URL paths use kebab-case (`/forgot-password`).
 
 ## Lessons
-- When laying out action tiles, verify proportions and spacing on both mobile and desktop instead of assuming one aspect ratio fits every screen.
+- When laying out action tiles, align icons and first text lines from a shared top inset instead of centering each group independently, and verify wrapped labels on mobile and desktop.
 - When styling shadcn interfaces, use only existing theme colors instead of introducing custom colors or deriving new hues.
 - When creating or renaming React files, use kebab-case filenames instead of matching symbol casing. Keep component names in PascalCase and hook names in camelCase.
 - When an API is unavailable, isolate mock data and interactions in the feature instead of inventing a backend contract or completing every dependent flow.
@@ -42,3 +42,9 @@ frontend/src/
 - When styling a header logo, align the visible artwork with adjacent text, account for uneven image padding, and verify contrast in both themes instead of placing it on a fixed white tile.
 - When integrating a frontend with a configured API URL, preserve direct requests instead of silently adding a development proxy to bypass CORS.
 - When submitting a centered form, keep its dimensions and field styling stable instead of shifting the layout or dimming every input.
+- When sizing header menus, balance comfortable tap targets with the surrounding header proportions instead of enlarging every element to 48px.
+- When adapting a visual reference, preserve its section order, hierarchy and spacing instead of redesigning areas the user did not ask to change.
+- When adapting mobile screens for desktop, align shared navigation and size content for the available width instead of retaining a phone-width layout.
+- When sizing related forms, share layout and control dimensions and verify their rendered bounds at the same viewport instead of choosing separate sizes per screen.
+- When centering a login form, group the title, fields and submit button together and anchor the registration prompt at the bottom instead of distributing all elements evenly.
+- When adding visible text to a localized page, use translation keys for all supported languages instead of hardcoding one language.

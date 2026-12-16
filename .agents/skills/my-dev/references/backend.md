@@ -20,7 +20,7 @@ backend/src/main/java/<base package>/
 
 ## Preferences
 - Dependency direction: controller -> service -> repository. Never skip a layer.
-- Controllers return DTOs (records), never entities.
+- Controllers return ResponseEntity with DTO records or Void, never entities.
 - A feature may call another feature's **service**, never its repository.
 - Put code in `common/` only if 2+ features use it.
 - Tests mirror the main package. Service = unit (Mockito), controller = `@WebMvcTest`.
@@ -28,11 +28,14 @@ backend/src/main/java/<base package>/
 
 ## Lessons
 - When loading credentials for authentication, use a dedicated service instead of combining authentication with profile management.
-- When stored roles already match Spring Security authorities, use authorities and hasAuthority directly instead of adding a ROLE_ prefix.
+- When securing business operations, enable method security and use @PreAuthorize on services with hasRole for unprefixed roles and hasAuthority for permissions instead of duplicating checks in controllers.
 - When authentication requires a typed JWT subject, reject missing or malformed subjects instead of falling back to another principal type.
 - When a workflow spans existing domains, reuse their services and repositories instead of inventing a repository for the workflow.
 - When creating records, rely on schema defaults and constraints instead of duplicating them in service code.
 - When a required relation is missing from a workflow, model it as pending where appropriate instead of seeding or hardcoding a guessed record.
 - When validating required references before an insert, load them by ID and save the entity instead of hiding validation in an INSERT SELECT query.
-- When services report business errors, throw concise application exceptions and centralize HTTP error handling instead of parsing database errors in local try/catch blocks.
+- When reporting business errors, define exceptions in the owning feature's exception package and centralize HTTP handling instead of constructing generic errors in services or controllers.
+- When binding repository query arguments, use explicit @Param names instead of relying on compiler parameter metadata.
+- When returning HTTP responses, use ResponseEntity consistently instead of mixing wrapped responses with bare DTOs or lists.
+- When checking another feature's data, call its service instead of querying its tables from the caller's repository.
  - When securing Spring MVC endpoints, permit internal ERROR dispatches instead of letting authentication failures mask the original HTTP error.
