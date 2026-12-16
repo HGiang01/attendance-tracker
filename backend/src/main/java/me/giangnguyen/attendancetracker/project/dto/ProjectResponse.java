@@ -1,0 +1,9 @@
+package me.giangnguyen.attendancetracker.project.dto;
+
+import java.time.LocalDate;
+import java.util.UUID;
+
+public record ProjectResponse(
+        UUID id, String name, String location, LocalDate startDate, LocalDate endDate, ShiftResponse shift
+) {
+}

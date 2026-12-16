@@ -1,10 +1,9 @@
-package me.giangnguyen.attendancetracker.schedule;
+package me.giangnguyen.attendancetracker.project;
 
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
-import org.hibernate.annotations.ColumnDefault;
 
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
@@ -42,14 +41,10 @@ public class Shift {
     @Column(name = "break_end_time")
     private LocalTime breakEndTime;
 
-    @NotNull
-    @ColumnDefault("now()")
-    @Column(name = "created_at", nullable = false)
+    @Column(name = "created_at", insertable = false, updatable = false)
     private OffsetDateTime createdAt;
 
-    @NotNull
-    @ColumnDefault("now()")
-    @Column(name = "updated_at", nullable = false)
+    @Column(name = "updated_at", insertable = false, updatable = false)
     private OffsetDateTime updatedAt;
 
 
