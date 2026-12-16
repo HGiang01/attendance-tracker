@@ -25,6 +25,7 @@ class AuthControllerTests {
                 {"full_name":"An","citizen_id":"012345678901","password":"secret","email":"an@example.com",
                  "position_id":"a5000000-0000-4000-8000-000000000003",
                  "manager_id":"a5000000-0000-4000-8000-000000000001","default_work_mode":"FIELD",
+                 "default_shift_id":"a5000000-0000-4000-8000-000000000004",
                  "default_project_id":"a5000000-0000-4000-8000-000000000002"}
                 """;
 
@@ -56,7 +57,7 @@ class AuthControllerTests {
         mvc.perform(post("/api/v1/auth/signup").contentType(MediaType.APPLICATION_JSON).content(SIGNUP_FORM))
                 .andExpect(status().isCreated());
 
-        for (String field : new String[]{"position_id", "default_project_id"}) {
+        for (String field : new String[]{"position_id", "default_project_id", "default_shift_id"}) {
             String incomplete = SIGNUP_FORM.replace(field, "missing");
             mvc.perform(post("/api/v1/auth/signup").contentType(MediaType.APPLICATION_JSON).content(incomplete))
                     .andExpect(status().isBadRequest());

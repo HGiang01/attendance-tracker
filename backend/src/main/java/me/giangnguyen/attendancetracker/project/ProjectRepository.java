@@ -13,7 +13,7 @@ import jakarta.persistence.LockModeType;
 
 public interface ProjectRepository extends JpaRepository<Project, UUID> {
     // Find all projects with their shifts eagerly loaded, ordered by name ascending
-    @EntityGraph(attributePaths = "shift")
+    @EntityGraph(attributePaths = "projectShifts.shift")
     List<Project> findAllByOrderByNameAsc();
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

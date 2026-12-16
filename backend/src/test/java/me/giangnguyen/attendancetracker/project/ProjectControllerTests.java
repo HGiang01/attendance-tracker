@@ -59,18 +59,20 @@ class ProjectControllerTests {
         Project project = new Project();
         project.setId(id);
         Shift shift = new Shift();
+        shift.setId(UUID.randomUUID());
         shift.setWorkMode("OFFICE");
         shift.setStartTime(LocalTime.of(8, 0));
         shift.setEndTime(LocalTime.of(17, 0));
         shift.setBreakStartTime(LocalTime.NOON);
         shift.setBreakEndTime(LocalTime.of(13, 0));
-        project.setShift(shift);
+        shift.setName("Morning");
+        project.getProjectShifts().add(new ProjectShift(project, shift));
         when(projects.findForUpdateById(id)).thenReturn(Optional.of(project));
 
         mvc.perform(put(URL + "/{id}", id).contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Project"))
-                .andExpect(jsonPath("$.shift.name").value("Morning"));
+                .andExpect(jsonPath("$.shifts[0].name").value("Morning"));
         verifyNoInteractions(attendance);
     }
 
@@ -78,12 +80,15 @@ class ProjectControllerTests {
     void protectsRecordedWorkDays() throws Exception {
         UUID id = UUID.randomUUID();
         Project project = new Project();
+        project.setId(id);
         Shift shift = new Shift();
+        shift.setId(UUID.randomUUID());
         shift.setWorkMode("OFFICE");
         shift.setStartTime(LocalTime.of(9, 0));
-        project.setShift(shift);
+        shift.setName("Morning");
+        project.getProjectShifts().add(new ProjectShift(project, shift));
         when(projects.findForUpdateById(id)).thenReturn(Optional.of(project));
-        when(attendance.hasWorkDays(id)).thenReturn(true);
+        when(attendance.hasWorkDays(id, shift.getId())).thenReturn(true);
 
         mvc.perform(put(URL + "/{id}", id).contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isConflict())

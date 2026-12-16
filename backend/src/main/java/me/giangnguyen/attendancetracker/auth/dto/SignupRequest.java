@@ -17,6 +17,7 @@ public record SignupRequest(
         @JsonProperty("position_id") @NotNull UUID positionId,
         @JsonProperty("manager_id") UUID managerId,
         @JsonProperty("default_project_id") @NotNull UUID defaultProjectId,
+        @JsonProperty("default_shift_id") @NotNull UUID defaultShiftId,
         @JsonProperty("default_work_mode") @NotNull WorkMode defaultWorkMode
 ) {
     public SignupRequest {

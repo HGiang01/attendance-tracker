@@ -8,6 +8,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import me.giangnguyen.attendancetracker.project.Project;
+import me.giangnguyen.attendancetracker.project.ProjectShift;
+import me.giangnguyen.attendancetracker.project.Shift;
 import me.giangnguyen.attendancetracker.project.ProjectRepository;
 import me.giangnguyen.attendancetracker.auth.dto.SignupRequest;
 import me.giangnguyen.attendancetracker.auth.exception.DuplicateAccountException;
@@ -42,6 +44,11 @@ public class UserService {
         Position position = positionRepository.findById(request.positionId())
                 .orElseThrow(InvalidSignupException::new);
 
+        Shift shift = project.getProjectShifts().stream()
+                .map(ProjectShift::getShift)
+                .filter(candidate -> request.defaultShiftId().equals(candidate.getId()))
+                .findFirst().orElseThrow(InvalidSignupException::new);
+
         User user = new User();
         user.setFullName(request.fullName().strip());
         user.setEmail(email);
@@ -51,6 +58,7 @@ public class UserService {
         user.setManager(manager);
         user.setPosition(position);
         user.setDefaultProject(project);
+        user.setDefaultShift(shift);
         user.setRole("FIELD".equals(project.getWorkMode()) ? "FIELD_WORKER" : "EMPLOYEE");
         user.setIsAttendanceRequired(true);
         user.setIsActive(false);

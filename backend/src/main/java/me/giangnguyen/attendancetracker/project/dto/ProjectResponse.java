@@ -1,9 +1,10 @@
 package me.giangnguyen.attendancetracker.project.dto;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 public record ProjectResponse(
-        UUID id, String name, String location, LocalDate startDate, LocalDate endDate, ShiftResponse shift
+        UUID id, String name, String location, LocalDate startDate, LocalDate endDate, List<ShiftResponse> shifts
 ) {
 }

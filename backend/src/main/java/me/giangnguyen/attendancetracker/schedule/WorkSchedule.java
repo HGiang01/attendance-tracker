@@ -12,6 +12,8 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 import me.giangnguyen.attendancetracker.request.Request;
+import me.giangnguyen.attendancetracker.project.Shift;
+import me.giangnguyen.attendancetracker.user.User;
 
 @Getter
 @Setter
@@ -26,7 +28,18 @@ public class WorkSchedule {
     @NotNull
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @OnDelete(action = OnDeleteAction.CASCADE)
-    private Request requests;
+    @JoinColumn(name = "request_id", nullable = false)
+    private Request request;
+
+    @NotNull
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "user_id", nullable = false)
+    private User user;
+
+    @Transient
+    public Shift getShift() {
+        return request.getShift();
+    }
 
     @NotNull
     @Column(name = "work_date", nullable = false)

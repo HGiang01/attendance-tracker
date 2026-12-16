@@ -2,6 +2,8 @@ package me.giangnguyen.attendancetracker.project;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 import jakarta.persistence.*;
@@ -24,10 +26,8 @@ public class Project {
     @Column(name = "name", nullable = false, length = Integer.MAX_VALUE)
     private String name;
 
-    @NotNull
-    @OneToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "shift_id", nullable = false, unique = true)
-    private Shift shift;
+    @OneToMany(mappedBy = "project", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<ProjectShift> projectShifts = new ArrayList<>();
 
     @Column(name = "work_mode", nullable = false)
     private String workMode;

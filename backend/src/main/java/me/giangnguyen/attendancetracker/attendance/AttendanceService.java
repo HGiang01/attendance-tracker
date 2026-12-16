@@ -12,7 +12,7 @@ public class AttendanceService {
     private final WorkDayRepository workDayRepository;
 
     @Transactional(readOnly = true)
-    public boolean hasWorkDays(UUID projectId) {
-        return workDayRepository.existsByProjectId(projectId);
+    public boolean hasWorkDays(UUID projectId, UUID shiftId) {
+        return workDayRepository.existsByProjectAndShift(projectId, shiftId);
     }
 }

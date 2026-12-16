@@ -18,11 +18,13 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
 import me.giangnguyen.attendancetracker.request.approval.ApprovalWorkflow;
 import me.giangnguyen.attendancetracker.project.Project;
+import me.giangnguyen.attendancetracker.project.Shift;
 import me.giangnguyen.attendancetracker.user.User;
 
 @Getter
@@ -42,7 +44,16 @@ public class Request {
 
     @NotNull
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    private RequestType requestTypes;
+    @JoinColumn(name = "request_type_id", nullable = false)
+    private RequestType requestType;
+
+    @Column(name = "request_type", nullable = false)
+    private String requestTypeCode;
+
+    public void setRequestType(RequestType requestType) {
+        this.requestType = requestType;
+        this.requestTypeCode = requestType == null ? null : requestType.getCode();
+    }
 
     @NotNull
     @Column(name = "start_date", nullable = false)
@@ -61,10 +72,30 @@ public class Request {
     private LeaveType leaveType;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    private RequestReason requestReasons;
+    @JoinColumn(name = "request_reason_id")
+    private RequestReason requestReason;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    private Project projects;
+    @JoinColumn(name = "project_id")
+    private Project project;
+
+    @Column(name = "project_work_mode")
+    private String projectWorkMode;
+
+    public void setProject(Project project) {
+        this.project = project;
+        this.projectWorkMode = project == null ? null : project.getWorkMode();
+    }
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "shift_id")
+    private Shift shift;
+
+    @AssertTrue
+    public boolean isShiftValid() {
+        boolean required = "BUSINESS_TRIP".equals(requestTypeCode) || "FIELD".equals(requestTypeCode);
+        return required == (shift != null);
+    }
 
     @NotNull
     @ColumnDefault("'{}'")
@@ -79,7 +110,8 @@ public class Request {
 
     @NotNull
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    private ApprovalWorkflow approvalWorkflows;
+    @JoinColumn(name = "approval_workflow_id", nullable = false)
+    private ApprovalWorkflow approvalWorkflow;
 
     @NotNull
     @ColumnDefault("'PENDING'")

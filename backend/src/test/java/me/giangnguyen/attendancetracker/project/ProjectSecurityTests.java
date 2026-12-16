@@ -60,7 +60,8 @@ class ProjectSecurityTests {
         shift.setWorkMode("OFFICE");
         shift.setStartTime(LocalTime.of(8, 0));
         shift.setEndTime(LocalTime.of(17, 0));
-        project.setShift(shift);
+        shift.setName("Morning");
+        project.getProjectShifts().add(new ProjectShift(project, shift));
         when(projects.findById(id)).thenReturn(Optional.of(project));
         when(projects.findForUpdateById(id)).thenReturn(Optional.of(project));
         when(projects.save(any(Project.class))).thenReturn(project);

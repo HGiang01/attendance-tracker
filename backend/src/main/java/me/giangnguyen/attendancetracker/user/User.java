@@ -18,6 +18,7 @@ import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
 import me.giangnguyen.attendancetracker.project.Project;
+import me.giangnguyen.attendancetracker.project.Shift;
 
 @Getter
 @Setter
@@ -65,6 +66,11 @@ public class User {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "default_project_id")
     private Project defaultProject;
+
+    @NotNull
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "default_shift_id", nullable = false)
+    private Shift defaultShift;
 
     @NotNull
     @ColumnDefault("true")
