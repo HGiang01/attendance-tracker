@@ -3,7 +3,7 @@ package me.giangnguyen.attendancetracker.user;
 import java.util.Locale;
 import java.util.UUID;
 
-import org.springframework.security.authentication.BadCredentialsException;
+import me.giangnguyen.attendancetracker.auth.exception.AuthenticationFailedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -60,10 +60,15 @@ public class UserService {
 
     @Transactional(readOnly = true)
     public GetMeResponse getMe(UUID userId) {
+        return toProfileResponse(getActiveUser(userId));
+    }
+
+    @Transactional(readOnly = true)
+    public User getActiveUser(UUID userId) {
         requireUserId(userId);
         User user = userRepository.findById(userId).orElseThrow(UserNotFoundException::new);
         requireActiveUser(user);
-        return toProfileResponse(user);
+        return user;
     }
 
     @Transactional
@@ -116,7 +121,7 @@ public class UserService {
 
     private void requireUserId(UUID userId) {
         if (userId == null) {
-            throw new BadCredentialsException("Authentication is required");
+            throw new AuthenticationFailedException();
         }
     }
 }

@@ -5,6 +5,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import me.giangnguyen.attendancetracker.project.ProjectRepository;
+import me.giangnguyen.attendancetracker.project.Project;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -38,6 +39,9 @@ class UserControllerTests {
     @BeforeEach
     void setUp() {
         user.setId(userId);
+        Project project = new Project();
+        project.setId(UUID.randomUUID());
+        user.setDefaultProject(project);
         user.setFullName("Original Name");
         user.setEmail("user@example.com");
         user.setCitizenId("001234567890");
@@ -77,6 +81,7 @@ class UserControllerTests {
                 .andExpect(jsonPath("$.email").value("user@example.com"))
                 .andExpect(jsonPath("$.citizenId").value("001234567890"))
                 .andExpect(jsonPath("$.positionId").value(position.getId().toString()))
+                .andExpect(jsonPath("$.projectId").value(user.getDefaultProject().getId().toString()))
                 .andExpect(jsonPath("$.managerId").value(manager.getId().toString()))
                 .andExpect(jsonPath("$.createdAt").exists())
                 .andExpect(jsonPath("$.updatedAt").exists())
