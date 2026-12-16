@@ -22,7 +22,7 @@ export function LoginForm() {
 
   return (
     <form
-      className="my-auto flex min-h-[min(32rem,calc(100dvh-8rem))] flex-col justify-evenly gap-4 rounded-xl border bg-card p-4 text-card-foreground shadow-sm sm:p-6"
+      className="auth-form"
       onSubmit={async (event) => {
         event.preventDefault()
         if (pending || success) return
@@ -41,72 +41,76 @@ export function LoginForm() {
         }
       }}
     >
-      <h1 className="text-2xl font-semibold">{t("login.title")}</h1>
-      <fieldset
-        inert={pending || success}
-        className="flex min-w-0 flex-col gap-[clamp(1rem,3dvh,2rem)]"
-      >
-        <Field className="gap-1.5">
-          <FieldLabel htmlFor="account">{t("login.account")}</FieldLabel>
-          <InputGroup className="h-11">
-            <InputGroupInput
-              id="account"
-              name="account"
-              autoComplete="username"
-              autoCapitalize="none"
-              spellCheck={false}
-              required
-              pattern={String.raw`\s*(?:[0-9]{12}|[^\s@]+@[^\s@]+)\s*`}
-              title={t("login.hint")}
-              placeholder={t("login.hint")}
-            />
-            <InputGroupAddon>
-              <UserRound />
-            </InputGroupAddon>
-          </InputGroup>
-        </Field>
-        <Field className="gap-1.5">
-          <FieldLabel htmlFor="password">{t("signup.password")}</FieldLabel>
-          <InputGroup className="h-11">
-            <InputGroupInput
-              id="password"
-              name="password"
-              type={visible ? "text" : "password"}
-              autoComplete="current-password"
-              placeholder={t("signup.placeholder")}
-              required
-            />
-            <InputGroupAddon>
-              <Lock />
-            </InputGroupAddon>
-            <InputGroupAddon align="inline-end">
-              <InputGroupButton
-                type="button"
-                size="icon-sm"
-                aria-label={visible ? t("signup.hide") : t("signup.show")}
-                onClick={() => setVisible(!visible)}
-              >
-                {visible ? <EyeOff /> : <Eye />}
-              </InputGroupButton>
-            </InputGroupAddon>
-          </InputGroup>
-        </Field>
-      </fieldset>
-      <div aria-live="polite" className="grid h-11">
-        {success ? (
-          <p role="status" className="self-center text-center font-medium">
-            {t("login.success")}
-          </p>
-        ) : (
-          <Button
-            type="submit"
-            aria-disabled={pending}
-            size="lg"
-            className="h-11 translate-y-0!"
-          >
-            {pending ? t("login.pending") : t("login.title")}
-          </Button>
-        )}
+      <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-6">
+        <h1 className="text-center text-2xl font-semibold">
+          {t("login.title")}
+        </h1>
+        <fieldset
+          inert={pending || success}
+          className="flex min-w-0 flex-col gap-4"
+        >
+          <Field className="gap-1.5">
+            <FieldLabel htmlFor="account">{t("login.account")}</FieldLabel>
+            <InputGroup className="h-11">
+              <InputGroupInput
+                id="account"
+                name="account"
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
+                required
+                pattern={String.raw`\s*(?:[0-9]{12}|[^\s@]+@[^\s@]+)\s*`}
+                title={t("login.hint")}
+                placeholder={t("login.hint")}
+              />
+              <InputGroupAddon>
+                <UserRound />
+              </InputGroupAddon>
+            </InputGroup>
+          </Field>
+          <Field className="gap-1.5">
+            <FieldLabel htmlFor="password">{t("signup.password")}</FieldLabel>
+            <InputGroup className="h-11">
+              <InputGroupInput
+                id="password"
+                name="password"
+                type={visible ? "text" : "password"}
+                autoComplete="current-password"
+                placeholder={t("signup.placeholder")}
+                required
+              />
+              <InputGroupAddon>
+                <Lock />
+              </InputGroupAddon>
+              <InputGroupAddon align="inline-end">
+                <InputGroupButton
+                  type="button"
+                  size="icon-sm"
+                  aria-label={visible ? t("signup.hide") : t("signup.show")}
+                  onClick={() => setVisible(!visible)}
+                >
+                  {visible ? <EyeOff /> : <Eye />}
+                </InputGroupButton>
+              </InputGroupAddon>
+            </InputGroup>
+          </Field>
+        </fieldset>
+        <div aria-live="polite" className="grid h-11">
+          {success ? (
+            <p role="status" className="self-center text-center font-medium">
+              {t("login.success")}
+            </p>
+          ) : (
+            <Button
+              type="submit"
+              aria-disabled={pending}
+              size="lg"
+              className="h-11 translate-y-0!"
+            >
+              {pending ? t("login.pending") : t("login.title")}
+            </Button>
+          )}
+        </div>
       </div>
       <p
         inert={pending || success}
@@ -115,7 +119,7 @@ export function LoginForm() {
         {t("login.noAccount")}{" "}
         <Link
           to="/signup"
-          className="font-semibold text-primary underline underline-offset-4 dark:text-[color-mix(in_oklch,var(--primary),var(--foreground)_55%)]"
+          className="font-semibold text-primary hover:opacity-80 dark:text-[color-mix(in_oklch,var(--primary),var(--foreground)_55%)]"
         >
           {t("signup.title")}
         </Link>

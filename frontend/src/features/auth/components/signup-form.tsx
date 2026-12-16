@@ -49,7 +49,7 @@ function WorkMode() {
         ].map(({ label, Icon, value }) => (
           <label
             key={value}
-            className="flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-secondary text-sm font-medium text-secondary-foreground has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring"
+            className="flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-secondary text-sm font-medium text-secondary-foreground has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring"
           >
             <input
               className="sr-only"
@@ -82,7 +82,7 @@ function PersonalInfo() {
             {t("fullName")} <RequiredMark />
           </FieldLabel>
           <Input
-            className="h-10"
+            className="h-11"
             id="fullName"
             name="full_name"
             autoComplete="name"
@@ -94,7 +94,7 @@ function PersonalInfo() {
           <FieldLabel htmlFor="identity">
             {t("identity")} <RequiredMark />
           </FieldLabel>
-          <InputGroup className="h-10">
+          <InputGroup className="h-11">
             <InputGroupInput
               id="identity"
               name="citizen_id"
@@ -113,7 +113,7 @@ function PersonalInfo() {
           <FieldLabel htmlFor="email">
             {t("email")} <RequiredMark />
           </FieldLabel>
-          <InputGroup className="h-10">
+          <InputGroup className="h-11">
             <InputGroupInput
               id="email"
               name="email"
@@ -134,7 +134,7 @@ function PersonalInfo() {
               {t("optional")}
             </span>
           </FieldLabel>
-          <InputGroup className="h-10">
+          <InputGroup className="h-11">
             <InputGroupInput
               id="phone"
               name="phone_number"
@@ -152,7 +152,7 @@ function PersonalInfo() {
           <FieldLabel htmlFor="password">
             {t("password")} <RequiredMark />
           </FieldLabel>
-          <InputGroup className="h-10">
+          <InputGroup className="h-11">
             <InputGroupInput
               id="password"
               name="password"
@@ -187,7 +187,7 @@ export function SignupForm() {
   return (
     <form
       aria-label={t("title")}
-      className="my-auto flex min-h-[min(56rem,calc(100dvh-8rem))] flex-col justify-evenly gap-4 rounded-xl border bg-card p-4 text-card-foreground shadow-sm sm:p-6"
+      className="auth-form"
       onSubmit={async (event) => {
         event.preventDefault()
         if (pending) return
@@ -213,7 +213,7 @@ export function SignupForm() {
       <h1 className="text-2xl font-semibold">{t("title")}</h1>
       <fieldset
         inert={pending}
-        className="flex min-w-0 grow flex-col justify-evenly gap-4"
+        className="flex min-w-0 grow flex-col justify-evenly"
       >
         <WorkMode />
         <Separator />
@@ -233,7 +233,7 @@ export function SignupForm() {
                   id={id}
                   name={id}
                   required
-                  className="w-full min-w-0 [&_select]:h-10 [&_select]:truncate"
+                  className="w-full min-w-0 [&_select]:h-11 [&_select]:truncate"
                 >
                   {options.map((option) => (
                     <NativeSelectOption key={option.id} value={option.id}>
