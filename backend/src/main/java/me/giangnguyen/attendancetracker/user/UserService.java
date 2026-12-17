@@ -105,6 +105,7 @@ public class UserService {
         Position position = user.getPosition();
         User manager = user.getManager();
         Project project = user.getDefaultProject();
+        Shift shift = user.getDefaultShift();
 
         return new GetMeResponse(
                 user.getId(),
@@ -115,6 +116,7 @@ public class UserService {
                 position == null ? null : position.getId(),
                 manager == null ? null : manager.getId(),
                 project.getId(),
+                shift.getId(),
                 user.getRole(),
                 user.getIsAttendanceRequired(),
                 user.getCreatedAt(),

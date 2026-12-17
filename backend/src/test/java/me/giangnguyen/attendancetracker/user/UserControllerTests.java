@@ -6,6 +6,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import me.giangnguyen.attendancetracker.project.ProjectRepository;
 import me.giangnguyen.attendancetracker.project.Project;
+import me.giangnguyen.attendancetracker.project.Shift;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -42,6 +43,9 @@ class UserControllerTests {
         Project project = new Project();
         project.setId(UUID.randomUUID());
         user.setDefaultProject(project);
+        Shift shift = new Shift();
+        shift.setId(UUID.randomUUID());
+        user.setDefaultShift(shift);
         user.setFullName("Original Name");
         user.setEmail("user@example.com");
         user.setCitizenId("001234567890");
@@ -82,6 +86,7 @@ class UserControllerTests {
                 .andExpect(jsonPath("$.citizenId").value("001234567890"))
                 .andExpect(jsonPath("$.positionId").value(position.getId().toString()))
                 .andExpect(jsonPath("$.projectId").value(user.getDefaultProject().getId().toString()))
+                .andExpect(jsonPath("$.shiftId").value(user.getDefaultShift().getId().toString()))
                 .andExpect(jsonPath("$.managerId").value(manager.getId().toString()))
                 .andExpect(jsonPath("$.createdAt").exists())
                 .andExpect(jsonPath("$.updatedAt").exists())
@@ -103,6 +108,7 @@ class UserControllerTests {
                         .param("role", "ADMIN"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.fullName").value("Updated Name"))
+                .andExpect(jsonPath("$.shiftId").value(user.getDefaultShift().getId().toString()))
                 .andExpect(jsonPath("$.email").value("updated@example.com"))
                 .andExpect(jsonPath("$.citizenId").value("009876543210"))
                 .andExpect(jsonPath("$.phoneNumber").value("+84 912 345 678"))
