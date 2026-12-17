@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import jakarta.validation.Valid;
 import me.giangnguyen.attendancetracker.project.dto.CreateProjectRequest;
 import me.giangnguyen.attendancetracker.project.dto.UpdateProjectRequest;
+import me.giangnguyen.attendancetracker.project.dto.ProjectListItem;
 import me.giangnguyen.attendancetracker.project.dto.ProjectResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -20,8 +21,10 @@ public class ProjectController {
     private final ProjectService projectService;
 
     @GetMapping
-    public ResponseEntity<List<ProjectResponse>> list() {
-        return ResponseEntity.ok(projectService.list());
+    public ResponseEntity<List<ProjectListItem>> list(
+            @RequestParam(name = "search", defaultValue = "") String search,
+            @RequestParam(name = "tag", defaultValue = "ALL") ProjectTag tag) {
+        return ResponseEntity.ok(projectService.list(search, tag));
     }
 
     @GetMapping("/{id}")

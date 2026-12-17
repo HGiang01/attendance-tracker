@@ -57,6 +57,33 @@ class ProjectServiceTests {
     }
 
     @Test
+    void filtersByNameLocationAndInclusiveDates() {
+        LocalDate today = LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
+        String key = UUID.randomUUID().toString();
+        var active = service.create(manager, new CreateProjectRequest("Đo đạc " + key, "Thủ Đức",
+                today, today, List.of(morning)));
+        var upcoming = service.create(manager, new CreateProjectRequest("B " + key, "Thủ Đức",
+                today.plusDays(1), null, List.of(morning)));
+        var ended = service.create(manager, new CreateProjectRequest("C " + key, "Thủ Đức",
+                today.minusDays(3), today.minusDays(1), List.of(morning)));
+        entityManager.flush();
+        entityManager.clear();
+
+        var results = service.list("  THU DUC  ", ProjectTag.ACTIVE);
+        var ids = results.stream().map(item -> item.project().id()).toList();
+        assertTrue(ids.contains(active.id()));
+        assertFalse(ids.contains(upcoming.id()));
+        assertEquals(upcoming, service.list(key, ProjectTag.UPCOMING).getFirst().project());
+        assertFalse(ids.contains(ended.id()));
+        assertEquals(3, service.list(key, ProjectTag.ALL).size());
+        assertEquals(ended, service.list(key, ProjectTag.ENDED).getFirst().project());
+        assertTrue(service.list("Đo đạc " + key, ProjectTag.ENDED).isEmpty());
+        assertEquals(active, service.list("DO DAC " + key, ProjectTag.ALL).getFirst().project());
+        assertEquals(active, service.list("đO ĐẠC " + key, ProjectTag.ALL).getFirst().project());
+        assertTrue(service.list("% " + key, ProjectTag.ALL).isEmpty());
+    }
+
+    @Test
     void ownsShiftsAndAllowsTheSameNameAcrossProjects() {
         var evening = new CreateShiftRequest("Evening", LocalTime.of(17, 0), LocalTime.of(21, 0), null, null);
         var created = service.create(manager, project(evening, morning));
@@ -66,7 +93,7 @@ class ProjectServiceTests {
         entityManager.clear();
 
         assertEquals(created, service.get(created.id()));
-        assertTrue(service.list().contains(created));
+        assertTrue(service.list("", ProjectTag.ALL).stream().anyMatch(item -> created.equals(item.project())));
         var shiftId = created.shifts().getFirst().id();
         assertNotEquals(shiftId, second.shifts().getFirst().id());
         assertEquals(created.id(), entityManager.find(Shift.class, shiftId).getProject().getId());

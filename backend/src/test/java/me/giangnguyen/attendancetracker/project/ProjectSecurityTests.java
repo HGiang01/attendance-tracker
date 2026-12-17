@@ -115,6 +115,16 @@ class ProjectSecurityTests {
     }
 
     @Test
+    void combinesSearchWithOneTag() throws Exception {
+        mvc.perform(get(URL).param("search", " Office ").param("tag", "ACTIVE"))
+                .andExpect(status().isOk());
+        verify(projects).search(eq("Office"), eq("ACTIVE"), any());
+
+        mvc.perform(get(URL).param("tag", "ACTIVE,ENDED")).andExpect(status().isBadRequest());
+        mvc.perform(get(URL).param("tag", "INVALID")).andExpect(status().isBadRequest());
+    }
+
+    @Test
     void anonymousUsersCannotModifyProjects() throws Exception {
         mvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isUnauthorized());
@@ -127,10 +137,16 @@ class ProjectSecurityTests {
     @Test
     void anonymousUsersCanReadFullProjectsAndShifts() throws Exception {
         Project project = sampleProject();
-        when(projects.findAllByOrderByNameAsc()).thenReturn(List.of(project));
+        when(projects.search(anyString(), anyString(), any())).thenReturn(List.of(project));
         when(projects.findById(id)).thenReturn(Optional.of(project));
+        var creator = new me.giangnguyen.attendancetracker.user.User();
+        creator.setId(userId);
+        creator.setFullName("Test Manager");
+        project.setCreatedBy(creator);
 
         mvc.perform(get(URL))
+                .andExpect(jsonPath("$[0].createdById").value(userId.toString()))
+                .andExpect(jsonPath("$[0].createdByFullName").value("Test Manager"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].location").value("Office"))
                 .andExpect(jsonPath("$[0].shifts[0].name").value("Morning"));

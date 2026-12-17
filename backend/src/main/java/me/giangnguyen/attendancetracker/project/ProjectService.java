@@ -7,6 +7,7 @@ import me.giangnguyen.attendancetracker.project.dto.CreateShiftRequest;
 import me.giangnguyen.attendancetracker.project.dto.UpdateProjectRequest;
 import me.giangnguyen.attendancetracker.project.dto.UpdateShiftRequest;
 import me.giangnguyen.attendancetracker.project.dto.ProjectRequest;
+import me.giangnguyen.attendancetracker.project.dto.ProjectListItem;
 import me.giangnguyen.attendancetracker.project.dto.ProjectResponse;
 import me.giangnguyen.attendancetracker.project.dto.ShiftRequest;
 import me.giangnguyen.attendancetracker.project.dto.ShiftResponse;
@@ -18,6 +19,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -35,10 +38,20 @@ public class ProjectService {
     private final AttendanceService attendanceService;
 
     @PreAuthorize("permitAll()")
-    public List<ProjectResponse> list() {
-        return projectRepository.findAllByOrderByNameAsc().stream()
-                .map(this::toProjectResponse)
-                .toList();
+    public List<ProjectListItem> list(String search, ProjectTag tag) {
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+        // Treat SQL pattern characters in user input as literal text.
+        String keyword = search.strip().replace("!", "!!").replace("%", "!%").replace("_", "!_");
+
+        return projectRepository.search(keyword, tag.name(), today)
+                .stream().map(this::toProjectListItem).toList();
+    }
+
+    private ProjectListItem toProjectListItem(Project project) {
+        var creator = project.getCreatedBy();
+        return new ProjectListItem(toProjectResponse(project),
+                creator == null ? null : creator.getId(),
+                creator == null ? null : creator.getFullName());
     }
 
     @PreAuthorize("permitAll()")
