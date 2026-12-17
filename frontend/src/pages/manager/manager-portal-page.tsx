@@ -9,7 +9,7 @@ import { useNavigate } from "react-router"
 const tools = [
   { key: "manager.attendance", icon: Clock3, path: null },
   { key: "manager.requests", icon: Inbox, path: "/manager/requests" },
-  { key: "manager.workflows", icon: GitBranch, path: null },
+  { key: "manager.workflows", icon: GitBranch, path: "/manager/workflows" },
   { key: "manager.projects", icon: FolderKanban, path: "/manager/projects" },
 ] as const
 

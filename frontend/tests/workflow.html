@@ -1,0 +1,79 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<div id="root"></div>
+<script type="module">
+  import "/src/index.css"
+  import "/src/lib/i18n"
+  import i18n from "i18next"
+  import {createElement as h} from "react"
+  import {createRoot} from "react-dom/client"
+  import {MemoryRouter, Routes, Route} from "react-router"
+  import {ThemeProvider} from "/src/app/providers/theme-provider"
+  import {ManagerPortalPage} from "/src/pages/manager/manager-portal-page"
+  import {WorkflowPage} from "/src/pages/manager/workflow-page"
+
+  const get = selector => document.querySelector(selector)
+  const all = selector => [...document.querySelectorAll(selector)]
+  const wait = () => new Promise(resolve => setTimeout(resolve, 65))
+  const click = async node => { node.click(); await wait() }
+  async function select(node, value) {
+    node.value = value
+    node.dispatchEvent(new Event("change", {bubbles:true}))
+    await wait()
+  }
+  const checks = {}
+  const storageKey = "workflow-preview:annual"
+  const previous = sessionStorage.getItem(storageKey)
+  sessionStorage.removeItem(storageKey)
+  try {
+    createRoot(get("#root")).render(h(ThemeProvider,null,
+      h(MemoryRouter,{initialEntries:["/manager"]},h(Routes,null,
+        h(Route,{path:"/manager",element:h(ManagerPortalPage)}),
+        h(Route,{path:"/manager/workflows",element:h(WorkflowPage)})
+      ))))
+    await wait()
+    await click(all("main > section:first-of-type button")[2])
+    const [type,reason] = all("aside select")
+    const steps = () => all("article")
+    const remove = () => get("article button[aria-label]")
+    const fits = () => document.documentElement.scrollWidth <= innerWidth &&
+      get("footer button").getBoundingClientRect().bottom <= innerHeight
+    checks.initial = type.options.length === 6 && steps().length === 2 && fits()
+    await click(get("article [aria-pressed=false]"))
+    checks.approver = all("article select").length === 4
+    await select(type,"overtime")
+    checks.type = reason.value === "weekday" && get("article input").value === "4"
+    await select(reason,"holiday")
+    checks.minimum = remove().disabled
+    await click(get("form > section > button"))
+    checks.add = steps().length === 2 && fits()
+    await click(remove())
+    checks.remove = steps().length === 1 && remove().disabled
+    await select(type,"leave")
+    checks.draft = all("article select").length === 4
+    await click(get("aside button"))
+    await click(get("dialog button:last-child"))
+    checks.fresh = steps().length === 1 && !get("dialog").open
+    await click(get("footer button"))
+    checks.saved = JSON.parse(sessionStorage.getItem(storageKey)).length === 1
+    await click(get("header a"))
+    await click(all("main > section:first-of-type button")[2])
+    checks.restored = steps().length === 1
+    await click(get("form > section > button"))
+    const lang = i18n.language
+    await i18n.changeLanguage(lang === "vi" ? "en" : "vi")
+    await wait()
+    checks.translated = fits()
+    await i18n.changeLanguage(lang)
+    await wait()
+    scrollTo(0,0)
+    document.body.dataset.result = Object.values(checks).every(Boolean) ? "PASS" : "FAIL"
+  } catch (error) {
+    document.body.dataset.error = error.message
+  } finally {
+    if (previous === null) sessionStorage.removeItem(storageKey)
+    else sessionStorage.setItem(storageKey,previous)
+    document.body.dataset.checks = JSON.stringify(checks)
+  }
+</script>

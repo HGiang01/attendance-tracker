@@ -10,6 +10,7 @@ import { LoaderCircle } from "lucide-react"
 import { useCurrentUser } from "@/features/auth"
 import { ManagerPortalPage } from "@/pages/manager/manager-portal-page"
 import { RequestInboxPage } from "@/pages/manager/request-inbox-page"
+import { WorkflowPage } from "@/pages/manager/workflow-page"
 import { ProjectListPage } from "@/pages/manager/project-list-page"
 import { ProjectFormPage } from "@/pages/manager/project-form-page"
 import { portalRedirect } from "./portal-redirect"
@@ -42,6 +43,7 @@ export function AppRouter() {
           <Route path="/" element={<IntroductionPage />} />
           <Route path="/manager" element={<ManagerPortalPage />} />
           <Route path="/manager/requests" element={<RequestInboxPage />} />
+          <Route path="/manager/workflows" element={<WorkflowPage />} />
           <Route path="/manager/projects" element={<ProjectListPage />} />
           <Route
             path="/manager/projects/:id/edit"
