@@ -12,6 +12,8 @@ import me.giangnguyen.attendancetracker.project.dto.UpdateShiftRequest;
 import me.giangnguyen.attendancetracker.project.exception.InvalidShiftSelectionException;
 import me.giangnguyen.attendancetracker.user.UserService;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
+import static org.mockito.Mockito.when;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -38,9 +40,20 @@ class ProjectServiceTests {
     @Autowired EntityManager entityManager;
     @MockitoBean UserService users;
 
-    private final UUID manager = UUID.randomUUID();
+    private UUID manager;
     private final CreateShiftRequest morning = new CreateShiftRequest("Morning", LocalTime.of(8, 0),
             LocalTime.of(17, 0), null, null);
+
+    @BeforeEach
+    void setUpManager() {
+        var office = service.create(UUID.randomUUID(), project(morning));
+        entityManager.flush();
+        UUID position = jdbc.queryForObject("insert into positions(name, level) values (?, 0) returning id",
+                UUID.class, "Manager " + UUID.randomUUID());
+        User creator = createEmployee(position, office.id(), office.shifts().getFirst().id(), "OFFICE", "MANAGER");
+        manager = creator.getId();
+        when(users.getActiveUser(manager)).thenReturn(creator);
+    }
 
     private CreateProjectRequest project(CreateShiftRequest... shifts) {
         return new CreateProjectRequest("Test " + UUID.randomUUID(), "Office",
@@ -99,14 +112,14 @@ class ProjectServiceTests {
         assertEquals(created.id(), entityManager.find(Shift.class, shiftId).getProject().getId());
 
         var renamed = new UpdateShiftRequest(shiftId, "Day", morning.startTime(), morning.endTime(), null, null);
-        var updated = service.update(created.id(), updateProject(renamed));
+        var updated = service.update(manager, created.id(), updateProject(renamed));
         entityManager.flush();
         entityManager.clear();
         assertEquals(shiftId, updated.shifts().getFirst().id());
         assertNull(entityManager.find(Shift.class, created.shifts().getLast().id()));
         assertEquals(updated, service.get(created.id()));
 
-        service.delete(created.id());
+        service.delete(manager, created.id());
         entityManager.flush();
         entityManager.clear();
         assertNull(entityManager.find(Shift.class, shiftId));
@@ -136,11 +149,11 @@ class ProjectServiceTests {
         assertEquals(officeDay.getShift().getId(), fieldDay.getShift().getId());
 
         var extension = new UpdateProjectRequest(name, "Office", start, start.plusDays(10), List.of(morningShift(shiftId)));
-        assertEquals(extension.endDate(), service.update(project.id(), extension).endDate());
+        assertEquals(extension.endDate(), service.update(manager, project.id(), extension).endDate());
         entityManager.flush();
         entityManager.clear();
         assertEquals(extension.endDate(), service.get(project.id()).endDate());
-        assertThrows(ProjectHasAttendanceException.class, () -> service.update(project.id(), extension));
+        assertThrows(ProjectHasAttendanceException.class, () -> service.update(manager, project.id(), extension));
     }
 
     private User createEmployee(UUID position, UUID project, UUID shift, String mode, String role) {
@@ -164,7 +177,7 @@ class ProjectServiceTests {
     void keepsExistingShiftByIdAndReturnsIdForNewShift() {
         var created = service.create(manager, project(morning));
         var evening = new UpdateShiftRequest(null, "Evening", LocalTime.of(17, 0), LocalTime.of(21, 0), null, null);
-        var updated = service.update(created.id(), updateProject(evening, morningShift(created.shifts().getFirst().id())));
+        var updated = service.update(manager, created.id(), updateProject(evening, morningShift(created.shifts().getFirst().id())));
 
         assertEquals(2, updated.shifts().size());
         assertEquals(created.shifts().getFirst(), updated.shifts().getFirst());
@@ -182,7 +195,7 @@ class ProjectServiceTests {
         var night = new UpdateShiftRequest(null, "Night", LocalTime.of(21, 0), LocalTime.of(23, 0), null, null);
 
         var renamed = new UpdateShiftRequest(morningId, "Day", morning.startTime(), morning.endTime(), null, null);
-        var updated = service.update(created.id(), updateProject(night, renamed));
+        var updated = service.update(manager, created.id(), updateProject(night, renamed));
         entityManager.clear();
 
         assertEquals(2, updated.shifts().size());
@@ -202,7 +215,7 @@ class ProjectServiceTests {
         UUID eveningId = created.shifts().getLast().id();
         var renamed = new UpdateShiftRequest(morningId, evening.name(), morning.startTime(), morning.endTime(), null, null);
 
-        var updated = service.update(created.id(), updateProject(renamed));
+        var updated = service.update(manager, created.id(), updateProject(renamed));
         entityManager.clear();
 
         assertEquals(1, updated.shifts().size());
@@ -217,7 +230,7 @@ class ProjectServiceTests {
         var created = service.create(manager, project(morning));
         UUID oldId = created.shifts().getFirst().id();
 
-        var updated = service.update(created.id(), updateProject(morningShift(null)));
+        var updated = service.update(manager, created.id(), updateProject(morningShift(null)));
 
         entityManager.clear();
         assertNotEquals(oldId, updated.shifts().getFirst().id());
@@ -231,7 +244,7 @@ class ProjectServiceTests {
         var shiftId = created.shifts().getFirst().id();
         var renamed = new UpdateShiftRequest(shiftId, "Day", morning.startTime(), morning.endTime(), null, null);
 
-        assertThrows(InvalidShiftSelectionException.class, () -> service.update(created.id(), updateProject(renamed, morningShift(shiftId))));
+        assertThrows(InvalidShiftSelectionException.class, () -> service.update(manager, created.id(), updateProject(renamed, morningShift(shiftId))));
     }
 
     @Test
@@ -254,6 +267,6 @@ class ProjectServiceTests {
         var second = service.create(manager, project(morning));
         var foreign = new UpdateShiftRequest(first.shifts().getFirst().id(), "Day",
                 morning.startTime(), morning.endTime(), null, null);
-        assertThrows(InvalidShiftSelectionException.class, () -> service.update(second.id(), updateProject(foreign)));
+        assertThrows(InvalidShiftSelectionException.class, () -> service.update(manager, second.id(), updateProject(foreign)));
     }
 }

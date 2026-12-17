@@ -4,6 +4,12 @@ import me.giangnguyen.attendancetracker.attendance.AttendanceService;
 import me.giangnguyen.attendancetracker.common.exception.GlobalExceptionHandler;
 import me.giangnguyen.attendancetracker.user.UserService;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
+import me.giangnguyen.attendancetracker.user.User;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -24,10 +30,23 @@ class ProjectControllerTests {
              "shifts":[{"name":"Morning","startTime":"08:00","endTime":"17:00",
                       "breakStartTime":"12:00","breakEndTime":"13:00"}]}
             """;
+    private final UUID managerId = UUID.randomUUID();
+
+    @BeforeEach
+    void authenticateCreator() {
+        SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken(managerId, null));
+    }
+
+    @AfterEach
+    void clearAuthentication() {
+        SecurityContextHolder.clearContext();
+    }
+
     private final ProjectRepository projects = mock(ProjectRepository.class);
     private final AttendanceService attendance = mock(AttendanceService.class);
     private final ProjectService service = new ProjectService(projects, mock(UserService.class), attendance);
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new ProjectController(service))
+            .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
             .setControllerAdvice(new GlobalExceptionHandler()).build();
 
     @Test
@@ -68,6 +87,9 @@ class ProjectControllerTests {
     private Project projectWithMorningShift(UUID id) {
         Project project = new Project();
         project.setId(id);
+        User manager = new User();
+        manager.setId(managerId);
+        project.setCreatedBy(manager);
         project.setName("Project");
         project.setLocation("Office");
         project.setStartDate(LocalDate.of(2026, 12, 1));

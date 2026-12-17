@@ -3,6 +3,7 @@ package me.giangnguyen.attendancetracker.project;
 import me.giangnguyen.attendancetracker.attendance.AttendanceService;
 import me.giangnguyen.attendancetracker.auth.token.TokenService;
 import me.giangnguyen.attendancetracker.user.UserService;
+import me.giangnguyen.attendancetracker.user.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -54,6 +55,9 @@ class ProjectSecurityTests {
     private Project sampleProject() {
         Project project = new Project();
         project.setId(id);
+        User manager = new User();
+        manager.setId(userId);
+        project.setCreatedBy(manager);
         project.setName("Test");
         project.setLocation("Office");
         project.setStartDate(LocalDate.of(2026, 12, 1));
@@ -85,6 +89,34 @@ class ProjectSecurityTests {
         mvc.perform(delete(URL + "/{id}", id).header("Authorization", token)).andExpect(status().isNoContent());
     }
 
+    @Test
+    void deniesManagersWhoDidNotCreateTheProject() throws Exception {
+        Project project = sampleProject();
+        when(projects.findById(id)).thenReturn(Optional.of(project));
+        when(projects.findForUpdateById(id)).thenReturn(Optional.of(project));
+        String token = "Bearer " + tokens.generateToken(UUID.randomUUID(), "MANAGER");
+        for (var request : List.of(get(URL + "/{id}/edit", id),
+                put(URL + "/{id}", id).contentType(MediaType.APPLICATION_JSON).content(BODY),
+                delete(URL + "/{id}", id))) {
+            mvc.perform(request.header("Authorization", token)).andExpect(status().isForbidden());
+        }
+        verifyNoInteractions(attendance);
+        verify(projects, never()).delete(any());
+    }
+
+    @Test
+    void creatorCannotDeleteAttendanceHistory() throws Exception {
+        Project project = sampleProject();
+        when(projects.findById(id)).thenReturn(Optional.of(project));
+        when(projects.findForUpdateById(id)).thenReturn(Optional.of(project));
+        when(attendance.hasAttendanceForProject(id)).thenReturn(true);
+        String token = "Bearer " + tokens.generateToken(userId, "MANAGER");
+        mvc.perform(get(URL + "/{id}/edit", id).header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.hasAttendance").value(true));
+        mvc.perform(delete(URL + "/{id}", id).header("Authorization", token)).andExpect(status().isConflict());
+        verify(projects, never()).delete(any());
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"EMPLOYEE", "FIELD_WORKER", "ADMIN"})
     void allowsReadsButDeniesWritesForOtherRoles(String role) throws Exception {
@@ -109,8 +141,8 @@ class ProjectSecurityTests {
     @WithMockUser(roles = "EMPLOYEE")
     void protectsDirectServiceCalls() {
         assertThrows(AccessDeniedException.class, () -> service.create(userId, null));
-        assertThrows(AccessDeniedException.class, () -> service.update(id, null));
-        assertThrows(AccessDeniedException.class, () -> service.delete(id));
+        assertThrows(AccessDeniedException.class, () -> service.update(userId, id, null));
+        assertThrows(AccessDeniedException.class, () -> service.delete(userId, id));
         verifyNoInteractions(projects);
     }
 

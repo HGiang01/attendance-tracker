@@ -5,6 +5,7 @@ import jakarta.validation.Valid;
 import me.giangnguyen.attendancetracker.project.dto.CreateProjectRequest;
 import me.giangnguyen.attendancetracker.project.dto.UpdateProjectRequest;
 import me.giangnguyen.attendancetracker.project.dto.ProjectListItem;
+import me.giangnguyen.attendancetracker.project.dto.ProjectEditResponse;
 import me.giangnguyen.attendancetracker.project.dto.ProjectResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -39,15 +40,21 @@ public class ProjectController {
         return ResponseEntity.created(URI.create("/api/v1/projects/" + project.id())).body(project);
     }
 
+    @GetMapping("/{id}/edit")
+    public ProjectEditResponse getForEdit(@AuthenticationPrincipal UUID managerId, @PathVariable("id") UUID id) {
+        return projectService.getForEdit(managerId, id);
+    }
+
     @PutMapping("/{id}")
     public ResponseEntity<ProjectResponse> update(
-            @PathVariable("id") UUID id, @Valid @RequestBody UpdateProjectRequest request) {
-        return ResponseEntity.ok(projectService.update(id, request));
+            @AuthenticationPrincipal UUID managerId, @PathVariable("id") UUID id,
+            @Valid @RequestBody UpdateProjectRequest request) {
+        return ResponseEntity.ok(projectService.update(managerId, id, request));
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable("id") UUID id) {
-        projectService.delete(id);
+    public ResponseEntity<Void> delete(@AuthenticationPrincipal UUID managerId, @PathVariable("id") UUID id) {
+        projectService.delete(managerId, id);
         return ResponseEntity.noContent().build();
     }
 }

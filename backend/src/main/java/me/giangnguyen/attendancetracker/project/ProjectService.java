@@ -8,6 +8,7 @@ import me.giangnguyen.attendancetracker.project.dto.UpdateProjectRequest;
 import me.giangnguyen.attendancetracker.project.dto.UpdateShiftRequest;
 import me.giangnguyen.attendancetracker.project.dto.ProjectRequest;
 import me.giangnguyen.attendancetracker.project.dto.ProjectListItem;
+import me.giangnguyen.attendancetracker.project.dto.ProjectEditResponse;
 import me.giangnguyen.attendancetracker.project.dto.ProjectResponse;
 import me.giangnguyen.attendancetracker.project.dto.ShiftRequest;
 import me.giangnguyen.attendancetracker.project.dto.ShiftResponse;
@@ -15,6 +16,7 @@ import me.giangnguyen.attendancetracker.project.exception.InvalidShiftSelectionE
 import me.giangnguyen.attendancetracker.project.exception.ProjectNotFoundException;
 import me.giangnguyen.attendancetracker.project.exception.ProjectHasAttendanceException;
 import me.giangnguyen.attendancetracker.user.UserService;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -61,6 +63,19 @@ public class ProjectService {
     }
 
     @PreAuthorize("hasRole('MANAGER')")
+    public ProjectEditResponse getForEdit(UUID managerId, UUID id) {
+        Project project = projectRepository.findById(id).orElseThrow(ProjectNotFoundException::new);
+        requireCreator(project, managerId);
+        return new ProjectEditResponse(toProjectResponse(project), attendanceService.hasAttendanceForProject(id));
+    }
+
+    private void requireCreator(Project project, UUID managerId) {
+        if (project.getCreatedBy() == null || !project.getCreatedBy().getId().equals(managerId)) {
+            throw new AccessDeniedException("Only the project creator can modify this project");
+        }
+    }
+
+    @PreAuthorize("hasRole('MANAGER')")
     @Transactional
     public ProjectResponse create(UUID managerId, CreateProjectRequest request) {
         Project project = new Project();
@@ -74,8 +89,9 @@ public class ProjectService {
 
     @PreAuthorize("hasRole('MANAGER')")
     @Transactional
-    public ProjectResponse update(UUID id, UpdateProjectRequest request) {
+    public ProjectResponse update(UUID managerId, UUID id, UpdateProjectRequest request) {
         Project project = projectRepository.findForUpdateById(id).orElseThrow(ProjectNotFoundException::new);
+        requireCreator(project, managerId);
 
         if (attendanceService.hasAttendanceForProject(id)) {
             extendProjectAfterAttendance(project, request);
@@ -92,8 +108,12 @@ public class ProjectService {
 
     @PreAuthorize("hasRole('MANAGER')")
     @Transactional
-    public void delete(UUID id) {
+    public void delete(UUID managerId, UUID id) {
         Project project = projectRepository.findForUpdateById(id).orElseThrow(ProjectNotFoundException::new);
+        requireCreator(project, managerId);
+        if (attendanceService.hasAttendanceForProject(id)) {
+            throw new ProjectHasAttendanceException();
+        }
         projectRepository.delete(project);
     }
 
