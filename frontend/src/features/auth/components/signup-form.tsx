@@ -225,7 +225,7 @@ export function SignupForm() {
           </legend>
           <FieldGroup className="grid grid-cols-2 gap-3">
             {mockAssignments.map(({ id, label, options }) => (
-              <Field key={id} className="min-w-0 gap-1.5 last:col-span-2">
+              <Field key={id} className="min-w-0 gap-1.5">
                 <FieldLabel htmlFor={id}>
                   {t(label)} <RequiredMark />
                 </FieldLabel>

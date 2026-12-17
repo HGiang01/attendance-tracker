@@ -31,7 +31,20 @@
       )
       get('[value="FIELD"]').click()
       check(get('[value="FIELD"]').checked, "field mode")
+      const project = get("#default_project_id")
+      const shift = get("#default_shift_id")
+      const projectBox = project.getBoundingClientRect()
+      const shiftBox = shift.getBoundingClientRect()
+      check(
+        projectBox.top === shiftBox.top && projectBox.right <= shiftBox.left,
+        "shift beside project"
+      )
+      shift.selectedIndex = 1
       const payload = new FormData(get("form"))
+      check(
+        shift.selectedIndex === 1 && payload.get("default_shift_id") === shift.value,
+        "selected shift in signup payload"
+      )
       check(
         ["full_name", "password", "citizen_id", "email", "phone_number"].every(
           (name) => payload.has(name)
@@ -39,7 +52,7 @@
         "signup field names"
       )
       check(
-        ["position_id", "manager_id", "default_project_id"].every((name) =>
+        ["position_id", "manager_id", "default_project_id", "default_shift_id"].every((name) =>
           /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(payload.get(name))
         ),
         "assignment UUIDs"
