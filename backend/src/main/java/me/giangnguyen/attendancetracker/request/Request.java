@@ -18,7 +18,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
@@ -50,11 +49,6 @@ public class Request {
     @Column(name = "request_type", nullable = false)
     private String requestTypeCode;
 
-    public void setRequestType(RequestType requestType) {
-        this.requestType = requestType;
-        this.requestTypeCode = requestType == null ? null : requestType.getCode();
-    }
-
     @NotNull
     @Column(name = "start_date", nullable = false)
     private LocalDate startDate;
@@ -82,20 +76,9 @@ public class Request {
     @Column(name = "project_work_mode")
     private String projectWorkMode;
 
-    public void setProject(Project project) {
-        this.project = project;
-        this.projectWorkMode = project == null ? null : project.getWorkMode();
-    }
-
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "shift_id")
     private Shift shift;
-
-    @AssertTrue
-    public boolean isShiftValid() {
-        boolean required = "BUSINESS_TRIP".equals(requestTypeCode) || "FIELD".equals(requestTypeCode);
-        return required == (shift != null);
-    }
 
     @NotNull
     @ColumnDefault("'{}'")
@@ -130,6 +113,4 @@ public class Request {
     @ColumnDefault("now()")
     @Column(name = "updated_at", nullable = false)
     private OffsetDateTime updatedAt;
-
-
 }

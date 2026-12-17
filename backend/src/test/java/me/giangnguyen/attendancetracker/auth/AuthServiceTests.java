@@ -16,9 +16,8 @@ import org.mockito.ArgumentCaptor;
 import me.giangnguyen.attendancetracker.user.Position;
 import me.giangnguyen.attendancetracker.user.PositionRepository;
 import me.giangnguyen.attendancetracker.project.Project;
-import me.giangnguyen.attendancetracker.project.ProjectShift;
 import me.giangnguyen.attendancetracker.project.Shift;
-import me.giangnguyen.attendancetracker.project.ProjectRepository;
+import me.giangnguyen.attendancetracker.project.ShiftRepository;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import java.time.OffsetDateTime;
@@ -32,21 +31,21 @@ class AuthServiceTests {
     private final UserRepository users = mock(UserRepository.class);
     private final RefreshTokenRepository refreshTokens = mock(RefreshTokenRepository.class);
     private final TokenService tokens = spy(new TokenService(null, new BCryptPasswordEncoder(4), refreshTokens));
-    private final ProjectRepository projects = mock(ProjectRepository.class);
+    private final ShiftRepository shiftRepository = mock(ShiftRepository.class);
     private final PositionRepository positions = mock(PositionRepository.class);
-    private final UserService userService = new UserService(users, projects, positions);
+    private final UserService userService = new UserService(users, shiftRepository, positions);
     private final AuthService service = new AuthService(userService, users, tokens);
     private final SignupRequest signup = new SignupRequest("An", "secret", "012345678901", "An@example.com", "0912345678",
             UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), SignupRequest.WorkMode.OFFICE);
 
-    private Project officeProject() {
+    private Shift officeShift() {
         Project project = new Project();
+        project.setId(signup.defaultProjectId());
         project.setWorkMode("OFFICE");
         Shift shift = new Shift();
-        shift.setWorkMode("OFFICE");
         shift.setId(signup.defaultShiftId());
-        project.getProjectShifts().add(new ProjectShift(project, shift));
-        return project;
+        shift.setProject(project);
+        return shift;
     }
 
     @Test
@@ -54,9 +53,10 @@ class AuthServiceTests {
         Position position = new Position();
         when(positions.findById(signup.positionId())).thenReturn(Optional.of(position));
         User manager = new User();
-        Project project = officeProject();
+        Shift shift = officeShift();
         when(users.findById(signup.managerId())).thenReturn(Optional.of(manager));
-        when(projects.findById(signup.defaultProjectId())).thenReturn(Optional.of(project));
+        when(shiftRepository.findByIdAndProjectId(signup.defaultShiftId(), signup.defaultProjectId()))
+                .thenReturn(Optional.of(shift));
 
         service.signup(signup);
 
@@ -68,7 +68,7 @@ class AuthServiceTests {
         assertTrue(tokens.matchesPassword("secret", user.getPasswordHash()));
         assertSame(manager, user.getManager());
         assertSame(position, user.getPosition());
-        assertSame(project, user.getDefaultProject());
+        assertSame(shift.getProject(), user.getDefaultProject());
         assertEquals(signup.defaultShiftId(), user.getDefaultShift().getId());
         assertFalse(user.getIsActive());
     }
@@ -79,7 +79,8 @@ class AuthServiceTests {
                 signup.phoneNumber(), signup.positionId(), null, signup.defaultProjectId(), signup.defaultShiftId(),
                 signup.defaultWorkMode());
         when(positions.findById(request.positionId())).thenReturn(Optional.of(new Position()));
-        when(projects.findById(request.defaultProjectId())).thenReturn(Optional.of(officeProject()));
+        when(shiftRepository.findByIdAndProjectId(request.defaultShiftId(), request.defaultProjectId()))
+                .thenReturn(Optional.of(officeShift()));
 
         service.signup(request);
 
@@ -93,11 +94,23 @@ class AuthServiceTests {
 
         when(users.findById(signup.managerId())).thenReturn(Optional.of(new User()));
         assertThrows(InvalidSignupException.class, () -> service.signup(signup));
-        verify(projects).findById(signup.defaultProjectId());
+        verify(shiftRepository).findByIdAndProjectId(signup.defaultShiftId(), signup.defaultProjectId());
 
-        when(projects.findById(signup.defaultProjectId())).thenReturn(Optional.of(new Project()));
+        when(shiftRepository.findByIdAndProjectId(signup.defaultShiftId(), signup.defaultProjectId()))
+                .thenReturn(Optional.of(officeShift()));
         assertThrows(InvalidSignupException.class, () -> service.signup(signup));
         verify(positions).findById(signup.positionId());
+        verify(users, never()).save(any());
+    }
+
+    @Test
+    void rejectsShiftFromAnotherProject() {
+        when(users.findById(signup.managerId())).thenReturn(Optional.of(new User()));
+        when(shiftRepository.findByIdAndProjectId(signup.defaultShiftId(), signup.defaultProjectId()))
+                .thenReturn(Optional.empty());
+        when(positions.findById(signup.positionId())).thenReturn(Optional.of(new Position()));
+
+        assertThrows(InvalidSignupException.class, () -> service.signup(signup));
         verify(users, never()).save(any());
     }
 

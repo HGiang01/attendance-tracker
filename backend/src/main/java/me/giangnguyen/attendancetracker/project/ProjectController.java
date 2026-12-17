@@ -2,7 +2,8 @@ package me.giangnguyen.attendancetracker.project;
 
 import lombok.RequiredArgsConstructor;
 import jakarta.validation.Valid;
-import me.giangnguyen.attendancetracker.project.dto.ProjectRequest;
+import me.giangnguyen.attendancetracker.project.dto.CreateProjectRequest;
+import me.giangnguyen.attendancetracker.project.dto.UpdateProjectRequest;
 import me.giangnguyen.attendancetracker.project.dto.ProjectResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -30,14 +31,14 @@ public class ProjectController {
 
     @PostMapping
     public ResponseEntity<ProjectResponse> create(
-            @AuthenticationPrincipal UUID managerId, @Valid @RequestBody ProjectRequest request) {
+            @AuthenticationPrincipal UUID managerId, @Valid @RequestBody CreateProjectRequest request) {
         ProjectResponse project = projectService.create(managerId, request);
         return ResponseEntity.created(URI.create("/api/v1/projects/" + project.id())).body(project);
     }
 
     @PutMapping("/{id}")
     public ResponseEntity<ProjectResponse> update(
-            @PathVariable("id") UUID id, @Valid @RequestBody ProjectRequest request) {
+            @PathVariable("id") UUID id, @Valid @RequestBody UpdateProjectRequest request) {
         return ResponseEntity.ok(projectService.update(id, request));
     }
 

@@ -1,5 +1,7 @@
 package me.giangnguyen.attendancetracker.schedule;
 
+import me.giangnguyen.attendancetracker.request.RequestService;
+import me.giangnguyen.attendancetracker.project.Project;
 import me.giangnguyen.attendancetracker.project.Shift;
 import me.giangnguyen.attendancetracker.request.Request;
 import me.giangnguyen.attendancetracker.request.RequestType;
@@ -15,17 +17,32 @@ class WorkScheduleTests {
         RequestType type = new RequestType();
         type.setCode(code);
         Request request = new Request();
-        request.setRequestType(type);
+        RequestService service = new RequestService();
         WorkSchedule schedule = new WorkSchedule();
         schedule.setRequest(request);
 
-        boolean required = code.equals("FIELD") || code.equals("BUSINESS_TRIP");
-        assertEquals(!required, request.isShiftValid());
-        assertNull(schedule.getShift());
+        boolean requiresShift = code.equals("FIELD") || code.equals("BUSINESS_TRIP");
+        Project project = null;
+        Shift shift = null;
+        if (!code.equals("LEAVE")) {
+            project = new Project();
+            project.setWorkMode(requiresShift ? code : "OFFICE");
+        }
+        if (requiresShift) {
+            shift = new Shift();
+            shift.setProject(project);
+        }
 
-        Shift shift = new Shift();
-        request.setShift(shift);
-        assertEquals(required, request.isShiftValid());
-        if (required) assertSame(shift, schedule.getShift());
+        service.assignReferences(request, type, project, shift);
+        assertSame(type, request.getRequestType());
+        assertSame(project, request.getProject());
+        assertEquals(code, request.getRequestTypeCode());
+        if (requiresShift) {
+            assertEquals(code, request.getProjectWorkMode());
+            assertSame(request.getProject(), schedule.getRequest().getShift().getProject());
+        } else {
+            assertNull(schedule.getRequest().getShift());
+            assertEquals(code.equals("OVERTIME") ? "OFFICE" : null, request.getProjectWorkMode());
+        }
     }
 }

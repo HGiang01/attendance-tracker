@@ -20,15 +20,26 @@ class ProjectControllerTests {
     private static final String URL = "/api/v1/projects";
     private static final String BODY = """
             {"name":"Project","location":"Office","startDate":"2026-12-01",
-             "shift":{"name":"Morning","workMode":"OFFICE","startTime":"08:00","endTime":"17:00",
-                      "breakStartTime":"12:00","breakEndTime":"13:00"}}
+             "workMode":"OFFICE","shifts":[{"name":"Morning","startTime":"08:00","endTime":"17:00",
+                      "breakStartTime":"12:00","breakEndTime":"13:00"}]}
             """;
     private final ProjectRepository projects = mock(ProjectRepository.class);
-    private final ShiftRepository shifts = mock(ShiftRepository.class);
     private final AttendanceService attendance = mock(AttendanceService.class);
-    private final ProjectService service = new ProjectService(projects, shifts, mock(UserService.class), attendance);
+    private final ProjectService service = new ProjectService(projects, mock(UserService.class), attendance);
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new ProjectController(service))
             .setControllerAdvice(new GlobalExceptionHandler()).build();
+
+    @Test
+    void rejectsUpdateWithNoShifts() throws Exception {
+        String body = """
+                {"name":"Project","location":"Office","startDate":"2026-12-01",
+                 "workMode":"OFFICE","shifts":[]}
+                """;
+
+        mvc.perform(put(URL + "/{id}", UUID.randomUUID()).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(projects, attendance);
+    }
 
     @Test
     void rejectsInvalidDatesModesAndBreaksBeforeSaving() throws Exception {
@@ -40,10 +51,12 @@ class ProjectControllerTests {
                 BODY.replace("\"12:00\"", "null"),
                 BODY.replace("\"location\"", "\"endDate\":\"2026-11-30\",\"location\"")
         }) {
+            mvc.perform(put(URL + "/{id}", UUID.randomUUID()).contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest());
             mvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content(body))
                     .andExpect(status().isBadRequest());
         }
-        verifyNoInteractions(projects, shifts);
+        verifyNoInteractions(projects);
     }
 
     @Test
@@ -53,45 +66,48 @@ class ProjectControllerTests {
                 .andExpect(jsonPath("$.errorCode").value("PROJECT_NOT_FOUND"));
     }
 
-    @Test
-    void allowsProjectEditsWithoutCheckingWorkDaysWhenScheduleIsUnchanged() throws Exception {
-        UUID id = UUID.randomUUID();
+    private Project projectWithMorningShift(UUID id) {
         Project project = new Project();
         project.setId(id);
         Shift shift = new Shift();
         shift.setId(UUID.randomUUID());
-        shift.setWorkMode("OFFICE");
+        project.setWorkMode("OFFICE");
         shift.setStartTime(LocalTime.of(8, 0));
         shift.setEndTime(LocalTime.of(17, 0));
         shift.setBreakStartTime(LocalTime.NOON);
         shift.setBreakEndTime(LocalTime.of(13, 0));
         shift.setName("Morning");
-        project.getProjectShifts().add(new ProjectShift(project, shift));
-        when(projects.findForUpdateById(id)).thenReturn(Optional.of(project));
+        shift.setProject(project);
+        project.getShifts().add(shift);
+        return project;
+    }
+
+    @Test
+    void allowsUpdatesBeforeFirstCheckIn() throws Exception {
+        UUID id = UUID.randomUUID();
+        when(projects.findForUpdateById(id)).thenReturn(Optional.of(projectWithMorningShift(id)));
 
         mvc.perform(put(URL + "/{id}", id).contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Project"))
                 .andExpect(jsonPath("$.shifts[0].name").value("Morning"));
-        verifyNoInteractions(attendance);
+        verify(attendance).hasAttendanceForProject(id);
     }
 
     @Test
-    void protectsRecordedWorkDays() throws Exception {
+    void rejectsProjectAndShiftEditsAfterFirstCheckIn() throws Exception {
         UUID id = UUID.randomUUID();
-        Project project = new Project();
-        project.setId(id);
-        Shift shift = new Shift();
-        shift.setId(UUID.randomUUID());
-        shift.setWorkMode("OFFICE");
-        shift.setStartTime(LocalTime.of(9, 0));
-        shift.setName("Morning");
-        project.getProjectShifts().add(new ProjectShift(project, shift));
+        Project project = projectWithMorningShift(id);
+        project.setName("Original");
         when(projects.findForUpdateById(id)).thenReturn(Optional.of(project));
-        when(attendance.hasWorkDays(id, shift.getId())).thenReturn(true);
+        when(attendance.hasAttendanceForProject(id)).thenReturn(true);
 
-        mvc.perform(put(URL + "/{id}", id).contentType(MediaType.APPLICATION_JSON).content(BODY))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.errorCode").value("SHIFT_IN_USE"));
+        for (String body : new String[]{BODY, BODY.replace("08:00", "09:00")}) {
+            mvc.perform(put(URL + "/{id}", id).contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.errorCode").value("PROJECT_HAS_ATTENDANCE"));
+        }
+        verify(attendance, times(2)).hasAttendanceForProject(id);
+        verify(projects, never()).flush();
     }
 }

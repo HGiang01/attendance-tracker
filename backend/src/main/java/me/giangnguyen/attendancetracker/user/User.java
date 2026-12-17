@@ -64,7 +64,7 @@ public class User {
 
     @NotNull
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "default_project_id")
+    @JoinColumn(name = "default_project_id", nullable = false)
     private Project defaultProject;
 
     @NotNull
@@ -87,6 +87,4 @@ public class User {
 
     @Column(name = "updated_at", insertable = false, updatable = false)
     private OffsetDateTime updatedAt;
-
-
 }

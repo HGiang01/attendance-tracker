@@ -12,7 +12,10 @@ import java.util.UUID;
 @Getter
 @Setter
 @Entity
-@Table(name = "shifts")
+@Table(name = "shifts", uniqueConstraints = {
+        @UniqueConstraint(name = "shifts_project_name_key", columnNames = {"project_id", "name"}),
+        @UniqueConstraint(name = "shifts_id_project_id_key", columnNames = {"id", "project_id"})
+})
 public class Shift {
     @Id
     @GeneratedValue(strategy = GenerationType.AUTO)
@@ -24,8 +27,9 @@ public class Shift {
     private String name;
 
     @NotNull
-    @Column(name = "work_mode", nullable = false, length = Integer.MAX_VALUE)
-    private String workMode;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "project_id", nullable = false, updatable = false)
+    private Project project;
 
     @NotNull
     @Column(name = "start_time", nullable = false)
@@ -46,6 +50,4 @@ public class Shift {
 
     @Column(name = "updated_at", insertable = false, updatable = false)
     private OffsetDateTime updatedAt;
-
-
 }

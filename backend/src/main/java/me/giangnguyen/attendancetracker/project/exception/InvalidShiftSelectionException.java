@@ -5,6 +5,6 @@ import org.springframework.http.HttpStatus;
 
 public class InvalidShiftSelectionException extends ApplicationException {
     public InvalidShiftSelectionException() {
-        super(HttpStatus.BAD_REQUEST, "INVALID_SHIFT_SELECTION", "Select existing shifts with a compatible work mode");
+        super(HttpStatus.BAD_REQUEST, "INVALID_SHIFT_SELECTION", "Shift names must be unique and shift IDs must belong to this project");
     }
 }

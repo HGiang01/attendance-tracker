@@ -4,7 +4,7 @@ import me.giangnguyen.attendancetracker.common.exception.GlobalExceptionHandler;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import me.giangnguyen.attendancetracker.project.ProjectRepository;
+import me.giangnguyen.attendancetracker.project.ShiftRepository;
 import me.giangnguyen.attendancetracker.project.Project;
 import me.giangnguyen.attendancetracker.project.Shift;
 import org.springframework.http.HttpMethod;
@@ -45,6 +45,8 @@ class UserControllerTests {
         user.setDefaultProject(project);
         Shift shift = new Shift();
         shift.setId(UUID.randomUUID());
+        shift.setProject(project);
+        project.getShifts().add(shift);
         user.setDefaultShift(shift);
         user.setFullName("Original Name");
         user.setEmail("user@example.com");
@@ -54,7 +56,7 @@ class UserControllerTests {
         user.setCreatedAt(CREATED_AT);
         user.setUpdatedAt(UPDATED_AT);
 
-        var service = new UserService(userRepository, mock(ProjectRepository.class), mock(PositionRepository.class));
+        var service = new UserService(userRepository, mock(ShiftRepository.class), mock(PositionRepository.class));
         mockMvc = MockMvcBuilders.standaloneSetup(new UserController(service))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())

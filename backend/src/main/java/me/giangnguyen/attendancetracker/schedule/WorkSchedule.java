@@ -12,7 +12,6 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 import me.giangnguyen.attendancetracker.request.Request;
-import me.giangnguyen.attendancetracker.project.Shift;
 import me.giangnguyen.attendancetracker.user.User;
 
 @Getter
@@ -36,11 +35,6 @@ public class WorkSchedule {
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
-    @Transient
-    public Shift getShift() {
-        return request.getShift();
-    }
-
     @NotNull
     @Column(name = "work_date", nullable = false)
     private LocalDate workDate;
@@ -49,6 +43,4 @@ public class WorkSchedule {
     @ColumnDefault("now()")
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt;
-
-
 }

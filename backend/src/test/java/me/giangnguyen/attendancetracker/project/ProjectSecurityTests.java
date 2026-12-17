@@ -17,6 +17,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
@@ -33,13 +34,12 @@ class ProjectSecurityTests {
     private static final String URL = "/api/v1/projects";
     private static final String BODY = """
             {"name":"Test","location":"Office","startDate":"2026-12-01",
-             "shift":{"name":"Morning","workMode":"OFFICE","startTime":"08:00","endTime":"17:00"}}
+             "workMode":"OFFICE","shifts":[{"name":"Morning","startTime":"08:00","endTime":"17:00"}]}
             """;
 
     @Autowired TokenService tokens;
     @Autowired ProjectService service;
     @MockitoBean ProjectRepository projects;
-    @MockitoBean ShiftRepository shifts;
     @MockitoBean UserService users;
     @MockitoBean AttendanceService attendance;
     private final UUID userId = UUID.randomUUID();
@@ -51,17 +51,26 @@ class ProjectSecurityTests {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
     }
 
-    @Test
-    void managerCanManageProjects() throws Exception {
-        String token = "Bearer " + tokens.generateToken(userId, "MANAGER");
+    private Project sampleProject() {
         Project project = new Project();
         project.setId(id);
+        project.setName("Test");
+        project.setLocation("Office");
+        project.setStartDate(LocalDate.of(2026, 12, 1));
         Shift shift = new Shift();
-        shift.setWorkMode("OFFICE");
+        project.setWorkMode("OFFICE");
         shift.setStartTime(LocalTime.of(8, 0));
         shift.setEndTime(LocalTime.of(17, 0));
         shift.setName("Morning");
-        project.getProjectShifts().add(new ProjectShift(project, shift));
+        shift.setProject(project);
+        project.getShifts().add(shift);
+        return project;
+    }
+
+    @Test
+    void managerCanManageProjects() throws Exception {
+        String token = "Bearer " + tokens.generateToken(userId, "MANAGER");
+        Project project = sampleProject();
         when(projects.findById(id)).thenReturn(Optional.of(project));
         when(projects.findForUpdateById(id)).thenReturn(Optional.of(project));
         when(projects.save(any(Project.class))).thenReturn(project);
@@ -79,9 +88,13 @@ class ProjectSecurityTests {
 
     @ParameterizedTest
     @ValueSource(strings = {"EMPLOYEE", "FIELD_WORKER", "ADMIN"})
-    void deniesEveryOperationForOtherRoles(String role) throws Exception {
+    void allowsReadsButDeniesWritesForOtherRoles(String role) throws Exception {
         String token = "Bearer " + tokens.generateToken(userId, role);
-        for (var request : List.of(get(URL), get(URL + "/{id}", id),
+        when(projects.findById(id)).thenReturn(Optional.of(sampleProject()));
+        mvc.perform(get(URL).header("Authorization", token)).andExpect(status().isOk());
+        mvc.perform(get(URL + "/{id}", id).header("Authorization", token)).andExpect(status().isOk());
+
+        for (var request : List.of(
                 post(URL).contentType(MediaType.APPLICATION_JSON).content(BODY),
                 put(URL + "/{id}", id).contentType(MediaType.APPLICATION_JSON).content(BODY),
                 delete(URL + "/{id}", id))) {
@@ -89,18 +102,44 @@ class ProjectSecurityTests {
                     .andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.errorCode").value("ACCESS_DENIED"));
         }
-        verifyNoInteractions(projects, shifts, users, attendance);
+        verify(projects, never()).findForUpdateById(any());
+        verifyNoInteractions(users, attendance);
     }
 
     @Test
     @WithMockUser(roles = "EMPLOYEE")
     void protectsDirectServiceCalls() {
-        assertThrows(AccessDeniedException.class, service::list);
+        assertThrows(AccessDeniedException.class, () -> service.create(userId, null));
+        assertThrows(AccessDeniedException.class, () -> service.update(id, null));
+        assertThrows(AccessDeniedException.class, () -> service.delete(id));
         verifyNoInteractions(projects);
     }
 
     @Test
-    void requiresAuthentication() throws Exception {
-        mvc.perform(get(URL)).andExpect(status().isUnauthorized());
+    void anonymousUsersCannotModifyProjects() throws Exception {
+        mvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content(BODY))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(put(URL + "/{id}", id).contentType(MediaType.APPLICATION_JSON).content(BODY))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(delete(URL + "/{id}", id)).andExpect(status().isUnauthorized());
+        verifyNoInteractions(projects, users, attendance);
+    }
+
+    @Test
+    void anonymousUsersCanReadFullProjectsAndShifts() throws Exception {
+        Project project = sampleProject();
+        when(projects.findAllByOrderByNameAsc()).thenReturn(List.of(project));
+        when(projects.findById(id)).thenReturn(Optional.of(project));
+
+        mvc.perform(get(URL))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].location").value("Office"))
+                .andExpect(jsonPath("$[0].shifts[0].name").value("Morning"));
+
+        mvc.perform(get(URL + "/{id}", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id.toString()))
+                .andExpect(jsonPath("$.startDate").value("2026-12-01"))
+                .andExpect(jsonPath("$.shifts[0].startTime").exists());
     }
 }

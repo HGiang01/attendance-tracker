@@ -27,7 +27,7 @@ public class Project {
     private String name;
 
     @OneToMany(mappedBy = "project", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<ProjectShift> projectShifts = new ArrayList<>();
+    private List<Shift> shifts = new ArrayList<>();
 
     @Column(name = "work_mode", nullable = false)
     private String workMode;
@@ -52,6 +52,4 @@ public class Project {
 
     @Column(name = "updated_at", insertable = false, updatable = false)
     private OffsetDateTime updatedAt;
-
-
 }

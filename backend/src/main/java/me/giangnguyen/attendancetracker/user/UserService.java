@@ -8,9 +8,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import me.giangnguyen.attendancetracker.project.Project;
-import me.giangnguyen.attendancetracker.project.ProjectShift;
 import me.giangnguyen.attendancetracker.project.Shift;
-import me.giangnguyen.attendancetracker.project.ProjectRepository;
+import me.giangnguyen.attendancetracker.project.ShiftRepository;
 import me.giangnguyen.attendancetracker.auth.dto.SignupRequest;
 import me.giangnguyen.attendancetracker.auth.exception.DuplicateAccountException;
 import me.giangnguyen.attendancetracker.auth.exception.InvalidSignupException;
@@ -23,7 +22,7 @@ import me.giangnguyen.attendancetracker.user.exception.UserNotFoundException;
 @RequiredArgsConstructor
 public class UserService {
     private final UserRepository userRepository;
-    private final ProjectRepository projectRepository;
+    private final ShiftRepository shiftRepository;
     private final PositionRepository positionRepository;
 
     @Transactional
@@ -39,15 +38,12 @@ public class UserService {
                     .orElseThrow(InvalidSignupException::new);
         }
 
-        Project project = projectRepository.findById(request.defaultProjectId())
+        Shift shift = shiftRepository.findByIdAndProjectId(request.defaultShiftId(), request.defaultProjectId())
                 .orElseThrow(InvalidSignupException::new);
+        Project project = shift.getProject();
+
         Position position = positionRepository.findById(request.positionId())
                 .orElseThrow(InvalidSignupException::new);
-
-        Shift shift = project.getProjectShifts().stream()
-                .map(ProjectShift::getShift)
-                .filter(candidate -> request.defaultShiftId().equals(candidate.getId()))
-                .findFirst().orElseThrow(InvalidSignupException::new);
 
         User user = new User();
         user.setFullName(request.fullName().strip());

@@ -13,13 +13,13 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
-import jakarta.persistence.JoinColumns;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
-import me.giangnguyen.attendancetracker.project.ProjectShift;
+import me.giangnguyen.attendancetracker.project.Project;
+import me.giangnguyen.attendancetracker.project.Shift;
 import me.giangnguyen.attendancetracker.user.User;
 
 @Getter
@@ -43,20 +43,17 @@ public class WorkDay {
 
     @NotNull
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumns({
-            @JoinColumn(name = "project_id", referencedColumnName = "project_id", nullable = false),
-            @JoinColumn(name = "shift_id", referencedColumnName = "shift_id", nullable = false)
-    })
-    private ProjectShift projectShift;
+    @JoinColumn(name = "project_id", nullable = false)
+    private Project project;
+
+    @NotNull
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "shift_id", nullable = false)
+    private Shift shift;
 
     @NotNull
     @Column(name = "work_mode", nullable = false)
     private String workMode;
-
-    public void setProjectShift(ProjectShift projectShift) {
-        this.projectShift = projectShift;
-        this.workMode = projectShift == null ? null : projectShift.getWorkMode();
-    }
 
     @NotNull
     @ColumnDefault("0")
@@ -82,6 +79,4 @@ public class WorkDay {
     @ColumnDefault("now()")
     @Column(name = "updated_at", nullable = false)
     private OffsetDateTime updatedAt;
-
-
 }

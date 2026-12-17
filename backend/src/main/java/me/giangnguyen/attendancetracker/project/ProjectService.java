@@ -2,13 +2,17 @@ package me.giangnguyen.attendancetracker.project;
 
 import lombok.RequiredArgsConstructor;
 import me.giangnguyen.attendancetracker.attendance.AttendanceService;
+import me.giangnguyen.attendancetracker.project.dto.CreateProjectRequest;
+import me.giangnguyen.attendancetracker.project.dto.CreateShiftRequest;
+import me.giangnguyen.attendancetracker.project.dto.UpdateProjectRequest;
+import me.giangnguyen.attendancetracker.project.dto.UpdateShiftRequest;
 import me.giangnguyen.attendancetracker.project.dto.ProjectRequest;
-import me.giangnguyen.attendancetracker.project.dto.ShiftRequest;
 import me.giangnguyen.attendancetracker.project.dto.ProjectResponse;
+import me.giangnguyen.attendancetracker.project.dto.ShiftRequest;
 import me.giangnguyen.attendancetracker.project.dto.ShiftResponse;
 import me.giangnguyen.attendancetracker.project.exception.InvalidShiftSelectionException;
 import me.giangnguyen.attendancetracker.project.exception.ProjectNotFoundException;
-import me.giangnguyen.attendancetracker.project.exception.ShiftInUseException;
+import me.giangnguyen.attendancetracker.project.exception.ProjectHasAttendanceException;
 import me.giangnguyen.attendancetracker.user.UserService;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -16,129 +20,168 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Objects;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
-@PreAuthorize("hasRole('MANAGER')")
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class ProjectService {
     private final ProjectRepository projectRepository;
-    private final ShiftRepository shiftRepository;
     private final UserService userService;
     private final AttendanceService attendanceService;
 
+    @PreAuthorize("permitAll()")
     public List<ProjectResponse> list() {
-        return projectRepository.findAllByOrderByNameAsc().stream().map(this::toResponse).toList();
+        return projectRepository.findAllByOrderByNameAsc().stream()
+                .map(this::toProjectResponse)
+                .toList();
     }
 
+    @PreAuthorize("permitAll()")
     public ProjectResponse get(UUID id) {
-        return toResponse(projectRepository.findById(id).orElseThrow(ProjectNotFoundException::new));
+        Project project = projectRepository.findById(id).orElseThrow(ProjectNotFoundException::new);
+        return toProjectResponse(project);
     }
 
+    @PreAuthorize("hasRole('MANAGER')")
     @Transactional
-    public ProjectResponse create(UUID managerId, ProjectRequest request) {
+    public ProjectResponse create(UUID managerId, CreateProjectRequest request) {
         Project project = new Project();
         project.setCreatedBy(userService.getActiveUser(managerId));
-        apply(project, request);
-        return toResponse(projectRepository.save(project));
+        copyProjectFields(project, request);
+        createShifts(project, request.shifts());
+
+        Project saved = projectRepository.save(project);
+        return toProjectResponse(saved);
     }
 
+    @PreAuthorize("hasRole('MANAGER')")
     @Transactional
-    public ProjectResponse update(UUID id, ProjectRequest request) {
+    public ProjectResponse update(UUID id, UpdateProjectRequest request) {
         Project project = projectRepository.findForUpdateById(id).orElseThrow(ProjectNotFoundException::new);
-        apply(project, request);
-        return toResponse(project);
+
+        if (attendanceService.hasAttendanceForProject(id)) {
+            throw new ProjectHasAttendanceException();
+        }
+
+        updateShifts(project, request.shifts());
+        copyProjectFields(project, request);
+
+        // Newly added shifts need generated IDs in the response.
+        projectRepository.flush();
+        return toProjectResponse(project);
     }
 
+    @PreAuthorize("hasRole('MANAGER')")
     @Transactional
     public void delete(UUID id) {
         Project project = projectRepository.findForUpdateById(id).orElseThrow(ProjectNotFoundException::new);
         projectRepository.delete(project);
     }
 
-    private void apply(Project project, ProjectRequest request) {
-        List<Shift> selected = new ArrayList<>(shiftRepository.findAllById(request.shiftIds()));
-        if (selected.size() != request.shiftIds().size()) {
-            throw new InvalidShiftSelectionException();
-        }
-
-        var links = project.getProjectShifts();
-        if (request.shift() != null) {
-            Shift inline = links.stream().map(ProjectShift::getShift)
-                    .filter(shift -> matches(shift, request.shift()))
-                    .findFirst().orElseGet(() -> newShift(request.shift()));
-            if (!selected.contains(inline)) selected.add(inline);
-        }
-
-        String mode = selected.getFirst().getWorkMode();
-        if ((request.endDate() == null && !"OFFICE".equals(mode))
-                || selected.stream().anyMatch(shift -> !mode.equals(shift.getWorkMode()))) {
-            throw new InvalidShiftSelectionException();
-        }
-
-        // Keep existing links intact because users, requests and work days reference them.
-        for (ProjectShift link : links) {
-            if (!selected.contains(link.getShift())
-                    && attendanceService.hasWorkDays(project.getId(), link.getShift().getId())) {
-                throw new ShiftInUseException();
-            }
-        }
-        links.removeIf(link -> !selected.contains(link.getShift()));
-        // The composite foreign key requires old links to be gone before a mode change.
-        boolean modeChanged = project.getId() != null && !mode.equals(project.getWorkMode());
-        if (modeChanged) {
-            projectRepository.flush();
-        }
-        project.setWorkMode(mode);
-        if (modeChanged) {
-            projectRepository.flush();
-        }
-        for (Shift shift : selected) {
-            if (links.stream().noneMatch(link -> link.getShift().equals(shift))) {
-                if (shift.getId() == null) shiftRepository.save(shift);
-                links.add(new ProjectShift(project, shift));
-            }
-        }
-
+    private void copyProjectFields(Project project, ProjectRequest request) {
+        project.setWorkMode(request.workMode());
         project.setName(request.name().strip());
         project.setLocation(request.location().strip());
         project.setStartDate(request.startDate());
         project.setEndDate(request.endDate());
     }
 
-    private boolean matches(Shift shift, ShiftRequest input) {
-        return input.name().strip().equals(shift.getName())
-                && input.workMode().equals(shift.getWorkMode())
-                && input.startTime().equals(shift.getStartTime())
-                && input.endTime().equals(shift.getEndTime())
-                && Objects.equals(input.breakStartTime(), shift.getBreakStartTime())
-                && Objects.equals(input.breakEndTime(), shift.getBreakEndTime());
+    private void createShifts(Project project, List<CreateShiftRequest> requests) {
+        validateUniqueShiftNames(requests);
+        for (CreateShiftRequest request : requests) {
+            addShift(project, request);
+        }
     }
 
-    private Shift newShift(ShiftRequest input) {
+    private void updateShifts(Project project, List<UpdateShiftRequest> requests) {
+        validateUniqueShiftNames(requests);
+
+        List<Shift> shiftsToAdd = new ArrayList<>();
+        List<Shift> shiftsToUpdate = new ArrayList<>();
+        List<Shift> shiftsToRemove = new ArrayList<>();
+
+        Map<UUID, Shift> currentShiftsById = new HashMap<>();
+        for (Shift shift : project.getShifts()) {
+            currentShiftsById.put(shift.getId(), shift);
+        }
+
+        Map<UUID, UpdateShiftRequest> updatesById = new HashMap<>();
+        for (UpdateShiftRequest request : requests) {
+            if (request.id() == null) {
+                Shift newShift = new Shift();
+                newShift.setProject(project);
+                copyShiftFields(newShift, request);
+                shiftsToAdd.add(newShift);
+                continue;
+            }
+
+            Shift currentShift = currentShiftsById.get(request.id());
+            if (currentShift == null || updatesById.containsKey(request.id())) {
+                throw new InvalidShiftSelectionException();
+            }
+
+            shiftsToUpdate.add(currentShift);
+            updatesById.put(request.id(), request);
+        }
+
+        for (Shift shift : project.getShifts()) {
+            if (!updatesById.containsKey(shift.getId())) {
+                shiftsToRemove.add(shift);
+            }
+        }
+
+        if (!shiftsToRemove.isEmpty()) {
+            project.getShifts().removeAll(shiftsToRemove);
+            // Release deleted names before renaming or adding shifts.
+            projectRepository.flush();
+        }
+
+        for (Shift shift : shiftsToUpdate) {
+            copyShiftFields(shift, updatesById.get(shift.getId()));
+        }
+
+        project.getShifts().addAll(shiftsToAdd);
+    }
+
+    private void validateUniqueShiftNames(List<? extends ShiftRequest> requests) {
+        var names = new HashSet<String>();
+        for (ShiftRequest request : requests) {
+            if (!names.add(request.name().strip())) {
+                throw new InvalidShiftSelectionException();
+            }
+        }
+    }
+
+    private void addShift(Project project, ShiftRequest request) {
         Shift shift = new Shift();
+        shift.setProject(project);
+        copyShiftFields(shift, request);
+        project.getShifts().add(shift);
+    }
+
+    private void copyShiftFields(Shift shift, ShiftRequest input) {
         shift.setName(input.name().strip());
-        shift.setWorkMode(input.workMode());
         shift.setStartTime(input.startTime());
         shift.setEndTime(input.endTime());
         shift.setBreakStartTime(input.breakStartTime());
         shift.setBreakEndTime(input.breakEndTime());
-        return shift;
     }
 
     private ShiftResponse toShiftResponse(Shift shift) {
-        return new ShiftResponse(shift.getId(), shift.getName(), shift.getWorkMode(),
+        return new ShiftResponse(shift.getId(), shift.getName(),
                 shift.getStartTime(), shift.getEndTime(), shift.getBreakStartTime(), shift.getBreakEndTime());
     }
 
-    private ProjectResponse toResponse(Project project) {
-        var shifts = project.getProjectShifts().stream().map(ProjectShift::getShift)
+    private ProjectResponse toProjectResponse(Project project) {
+        var shifts = project.getShifts().stream()
                 .sorted(Comparator.comparing(Shift::getStartTime).thenComparing(Shift::getName))
                 .map(this::toShiftResponse).toList();
-        return new ProjectResponse(project.getId(), project.getName(), project.getLocation(),
+        return new ProjectResponse(project.getId(), project.getName(), project.getWorkMode(), project.getLocation(),
                 project.getStartDate(), project.getEndDate(), shifts);
     }
 }
