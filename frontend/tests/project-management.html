@@ -1,0 +1,75 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<div id="root"></div>
+<script type="module">
+  import "/src/index.css"
+  import "/src/lib/i18n"
+  import { createElement as h } from "react"
+  import { createRoot } from "react-dom/client"
+  import { MemoryRouter, Routes, Route } from "react-router"
+  import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+  import { ProjectListPage } from "/src/pages/manager/project-list-page"
+  import { ProjectFormPage } from "/src/pages/manager/project-form-page"
+  import { ThemeProvider } from "/src/app/providers/theme-provider"
+  import { useUserStore } from "/src/features/auth"
+  import { api } from "/src/lib/axios"
+
+  useUserStore.setState({user:{role:"MANAGER",id:"owner"}})
+  const shift = {id:"s",name:"Morning",startTime:"07:30:00",endTime:"11:00:00",breakStartTime:null,breakEndTime:null}
+  const project = {id:"p",name:"Office",location:"HCMC",startDate:"2026-01-01",endDate:"2026-12-01",shifts:[shift]}
+  const other = {...project,id:"q",createdById:"other"}
+  let hasAttendance = false, deleted = false, update
+  api.defaults.adapter = async config => {
+    let data
+    if(config.method === "get" && config.url === "/projects") {
+      data = deleted ? [other] : [{...project,createdById:"owner"},other]
+    } else if(config.url === "/projects/p/edit") {
+      data = {project,hasAttendance}
+    } else if(config.method === "put" && config.url === "/projects/p") {
+      update = JSON.parse(config.data)
+    } else if(config.method === "delete" && config.url === "/projects/p") {
+      deleted = true
+    } else throw Error("unexpected request")
+    return {status:200,data,headers:{},config}
+  }
+  const path = "/manager/projects"
+  createRoot(document.getElementById("root")).render(
+    h(QueryClientProvider,{client:new QueryClient()},h(ThemeProvider,null,
+      h(MemoryRouter,{initialEntries:[path]},h(Routes,null,
+        h(Route,{path,element:h(ProjectListPage)}),
+        h(Route,{path:path+"/:id/edit",element:h(ProjectFormPage)})))))
+  )
+  const wait = () => new Promise(resolve => setTimeout(resolve,200))
+  const get = selector => document.querySelector(selector)
+  const checks = {}
+  try {
+    await wait()
+    checks.owner = document.querySelectorAll("article dialog").length === 1 && !get("article:last-child a")
+    get("article a").click()
+    await wait()
+    checks.prefill = get("[name=name]").value === "Office" && get("[name=pause0]").value === ""
+    get("[name=name]").value = "Changed"
+    get("[data-add-shift]").click()
+    await wait()
+    get("[name=shift1]").value = "New"
+    get("form").requestSubmit()
+    await wait()
+    checks.edited = update.name === "Changed" && update.shifts[0].id === "s" && !("id" in update.shifts[1])
+    hasAttendance = true
+    get("article a").click()
+    await wait()
+    checks.locked = !!get("#date-end") && !get("[name=name]") && !get("[data-add-shift]")
+    get("header a").click()
+    await wait()
+    get("article button").click()
+    get("dialog button").click()
+    checks.cancel = !deleted && !get("dialog").open
+    get("article button").click()
+    get("dialog button:last-child").click()
+    await wait()
+    checks.removed = deleted && document.querySelectorAll("article").length === 1
+  } catch(error) {document.body.dataset.error = error.message}
+  document.body.dataset.checks = JSON.stringify(checks)
+  document.body.dataset.result = checks.removed && Object.values(checks).every(Boolean) ? "PASS" : "FAIL"
+</script>

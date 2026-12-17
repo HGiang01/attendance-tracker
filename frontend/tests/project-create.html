@@ -1,0 +1,141 @@
+<!doctype html>
+<meta charset="utf-8" />
+<style>[data-slot="popover-content"] { animation: none !important; transition: none !important; }</style>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<div id="root"></div>
+<script type="module">
+  import "/src/index.css"
+  import "/src/lib/i18n"
+  import { createElement as h } from "react"
+  import { createRoot } from "react-dom/client"
+  import { flushSync } from "react-dom"
+  import { MemoryRouter, useLocation } from "react-router"
+  import { ProjectFormPage } from "/src/pages/manager/project-form-page"
+  import { ThemeProvider } from "/src/app/providers/theme-provider"
+
+  import { api } from "/src/lib/axios"
+  import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+  import { AxiosError } from "axios"
+
+  const submitted = []
+  let finishFirstRequest
+  const firstRequest = new Promise(resolve => { finishFirstRequest = resolve })
+  api.defaults.adapter = async config => {
+    if (config.method !== "post" || config.url !== "/projects") throw new Error("Unexpected request")
+    submitted.push(JSON.parse(config.data))
+    if(submitted.length===1) {
+      await firstRequest
+      throw new AxiosError("Conflict","ERR_BAD_REQUEST",config,null,{status:409})
+    }
+    return { status:201, data:{id:"demo"}, headers:{}, config }
+  }
+  function CurrentPath() {
+    return h("output", {id:"path", hidden:true}, useLocation().pathname)
+  }
+
+  const root = createRoot(document.querySelector("#root"))
+  flushSync(() => root.render(h(MemoryRouter, null, h(CurrentPath), h(ThemeProvider, null, h(QueryClientProvider, {client:new QueryClient()}, h(ProjectFormPage))))))
+  const form = document.querySelector("form")
+  const field = name => form.elements.namedItem(name)
+  const scrollArea = form.firstElementChild
+  const bounds = () => ["header", "footer"].map(selector =>
+    document.querySelector(selector).getBoundingClientRect().top
+  ).join(",")
+  const before = bounds()
+  scrollArea.scrollTop = scrollArea.scrollHeight
+  const fixed = before === bounds() && document.documentElement.scrollHeight <= innerHeight &&
+    scrollArea.scrollWidth <= scrollArea.clientWidth
+  const add = form.querySelector("[data-add-shift]")
+  flushSync(() => add.click())
+  const list = form.querySelector("[data-shift-list]")
+  const desktop = matchMedia("(min-width: 64rem)").matches
+  const positions = () => [field("name"), add].map(el => el.getBoundingClientRect().top).join(",")
+  list.scrollTop = 0
+  const initial = positions()
+  list.scrollTop = list.scrollHeight
+  const scroll = desktop
+    ? positions() === initial && scrollArea.scrollTop === 0 &&
+      list.scrollTop === list.scrollHeight - list.clientHeight &&
+      (list.scrollHeight <= list.clientHeight || list.scrollTop > 0)
+    : list.scrollTop === 0 && scrollArea.scrollHeight > scrollArea.clientHeight
+  list.scrollTop = 0
+  field("shift1").value = "Demo"
+  flushSync(() => form.querySelector("section section button").click())
+  const retained = !field("shift0") && field("shift1").value === "Demo"
+  field("name").value = "Demo"
+  field("location").value = "Hanoi"
+  const controls = form.querySelectorAll('input:not([type=hidden]), select, #date-start, #date-end')
+  const typography = [...controls].every(control => {
+    const style = getComputedStyle(control)
+    const reference = getComputedStyle(field("name"))
+    return style.fontSize === reference.fontSize && style.fontFamily === reference.fontFamily && style.fontWeight === reference.fontWeight
+  })
+  const timeFields = [...form.querySelectorAll('input[type=time]')]
+  const timePicker = matchMedia("(pointer: coarse)").matches || timeFields.every(input => {
+    let opened = false
+    input.showPicker = () => { opened = true }
+    input.click()
+    delete input.showPicker
+    return opened
+  })
+  const aligned = innerWidth < 1024 || [
+    [field("name"),field("shift1")],
+    [field("location"),field("from1")],
+    [form.querySelector("#date-start"),field("pause1")]
+  ].every(([left,right]) => left.getBoundingClientRect().top === right.getBoundingClientRect().top && left.offsetHeight === right.offsetHeight)
+  const wait = () => new Promise(resolve => setTimeout(resolve, 200))
+  async function open(name) {
+    form.querySelector("#date-"+name).click()
+    await wait()
+    return [...document.querySelectorAll('[data-slot="popover-content"][data-open] button[data-day]')]
+  }
+  form.requestSubmit()
+  const required = document.activeElement.id === "date-start"
+  const startDays = await open("start")
+  startDays.find(day => day.textContent === "15").click()
+  await wait()
+  const endDays = await open("end")
+  const invalidDate = endDays.find(day => day.textContent === "14").disabled
+  endDays.find(day => day.textContent === "15").click()
+  await wait()
+  const picked = ["start", "end"].every(name => {
+    const iso = field(name).value
+    const display = form.querySelector("#date-" + name).textContent.trim()
+    return /^\d{4}-\d{2}-15$/.test(iso) && display === iso.split("-").reverse().join("/")
+  })
+  field("pause1").value = "14:00"
+  form.requestSubmit()
+  const invalidTime = document.activeElement === field("pause1")
+  field("pause1").value = "11:30"
+  field("name").focus()
+  form.requestSubmit()
+  await wait()
+  const saving = form.querySelector('button[type="submit"]').disabled
+  finishFirstRequest()
+  await wait()
+  const valid = saving && submitted.length === 1 && !("workMode" in submitted[0]) && submitted[0].shifts[0].name === "Demo" && field("name").value === "Demo" && form.checkValidity() && document.activeElement === field("name")
+  const stayedOnForm = document.querySelector("#path").textContent === "/"
+  const days = await open("start")
+  days.find(day => day.textContent === "16").click()
+  await wait()
+  field("pause1").value = ""
+  field("resume1").value = ""
+  flushSync(() => add.click())
+  field("shift2").value = " Demo "
+  form.requestSubmit()
+  const duplicate = document.activeElement === field("shift2") && submitted.length === 1
+  field("shift2").value = "Evening"
+  field("from2").value = "18:00"
+  field("to2").value = "21:00"
+  field("pause2").value = ""
+  field("resume2").value = ""
+  form.requestSubmit()
+  await wait()
+  const openProject=submitted[1]
+  const optional = openProject?.endDate===null && !("workMode" in openProject.shifts[0]) && openProject.shifts[0].breakStartTime===null && openProject.shifts[0].breakEndTime===null && !("id" in openProject.shifts[0])
+  const saved = submitted.length === 2 && openProject.shifts.length === 2 &&
+    openProject.shifts[1].name === "Evening" && openProject.shifts[1].startTime === "18:00" &&
+    document.querySelector("#path").textContent === "/manager/projects"
+  document.body.dataset.checks = JSON.stringify({saving,scroll,stayedOnForm,duplicate,saved,typography,timePicker,aligned,picked,fixed,optional,required,retained,invalidDate,invalidTime,valid})
+  document.body.dataset.result = scroll && stayedOnForm && duplicate && saved && typography && timePicker && aligned && picked && fixed && optional && required && retained && invalidDate && invalidTime && valid ? "PASS" : "FAIL"
+</script>

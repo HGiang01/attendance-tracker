@@ -1,0 +1,82 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<div id="root"></div>
+<script type="module">
+  import "/src/index.css"
+  import "/src/lib/i18n"
+  import { createElement as h } from "react"
+  import { createRoot } from "react-dom/client"
+  import { MemoryRouter } from "react-router"
+  import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+  import { ProjectListPage } from "/src/pages/manager/project-list-page"
+  import { ThemeProvider } from "/src/app/providers/theme-provider"
+  import { api } from "/src/lib/axios"
+  import { format } from "date-fns"
+
+  const today = format(new Date(), "yyyy-MM-dd")
+  const shift = { id:"1", name:"Ca sáng", startTime:"07:30:00", endTime:"16:30:00", breakStartTime:"11:30:00", breakEndTime:"13:00:00" }
+  const project = { id:"1", name:"Đo đạc địa chính Khu Công nghệ cao", location:"Thủ Đức", startDate:today, endDate:today, shifts:[shift] }
+  const data = [
+    project,
+    {...project, id:"2", name:"Văn phòng", location:"Gò Vấp", startDate:"2999-01-01", endDate:null},
+    {...project, id:"3", name:"Cầu Ba Son", location:"Quận 1", startDate:"2020-01-01", endDate:"2020-02-01"}
+  ]
+  const calls = []
+  api.defaults.adapter = async config => {
+    if(config.url !== "/projects" || config.method !== "get") throw Error("unexpected request")
+    const {search,tag} = config.params
+    calls.push(config.params)
+    const statuses = ["ACTIVE","UPCOMING","ENDED"]
+    const matches = data.filter((item,index) =>
+      (tag === "ALL" || tag === statuses[index]) &&
+      (!search || (index === 0 && ["thu duc","do dac"].includes(search))))
+    return {status:200, data:matches.map(item => ({...item,createdByFullName:"Nguyen Van A",createdById:"demo-id"})), config, headers:{}}
+  }
+  createRoot(document.getElementById("root")).render(
+    h(QueryClientProvider, {client:new QueryClient()}, h(ThemeProvider,null,h(MemoryRouter,null,h(ProjectListPage))))
+  )
+  const wait = () => new Promise(resolve => setTimeout(resolve,100))
+  const cards = () => document.querySelectorAll("article")
+  await wait()
+  const filters = document.querySelectorAll("[aria-pressed]")
+  const layout = cards().length === 3 && document.documentElement.scrollWidth <= innerWidth
+  const creator = cards()[0].innerText.includes("Nguyen Van A") && cards()[0].innerText.includes("demo-id")
+  document.querySelector("summary").click()
+  const shifts = cards()[0].innerText.includes("11:30")
+  filters[1].click()
+  await wait()
+  const active = cards().length === 1 && cards()[0].innerText.includes(project.name)
+  filters[2].click()
+  await wait()
+  const upcoming = cards().length === 1 && cards()[0].innerText.includes("Văn phòng")
+  filters[3].click()
+  await wait()
+  const ended = cards().length === 1 && cards()[0].innerText.includes(data[2].name)
+  filters[0].click()
+  await wait()
+  const input = document.querySelector("input")
+  async function search(value, delay = 450) {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(input,value)
+    input.dispatchEvent(new Event("input",{bubbles:true}))
+    await new Promise(resolve => setTimeout(resolve,delay))
+    return cards().length
+  }
+  filters[1].click()
+  await wait()
+  const before = calls.length
+  await search("thu", 60)
+  const debounce = await search("thu duc") === 1 && calls.length === before + 1
+  const combined = calls.at(-1).tag === "ACTIVE" && calls.at(-1).search === "thu duc"
+  const matches = await search("do dac") === 1 && await search("xyz") === 0
+  filters[3].click()
+  await wait()
+  const switched = calls.at(-1).tag === "ENDED" && calls.at(-1).search === "xyz" &&
+    document.querySelectorAll('[aria-pressed="true"]').length === 1
+  document.querySelector("section button").click()
+  await wait()
+  const reset = input.value === "" && cards().length === 3
+  const checks = {layout,creator,shifts,active,combined,upcoming,ended,debounce,matches,switched,reset}
+  document.body.dataset.checks = JSON.stringify(checks)
+  document.body.dataset.result = Object.values(checks).every(Boolean) ? "PASS" : "FAIL"
+</script>
