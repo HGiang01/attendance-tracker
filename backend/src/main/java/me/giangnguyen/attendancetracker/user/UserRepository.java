@@ -1,15 +1,31 @@
 package me.giangnguyen.attendancetracker.user;
 
 import jakarta.persistence.LockModeType;
+import me.giangnguyen.attendancetracker.user.dto.SignupOptions;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 public interface UserRepository extends JpaRepository<User, UUID> {
+    @Query("""
+            select u.id, u.fullName
+            from User u
+            where u.isActive = true and u.position.level >= 1
+            order by u.fullName, u.id
+            """)
+    List<SignupOptions.Option> findSignupManagers();
+
+    @Query("""
+            select u from User u
+            where u.id = :id and u.isActive = true and u.position.level >= 1
+            """)
+    Optional<User> findSignupManagerById(@Param("id") UUID id);
+
     @Query(value = """
             SELECT * FROM users WHERE email = :email
             ORDER BY is_active DESC, created_at DESC, id DESC LIMIT 1

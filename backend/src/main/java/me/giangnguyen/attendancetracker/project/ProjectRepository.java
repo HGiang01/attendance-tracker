@@ -14,6 +14,9 @@ import org.springframework.data.repository.query.Param;
 import jakarta.persistence.LockModeType;
 
 public interface ProjectRepository extends JpaRepository<Project, UUID> {
+    @EntityGraph(attributePaths = "shifts")
+    List<Project> findAllByOrderByNameAsc();
+
     @EntityGraph(attributePaths = {"shifts", "createdBy"})
     @Query("""
             select p from Project p

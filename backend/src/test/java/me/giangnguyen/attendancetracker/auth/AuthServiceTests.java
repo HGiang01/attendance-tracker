@@ -8,6 +8,7 @@ import me.giangnguyen.attendancetracker.auth.exception.InvalidCredentialsExcepti
 import me.giangnguyen.attendancetracker.auth.exception.InvalidSignupException;
 import me.giangnguyen.attendancetracker.user.User;
 import me.giangnguyen.attendancetracker.user.UserRepository;
+import me.giangnguyen.attendancetracker.project.ProjectService;
 import me.giangnguyen.attendancetracker.user.UserService;
 import me.giangnguyen.attendancetracker.user.exception.InactiveUserException;
 import me.giangnguyen.attendancetracker.auth.token.RefreshTokenRepository;
@@ -34,7 +35,7 @@ class AuthServiceTests {
     private final ShiftRepository shiftRepository = mock(ShiftRepository.class);
     private final PositionRepository positions = mock(PositionRepository.class);
     private final UserService userService = new UserService(users, shiftRepository, positions);
-    private final AuthService service = new AuthService(userService, users, tokens);
+    private final AuthService service = new AuthService(userService, mock(ProjectService.class), tokens);
     private final SignupRequest signup = new SignupRequest("An", "secret", "012345678901", "An@example.com", "0912345678",
             UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), SignupRequest.WorkMode.OFFICE);
 
@@ -53,7 +54,7 @@ class AuthServiceTests {
         when(positions.findById(signup.positionId())).thenReturn(Optional.of(position));
         User manager = new User();
         Shift shift = officeShift();
-        when(users.findById(signup.managerId())).thenReturn(Optional.of(manager));
+        when(users.findSignupManagerById(signup.managerId())).thenReturn(Optional.of(manager));
         when(shiftRepository.findByIdAndProjectId(signup.defaultShiftId(), signup.defaultProjectId()))
                 .thenReturn(Optional.of(shift));
 
@@ -84,7 +85,7 @@ class AuthServiceTests {
 
         service.signup(request);
 
-        verify(users, never()).findById(any());
+        verify(users, never()).findSignupManagerById(any());
         verify(users).save(argThat(user -> user.getManager() == null && !user.getIsActive()));
     }
 
@@ -92,7 +93,7 @@ class AuthServiceTests {
     void rejectsUnknownManagerProjectOrPosition() {
         assertThrows(InvalidSignupException.class, () -> service.signup(signup));
 
-        when(users.findById(signup.managerId())).thenReturn(Optional.of(new User()));
+        when(users.findSignupManagerById(signup.managerId())).thenReturn(Optional.of(new User()));
         assertThrows(InvalidSignupException.class, () -> service.signup(signup));
         verify(shiftRepository).findByIdAndProjectId(signup.defaultShiftId(), signup.defaultProjectId());
 
@@ -105,7 +106,7 @@ class AuthServiceTests {
 
     @Test
     void rejectsShiftFromAnotherProject() {
-        when(users.findById(signup.managerId())).thenReturn(Optional.of(new User()));
+        when(users.findSignupManagerById(signup.managerId())).thenReturn(Optional.of(new User()));
         when(shiftRepository.findByIdAndProjectId(signup.defaultShiftId(), signup.defaultProjectId()))
                 .thenReturn(Optional.empty());
         when(positions.findById(signup.positionId())).thenReturn(Optional.of(new Position()));

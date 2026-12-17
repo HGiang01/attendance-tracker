@@ -1,6 +1,7 @@
 package me.giangnguyen.attendancetracker.user;
 
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 
 import me.giangnguyen.attendancetracker.auth.exception.AuthenticationFailedException;
@@ -14,6 +15,7 @@ import me.giangnguyen.attendancetracker.auth.dto.SignupRequest;
 import me.giangnguyen.attendancetracker.auth.exception.DuplicateAccountException;
 import me.giangnguyen.attendancetracker.auth.exception.InvalidSignupException;
 import me.giangnguyen.attendancetracker.user.dto.GetMeResponse;
+import me.giangnguyen.attendancetracker.user.dto.SignupOptions;
 import me.giangnguyen.attendancetracker.user.dto.UpdateProfileRequest;
 import me.giangnguyen.attendancetracker.user.exception.InactiveUserException;
 import me.giangnguyen.attendancetracker.user.exception.UserNotFoundException;
@@ -25,6 +27,16 @@ public class UserService {
     private final ShiftRepository shiftRepository;
     private final PositionRepository positionRepository;
 
+    @Transactional(readOnly = true)
+    public Optional<User> findByAccount(String account) {
+        return userRepository.findByAccount(account);
+    }
+
+    @Transactional(readOnly = true)
+    public SignupOptions getSignupOptions() {
+        return new SignupOptions(userRepository.findSignupManagers(), positionRepository.findSignupPositions());
+    }
+
     @Transactional
     public void createInactiveUser(SignupRequest request, String passwordHash) {
         String email = request.email().strip().toLowerCase(Locale.ROOT);
@@ -34,7 +46,7 @@ public class UserService {
 
         User manager = null;
         if (request.managerId() != null) {
-            manager = userRepository.findById(request.managerId())
+            manager = userRepository.findSignupManagerById(request.managerId())
                     .orElseThrow(InvalidSignupException::new);
         }
 

@@ -7,9 +7,10 @@ import me.giangnguyen.attendancetracker.auth.dto.LoginResponse;
 import me.giangnguyen.attendancetracker.auth.dto.SignupRequest;
 import me.giangnguyen.attendancetracker.auth.exception.InvalidCredentialsException;
 import me.giangnguyen.attendancetracker.auth.exception.InvalidSignupException;
+import me.giangnguyen.attendancetracker.project.ProjectService;
 import me.giangnguyen.attendancetracker.user.User;
-import me.giangnguyen.attendancetracker.user.UserRepository;
 import me.giangnguyen.attendancetracker.user.UserService;
+import me.giangnguyen.attendancetracker.auth.dto.SignupOptionsResponse;
 import me.giangnguyen.attendancetracker.user.exception.InactiveUserException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,8 +22,13 @@ import java.util.Locale;
 @RequiredArgsConstructor
 public class AuthService {
     private final UserService userService;
-    private final UserRepository userRepository;
+    private final ProjectService projectService;
     private final TokenService tokenService;
+
+    public SignupOptionsResponse getSignupOptions() {
+        var options = userService.getSignupOptions();
+        return new SignupOptionsResponse(options.managers(), options.positions(), projectService.getSignupProjects());
+    }
 
     public void signup(SignupRequest request) {
         if (exceedsBcryptLimit(request.password())) {
@@ -36,7 +42,7 @@ public class AuthService {
     @Transactional
     public LoginResponse login(LoginRequest request, String currentToken) {
         String account = request.account().strip().toLowerCase(Locale.ROOT);
-        User user = userRepository.findByAccount(account)
+        User user = userService.findByAccount(account)
                 .orElseThrow(InvalidCredentialsException::new);
 
         verifyCredentials(user, request.password());

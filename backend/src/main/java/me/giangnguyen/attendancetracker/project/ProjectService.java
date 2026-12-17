@@ -8,6 +8,7 @@ import me.giangnguyen.attendancetracker.project.dto.UpdateProjectRequest;
 import me.giangnguyen.attendancetracker.project.dto.UpdateShiftRequest;
 import me.giangnguyen.attendancetracker.project.dto.ProjectRequest;
 import me.giangnguyen.attendancetracker.project.dto.ProjectListItem;
+import me.giangnguyen.attendancetracker.project.dto.SignupProject;
 import me.giangnguyen.attendancetracker.project.dto.ProjectEditResponse;
 import me.giangnguyen.attendancetracker.project.dto.ProjectResponse;
 import me.giangnguyen.attendancetracker.project.dto.ShiftRequest;
@@ -39,7 +40,17 @@ public class ProjectService {
     private final UserService userService;
     private final AttendanceService attendanceService;
 
-    @PreAuthorize("permitAll()")
+    public List<SignupProject> getSignupProjects() {
+        return projectRepository.findAllByOrderByNameAsc().stream()
+                .map(project -> new SignupProject(project.getId(), project.getName(),
+                        project.getShifts().stream()
+                                .map(shift -> new SignupProject.ShiftOption(shift.getId(), shift.getName(),
+                                        shift.getStartTime(), shift.getEndTime()))
+                                .toList()))
+                .toList();
+    }
+
+    @PreAuthorize("isAuthenticated()")
     public List<ProjectListItem> list(String search, ProjectTag tag) {
         LocalDate today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
         // Treat SQL pattern characters in user input as literal text.
@@ -57,7 +68,7 @@ public class ProjectService {
                 project.getCreatedAt(), project.getUpdatedAt());
     }
 
-    @PreAuthorize("permitAll()")
+    @PreAuthorize("isAuthenticated()")
     public ProjectResponse get(UUID id) {
         Project project = projectRepository.findById(id).orElseThrow(ProjectNotFoundException::new);
         return toProjectResponse(project);

@@ -62,7 +62,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/api/{version}/auth/signup", "/api/{version}/auth/login").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/projects", "/api/v1/projects/{id}").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/{version}/auth/signup-options").permitAll()
                         .requestMatchers("/api/{version}/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/{version}/manager/**", "/api/manager/**").hasRole("MANAGER")
                         .anyRequest().authenticated())

@@ -148,6 +148,7 @@ class ProjectSecurityTests {
     }
 
     @Test
+    @WithMockUser
     void combinesSearchWithOneTag() throws Exception {
         mvc.perform(get(URL).param("search", " Office ").param("tag", "ACTIVE"))
                 .andExpect(status().isOk());
@@ -158,7 +159,9 @@ class ProjectSecurityTests {
     }
 
     @Test
-    void anonymousUsersCannotModifyProjects() throws Exception {
+    void anonymousUsersCannotReadOrModifyProjects() throws Exception {
+        mvc.perform(get(URL)).andExpect(status().isUnauthorized());
+        mvc.perform(get(URL + "/{id}", id)).andExpect(status().isUnauthorized());
         mvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isUnauthorized());
         mvc.perform(put(URL + "/{id}", id).contentType(MediaType.APPLICATION_JSON).content(BODY))
@@ -168,7 +171,8 @@ class ProjectSecurityTests {
     }
 
     @Test
-    void anonymousUsersCanReadFullProjectsAndShifts() throws Exception {
+    @WithMockUser
+    void authenticatedUsersCanReadFullProjectsAndShifts() throws Exception {
         Project project = sampleProject();
         when(projects.search(anyString(), anyString(), any())).thenReturn(List.of(project));
         when(projects.findById(id)).thenReturn(Optional.of(project));
