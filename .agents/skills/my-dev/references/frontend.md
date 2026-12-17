@@ -55,3 +55,6 @@ frontend/src/
 - When grouping related card details, use concise labels and shared alignment for expandable and static rows instead of styling each section independently.
 - When displaying timestamps, put the 24-hour time before the date instead of relying on the default locale order.
 - When aligning related buttons, match their height, typography and icon sizing to peer controls instead of enlarging individual buttons.
+- When multiple requests populate a form section, use one contextual retry action for failed requests instead of separate buttons per request.
+- When IDs distinguish duplicate names in a dropdown, show IDs in the options instead of repeating them below the selected name.
+- When an uneven grid leaves excessive empty space on mobile, use full-width rows with aligned labels and counts instead of oversized tiles.

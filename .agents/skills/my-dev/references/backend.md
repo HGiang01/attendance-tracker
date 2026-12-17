@@ -43,3 +43,5 @@ backend/src/main/java/<base package>/
 - When checking another feature's data, call its service instead of querying its tables from the caller's repository.
  - When securing Spring MVC endpoints, permit internal ERROR dispatches instead of letting authentication failures mask the original HTTP error.
 - When adding a schema field, follow existing DTO naming and update only endpoints that need it instead of expanding unrelated API contracts.
+- When writing repository queries, use complete readable query blocks instead of concatenating shared query fragments.
+- When a public workflow needs data from a protected feature, request minimal options through its service instead of exposing the full feature endpoint.
