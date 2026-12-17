@@ -6,6 +6,8 @@ export type ProjectTag = "all" | "active" | "upcoming" | "ended"
 export type Project = ProjectDetails & {
   createdById: string | null
   createdByFullName: string | null
+  createdAt: string | null
+  updatedAt: string | null
 }
 
 export type ProjectDetails = {

@@ -46,6 +46,17 @@
   try {
     await wait()
     checks.owner = document.querySelectorAll("article dialog").length === 1 && !get("article:last-child a")
+    const create = get('a[href="/manager/projects/new"]')
+    function matchesCreate(button) {
+      const style = getComputedStyle(button)
+      const reference = getComputedStyle(get('a[href="/manager/projects/new"]'))
+      return ["height", "fontSize", "fontWeight", "gap"].every(key => style[key] === reference[key])
+    }
+    const edit = get("article a")
+    const remove = get("article button")
+    checks.actions = [edit, remove].every(button =>
+      matchesCreate(button) && button.querySelector("svg").clientWidth === create.querySelector("svg").clientWidth
+    ) && Math.abs(edit.offsetWidth - remove.offsetWidth) <= 1
     get("article a").click()
     await wait()
     checks.prefill = get("[name=name]").value === "Office" && get("[name=pause0]").value === ""
@@ -63,6 +74,8 @@
     get("header a").click()
     await wait()
     get("article button").click()
+    const dialogButtons = document.querySelectorAll("dialog[open] button")
+    checks.dialogActions = dialogButtons.length === 2 && [...dialogButtons].every(matchesCreate)
     get("dialog button").click()
     checks.cancel = !deleted && !get("dialog").open
     get("article button").click()

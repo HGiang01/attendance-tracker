@@ -41,7 +41,7 @@ export function ProjectList({ managerId }: { managerId?: string }) {
         <Button
           nativeButton={false}
           render={<Link to="/manager/projects/new" />}
-          className="h-12 px-6 text-base font-semibold sm:order-last"
+          className="h-10 px-6 sm:order-last"
         >
           <Plus />
           {t("manager.create.title")}
@@ -50,7 +50,7 @@ export function ProjectList({ managerId }: { managerId?: string }) {
           <Search className="size-4 text-muted-foreground" aria-hidden />
           <input
             type="search"
-            className="h-11 min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground"
+            className="h-9 min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground"
             aria-label={t("manager.list.search")}
             placeholder={t("manager.list.search")}
             value={search}
@@ -96,7 +96,7 @@ export function ProjectList({ managerId }: { managerId?: string }) {
             className="grid justify-items-center gap-3 border p-6"
           >
             {t("manager.list.failed")}
-            <Button onClick={() => void refetch()}>
+            <Button className="h-10" onClick={() => void refetch()}>
               {t("manager.list.retry")}
             </Button>
           </div>

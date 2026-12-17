@@ -24,6 +24,7 @@ export function ProjectActions({ id, name }: { id: string; name: string }) {
   return (
     <div className="mb-4 grid grid-cols-2 gap-2">
       <Button
+        className="h-10"
         nativeButton={false}
         render={<Link to={"/manager/projects/" + id + "/edit"} />}
         variant="outline"
@@ -33,7 +34,7 @@ export function ProjectActions({ id, name }: { id: string; name: string }) {
       </Button>
       <Button
         variant="outline"
-        className="text-destructive"
+        className="h-10 text-destructive"
         onClick={() => {
           remove.reset()
           dialog.current?.showModal()
@@ -59,8 +60,9 @@ export function ProjectActions({ id, name }: { id: string; name: string }) {
             {t(projectError(remove.error))}
           </p>
         )}
-        <div className="flex justify-end gap-2">
+        <div className="grid grid-cols-2 gap-2">
           <Button
+            className="h-10"
             autoFocus
             variant="outline"
             disabled={remove.isPending}
@@ -69,7 +71,7 @@ export function ProjectActions({ id, name }: { id: string; name: string }) {
             {t("cancel")}
           </Button>
           <Button
-            className="bg-destructive text-white hover:bg-destructive/90"
+            className="h-10 bg-destructive text-white hover:bg-destructive/90"
             disabled={remove.isPending}
             onClick={confirmDelete}
           >

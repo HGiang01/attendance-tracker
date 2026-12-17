@@ -53,7 +53,8 @@ public class ProjectService {
         var creator = project.getCreatedBy();
         return new ProjectListItem(toProjectResponse(project),
                 creator == null ? null : creator.getId(),
-                creator == null ? null : creator.getFullName());
+                creator == null ? null : creator.getFullName(),
+                project.getCreatedAt(), project.getUpdatedAt());
     }
 
     @PreAuthorize("permitAll()")

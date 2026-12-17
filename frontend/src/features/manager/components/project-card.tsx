@@ -10,6 +10,21 @@ type Props = {
   status: "active" | "ended" | "upcoming"
 }
 
+const projectDate = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Asia/Ho_Chi_Minh",
+  dateStyle: "short",
+})
+const projectTime = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Asia/Ho_Chi_Minh",
+  timeStyle: "short",
+  hourCycle: "h23",
+})
+
+function formatProjectTimestamp(value: string) {
+  const date = new Date(value)
+  return `${projectTime.format(date)} ${projectDate.format(date)}`
+}
+
 function dateLabel(value: string) {
   return value.split("-").reverse().join("/")
 }
@@ -36,63 +51,89 @@ export function ProjectCard({ project, status, canManage }: Props) {
         <MapPin aria-hidden className="mt-0.5 size-4 shrink-0" />
         {project.location}
       </p>
-      <dl className="my-4 grid grid-cols-2 gap-2 border bg-background/50 p-3 text-sm tabular-nums">
-        <div>
-          <dt className="text-muted-foreground">{t("manager.create.start")}</dt>
-          <dd className="mt-1 font-semibold">{dateLabel(project.startDate)}</dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">{t("manager.create.end")}</dt>
-          <dd className="mt-1 font-semibold">
-            {project.endDate
-              ? dateLabel(project.endDate)
-              : t("manager.list.open")}
-          </dd>
-        </div>
-      </dl>
-      <details className="group border-t text-sm">
-        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
-          <span className="text-muted-foreground">
-            {t("manager.list.shifts", { count: project.shifts.length })}
-          </span>
-          <span className="flex items-center gap-1 font-semibold underline underline-offset-2">
-            <span className="group-open:hidden">{t("manager.list.view")}</span>
-            <span className="hidden group-open:inline">
-              {t("manager.list.hide")}
+      <div className="my-4 divide-y border bg-background/50 text-sm tabular-nums">
+        <dl className="grid grid-cols-2 gap-2 p-3">
+          <div>
+            <dt className="text-muted-foreground">
+              {t("manager.create.start")}
+            </dt>
+            <dd className="mt-1 font-semibold">
+              {dateLabel(project.startDate)}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground">{t("manager.create.end")}</dt>
+            <dd className="mt-1 font-semibold">
+              {project.endDate
+                ? dateLabel(project.endDate)
+                : t("manager.list.open")}
+            </dd>
+          </div>
+        </dl>
+        <details className="group px-3">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
+            <span className="text-muted-foreground">
+              {t("manager.list.shifts", { count: project.shifts.length })}
             </span>
             <ChevronDown className="size-4 group-open:rotate-180" aria-hidden />
-          </span>
-        </summary>
-        <ul className="divide-y border-t">
-          {project.shifts.map((shift) => (
-            <li key={shift.id} className="py-3 tabular-nums">
-              <div className="flex flex-wrap justify-between gap-1">
-                <strong className="wrap-anywhere">{shift.name}</strong>
-                <span>
-                  {shift.startTime.slice(0, 5)} – {shift.endTime.slice(0, 5)}
-                </span>
+          </summary>
+          <ul className="divide-y border-t">
+            {project.shifts.map((shift) => (
+              <li key={shift.id} className="py-3">
+                <div className="flex flex-wrap justify-between gap-1">
+                  <span className="font-semibold wrap-anywhere">
+                    {shift.name}
+                  </span>
+                  <span>
+                    {shift.startTime.slice(0, 5)} – {shift.endTime.slice(0, 5)}
+                  </span>
+                </div>
+                {shift.breakStartTime && shift.breakEndTime && (
+                  <p className="mt-1 flex flex-wrap justify-between gap-1 text-muted-foreground">
+                    {t("manager.list.break")}{" "}
+                    <span>
+                      {shift.breakStartTime.slice(0, 5)} –{" "}
+                      {shift.breakEndTime.slice(0, 5)}
+                    </span>
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+        </details>
+        <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-3 gap-y-1 p-3">
+          <dt className="text-muted-foreground">{t("manager.list.creator")}</dt>
+          <dd className="font-semibold wrap-anywhere">
+            {project.createdByFullName ?? t("manager.list.unknown")}
+          </dd>
+          {project.createdById && (
+            <>
+              <dt className="text-muted-foreground">
+                {t("manager.list.creatorId")}
+              </dt>
+              <dd className="text-xs wrap-anywhere select-all">
+                {project.createdById}
+              </dd>
+            </>
+          )}
+        </dl>
+        {(project.createdAt || project.updatedAt) && (
+          <dl className="grid grid-cols-2 gap-2 p-3">
+            {(["createdAt", "updatedAt"] as const).map((field) => (
+              <div key={field}>
+                <dt className="text-muted-foreground">
+                  {t(`manager.list.${field}`)}
+                </dt>
+                <dd className="mt-1 font-semibold">
+                  {project[field]
+                    ? formatProjectTimestamp(project[field])
+                    : "—"}
+                </dd>
               </div>
-              {shift.breakStartTime && shift.breakEndTime && (
-                <p className="mt-1 text-muted-foreground">
-                  {t("manager.list.break")} {shift.breakStartTime.slice(0, 5)} –{" "}
-                  {shift.breakEndTime.slice(0, 5)}
-                </p>
-              )}
-            </li>
-          ))}
-        </ul>
-      </details>
-      <footer className="border-t py-3 text-sm text-muted-foreground">
-        {t("manager.list.creator")}{" "}
-        <span className="font-medium wrap-anywhere text-foreground">
-          {project.createdByFullName ?? t("manager.list.unknown")}
-        </span>
-        {project.createdById && (
-          <p className="mt-1 font-mono text-xs wrap-anywhere select-all">
-            ID: {project.createdById}
-          </p>
+            ))}
+          </dl>
         )}
-      </footer>
+      </div>
       {canManage && <ProjectActions id={project.id} name={project.name} />}
     </article>
   )

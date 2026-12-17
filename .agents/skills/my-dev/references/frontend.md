@@ -52,3 +52,6 @@ frontend/src/
 - When sizing related forms, share layout and control dimensions and verify their rendered bounds at the same viewport instead of choosing separate sizes per screen.
 - When centering a login form, group the title, fields and submit button together and anchor the registration prompt at the bottom instead of distributing all elements evenly.
 - When adding visible text to a localized page, use translation keys for all supported languages instead of hardcoding one language.
+- When grouping related card details, use concise labels and shared alignment for expandable and static rows instead of styling each section independently.
+- When displaying timestamps, put the 24-hour time before the date instead of relying on the default locale order.
+- When aligning related buttons, match their height, typography and icon sizing to peer controls instead of enlarging individual buttons.

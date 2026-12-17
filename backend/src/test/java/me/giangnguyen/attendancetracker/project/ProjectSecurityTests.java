@@ -20,6 +20,7 @@ import org.springframework.web.context.WebApplicationContext;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -175,10 +176,14 @@ class ProjectSecurityTests {
         creator.setId(userId);
         creator.setFullName("Test Manager");
         project.setCreatedBy(creator);
+        project.setCreatedAt(OffsetDateTime.parse("2026-01-01T18:30:00Z"));
+        project.setUpdatedAt(OffsetDateTime.parse("2026-02-03T08:15:00Z"));
 
         mvc.perform(get(URL))
                 .andExpect(jsonPath("$[0].createdById").value(userId.toString()))
                 .andExpect(jsonPath("$[0].createdByFullName").value("Test Manager"))
+                .andExpect(jsonPath("$[0].createdAt").value("2026-01-01T18:30:00Z"))
+                .andExpect(jsonPath("$[0].updatedAt").value("2026-02-03T08:15:00Z"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].location").value("Office"))
                 .andExpect(jsonPath("$[0].shifts[0].name").value("Morning"));

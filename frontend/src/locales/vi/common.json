@@ -41,6 +41,9 @@
       "upcoming": "Sắp tới",
       "ended": "Đã kết thúc",
       "creator": "Người tạo",
+      "creatorId": "ID",
+      "createdAt": "Ngày tạo",
+      "updatedAt": "Cập nhật lần cuối",
       "unknown": "Chưa có thông tin",
       "title": "Danh sách dự án",
       "count": "{{count}} dự án",
@@ -52,9 +55,7 @@
       "reset": "Xem tất cả dự án",
       "empty": "Chưa có dự án nào.",
       "open": "Không thời hạn",
-      "shifts": "Ca hoạt động ({{count}})",
-      "view": "Xem ca",
-      "hide": "Ẩn ca",
+      "shifts": "Ca làm ({{count}})",
       "break": "Nghỉ"
     },
     "create": {
