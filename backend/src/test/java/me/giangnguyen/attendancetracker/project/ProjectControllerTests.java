@@ -8,6 +8,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.Optional;
 import java.util.UUID;
@@ -20,7 +21,7 @@ class ProjectControllerTests {
     private static final String URL = "/api/v1/projects";
     private static final String BODY = """
             {"name":"Project","location":"Office","startDate":"2026-12-01",
-             "workMode":"OFFICE","shifts":[{"name":"Morning","startTime":"08:00","endTime":"17:00",
+             "shifts":[{"name":"Morning","startTime":"08:00","endTime":"17:00",
                       "breakStartTime":"12:00","breakEndTime":"13:00"}]}
             """;
     private final ProjectRepository projects = mock(ProjectRepository.class);
@@ -33,7 +34,7 @@ class ProjectControllerTests {
     void rejectsUpdateWithNoShifts() throws Exception {
         String body = """
                 {"name":"Project","location":"Office","startDate":"2026-12-01",
-                 "workMode":"OFFICE","shifts":[]}
+                 "shifts":[]}
                 """;
 
         mvc.perform(put(URL + "/{id}", UUID.randomUUID()).contentType(MediaType.APPLICATION_JSON).content(body))
@@ -42,10 +43,8 @@ class ProjectControllerTests {
     }
 
     @Test
-    void rejectsInvalidDatesModesAndBreaksBeforeSaving() throws Exception {
+    void rejectsInvalidDatesAndBreaksBeforeSaving() throws Exception {
         for (String body : new String[]{
-                BODY.replace("OFFICE", "FIELD"),
-                BODY.replace("OFFICE", "UNKNOWN"),
                 BODY.replace("17:00", "07:00"),
                 BODY.replace("13:00", "18:00"),
                 BODY.replace("\"12:00\"", "null"),
@@ -69,9 +68,12 @@ class ProjectControllerTests {
     private Project projectWithMorningShift(UUID id) {
         Project project = new Project();
         project.setId(id);
+        project.setName("Project");
+        project.setLocation("Office");
+        project.setStartDate(LocalDate.of(2026, 12, 1));
+        project.setEndDate(LocalDate.of(2026, 12, 31));
         Shift shift = new Shift();
         shift.setId(UUID.randomUUID());
-        project.setWorkMode("OFFICE");
         shift.setStartTime(LocalTime.of(8, 0));
         shift.setEndTime(LocalTime.of(17, 0));
         shift.setBreakStartTime(LocalTime.NOON);
@@ -92,6 +94,51 @@ class ProjectControllerTests {
                 .andExpect(jsonPath("$.name").value("Project"))
                 .andExpect(jsonPath("$.shifts[0].name").value("Morning"));
         verify(attendance).hasAttendanceForProject(id);
+    }
+
+    private String extension(Project project) {
+        UUID shiftId = project.getShifts().getFirst().getId();
+        return BODY.replace("\"shifts\":[{", "\"endDate\":\"2027-01-31\",\"shifts\":[{\"id\":\"" + shiftId + "\",");
+    }
+
+    @Test
+    void allowsOnlyLaterEndDateAfterFirstCheckIn() throws Exception {
+        UUID id = UUID.randomUUID();
+        Project project = projectWithMorningShift(id);
+        when(projects.findForUpdateById(id)).thenReturn(Optional.of(project));
+        when(attendance.hasAttendanceForProject(id)).thenReturn(true);
+        String body = extension(project);
+
+        for (String invalid : new String[]{
+                body.replace("2027-01-31", "2026-12-31"),
+                body.replace("2027-01-31", "2026-12-30"),
+                body.replace("\"2027-01-31\"", "null"),
+                body.replace("Project", "Renamed"),
+                body.replace("Office", "Other"),
+                body.replace("2026-12-01", "2026-12-02"),
+                body.replace("Morning", "Day"),
+                body.replace("08:00", "09:00"),
+                body.replace(project.getShifts().getFirst().getId().toString(), UUID.randomUUID().toString())
+        }) {
+            mvc.perform(put(URL + "/{id}", id).contentType(MediaType.APPLICATION_JSON).content(invalid))
+                    .andExpect(status().isConflict());
+        }
+
+        mvc.perform(put(URL + "/{id}", id).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.endDate").value("2027-01-31"))
+                .andExpect(jsonPath("$.workMode").doesNotExist());
+    }
+
+    @Test
+    void cannotLimitAnOpenEndedProjectAfterAttendance() throws Exception {
+        UUID id = UUID.randomUUID();
+        Project project = projectWithMorningShift(id);
+        project.setEndDate(null);
+        when(projects.findForUpdateById(id)).thenReturn(Optional.of(project));
+        when(attendance.hasAttendanceForProject(id)).thenReturn(true);
+        mvc.perform(put(URL + "/{id}", id).contentType(MediaType.APPLICATION_JSON).content(extension(project)))
+                .andExpect(status().isConflict());
     }
 
     @Test

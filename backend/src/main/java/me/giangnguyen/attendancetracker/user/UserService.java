@@ -55,7 +55,8 @@ public class UserService {
         user.setPosition(position);
         user.setDefaultProject(project);
         user.setDefaultShift(shift);
-        user.setRole("FIELD".equals(project.getWorkMode()) ? "FIELD_WORKER" : "EMPLOYEE");
+        user.setDefaultWorkMode(request.defaultWorkMode().name());
+        user.setRole(request.defaultWorkMode() == SignupRequest.WorkMode.FIELD ? "FIELD_WORKER" : "EMPLOYEE");
         user.setIsAttendanceRequired(true);
         user.setIsActive(false);
 
@@ -113,6 +114,7 @@ public class UserService {
                 manager == null ? null : manager.getId(),
                 project.getId(),
                 shift.getId(),
+                user.getDefaultWorkMode(),
                 user.getRole(),
                 user.getIsAttendanceRequired(),
                 user.getCreatedAt(),

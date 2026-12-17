@@ -5,6 +5,7 @@ import java.time.OffsetDateTime;
 import java.util.UUID;
 
 import org.hibernate.annotations.ColumnDefault;
+import org.hibernate.annotations.Generated;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -52,30 +53,30 @@ public class WorkDay {
     private Shift shift;
 
     @NotNull
-    @Column(name = "work_mode", nullable = false)
+    @Column(name = "work_mode", nullable = false, updatable = false)
     private String workMode;
 
-    @NotNull
+    @Generated
     @ColumnDefault("0")
     @Column(name = "worked_minutes", nullable = false)
     private Short workedMinutes;
 
-    @NotNull
+    @Generated
     @ColumnDefault("0")
     @Column(name = "ot_minutes", nullable = false)
     private Short otMinutes;
 
-    @NotNull
+    @Generated
     @ColumnDefault("'IN_PROGRESS'")
     @Column(name = "status", nullable = false, length = Integer.MAX_VALUE)
     private String status;
 
-    @NotNull
+    @Generated
     @ColumnDefault("now()")
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt;
 
-    @NotNull
+    @Generated
     @ColumnDefault("now()")
     @Column(name = "updated_at", nullable = false)
     private OffsetDateTime updatedAt;

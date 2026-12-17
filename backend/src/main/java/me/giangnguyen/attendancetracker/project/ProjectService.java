@@ -65,7 +65,8 @@ public class ProjectService {
         Project project = projectRepository.findForUpdateById(id).orElseThrow(ProjectNotFoundException::new);
 
         if (attendanceService.hasAttendanceForProject(id)) {
-            throw new ProjectHasAttendanceException();
+            extendProjectAfterAttendance(project, request);
+            return toProjectResponse(project);
         }
 
         updateShifts(project, request.shifts());
@@ -83,8 +84,34 @@ public class ProjectService {
         projectRepository.delete(project);
     }
 
+    private void extendProjectAfterAttendance(Project project, UpdateProjectRequest request) {
+        boolean laterEndDate = project.getEndDate() != null && request.endDate() != null
+                && request.endDate().isAfter(project.getEndDate());
+        boolean sameDetails = project.getName().equals(request.name().strip())
+                && project.getLocation().equals(request.location().strip())
+                && project.getStartDate().equals(request.startDate());
+
+        if (!laterEndDate || !sameDetails || !hasSameShifts(project, request.shifts())) {
+            throw new ProjectHasAttendanceException();
+        }
+        project.setEndDate(request.endDate());
+    }
+
+    // Shift order is irrelevant, but IDs and all shift fields must match.
+    private boolean hasSameShifts(Project project, List<UpdateShiftRequest> requests) {
+        if (project.getShifts().size() != requests.size()) {
+            return false;
+        }
+
+        var current = new HashSet<UpdateShiftRequest>();
+        for (Shift shift : project.getShifts()) {
+            current.add(new UpdateShiftRequest(shift.getId(), shift.getName(), shift.getStartTime(),
+                    shift.getEndTime(), shift.getBreakStartTime(), shift.getBreakEndTime()));
+        }
+        return current.equals(new HashSet<>(requests));
+    }
+
     private void copyProjectFields(Project project, ProjectRequest request) {
-        project.setWorkMode(request.workMode());
         project.setName(request.name().strip());
         project.setLocation(request.location().strip());
         project.setStartDate(request.startDate());
@@ -181,7 +208,7 @@ public class ProjectService {
         var shifts = project.getShifts().stream()
                 .sorted(Comparator.comparing(Shift::getStartTime).thenComparing(Shift::getName))
                 .map(this::toShiftResponse).toList();
-        return new ProjectResponse(project.getId(), project.getName(), project.getWorkMode(), project.getLocation(),
+        return new ProjectResponse(project.getId(), project.getName(), project.getLocation(),
                 project.getStartDate(), project.getEndDate(), shifts);
     }
 }

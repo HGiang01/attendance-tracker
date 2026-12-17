@@ -10,7 +10,6 @@ public class RequestService {
         request.setRequestType(type);
         request.setRequestTypeCode(type.getCode());
         request.setProject(project);
-        request.setProjectWorkMode(project == null ? null : project.getWorkMode());
         request.setShift(shift);
     }
 }

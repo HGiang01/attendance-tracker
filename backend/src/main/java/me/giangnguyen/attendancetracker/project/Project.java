@@ -29,9 +29,6 @@ public class Project {
     @OneToMany(mappedBy = "project", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Shift> shifts = new ArrayList<>();
 
-    @Column(name = "work_mode", nullable = false)
-    private String workMode;
-
     @NotNull
     @Column(name = "location", nullable = false, length = Integer.MAX_VALUE)
     private String location;

@@ -73,6 +73,10 @@ public class User {
     private Shift defaultShift;
 
     @NotNull
+    @Column(name = "default_work_mode", nullable = false)
+    private String defaultWorkMode;
+
+    @NotNull
     @ColumnDefault("true")
     @Column(name = "is_attendance_required", nullable = false)
     private Boolean isAttendanceRequired;

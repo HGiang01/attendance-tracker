@@ -73,9 +73,6 @@ public class Request {
     @JoinColumn(name = "project_id")
     private Project project;
 
-    @Column(name = "project_work_mode")
-    private String projectWorkMode;
-
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "shift_id")
     private Shift shift;

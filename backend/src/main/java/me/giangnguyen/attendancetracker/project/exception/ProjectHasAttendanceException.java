@@ -5,6 +5,6 @@ import org.springframework.http.HttpStatus;
 
 public class ProjectHasAttendanceException extends ApplicationException {
     public ProjectHasAttendanceException() {
-        super(HttpStatus.CONFLICT, "PROJECT_HAS_ATTENDANCE", "Cannot update a project after the first check-in");
+        super(HttpStatus.CONFLICT, "PROJECT_HAS_ATTENDANCE", "Only the project end date can be extended after the first check-in");
     }
 }

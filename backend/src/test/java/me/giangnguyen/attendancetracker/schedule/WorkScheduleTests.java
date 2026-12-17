@@ -26,7 +26,6 @@ class WorkScheduleTests {
         Shift shift = null;
         if (!code.equals("LEAVE")) {
             project = new Project();
-            project.setWorkMode(requiresShift ? code : "OFFICE");
         }
         if (requiresShift) {
             shift = new Shift();
@@ -38,11 +37,9 @@ class WorkScheduleTests {
         assertSame(project, request.getProject());
         assertEquals(code, request.getRequestTypeCode());
         if (requiresShift) {
-            assertEquals(code, request.getProjectWorkMode());
             assertSame(request.getProject(), schedule.getRequest().getShift().getProject());
         } else {
             assertNull(schedule.getRequest().getShift());
-            assertEquals(code.equals("OVERTIME") ? "OFFICE" : null, request.getProjectWorkMode());
         }
     }
 }

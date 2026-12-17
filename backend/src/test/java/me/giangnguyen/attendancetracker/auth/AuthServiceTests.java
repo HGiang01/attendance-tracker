@@ -41,7 +41,6 @@ class AuthServiceTests {
     private Shift officeShift() {
         Project project = new Project();
         project.setId(signup.defaultProjectId());
-        project.setWorkMode("OFFICE");
         Shift shift = new Shift();
         shift.setId(signup.defaultShiftId());
         shift.setProject(project);
@@ -69,6 +68,7 @@ class AuthServiceTests {
         assertSame(manager, user.getManager());
         assertSame(position, user.getPosition());
         assertSame(shift.getProject(), user.getDefaultProject());
+        assertEquals("OFFICE", user.getDefaultWorkMode());
         assertEquals(signup.defaultShiftId(), user.getDefaultShift().getId());
         assertFalse(user.getIsActive());
     }

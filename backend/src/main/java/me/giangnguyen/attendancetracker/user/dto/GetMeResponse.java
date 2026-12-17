@@ -13,6 +13,7 @@ public record GetMeResponse(
         UUID managerId,
         UUID projectId,
         UUID shiftId,
+        String defaultWorkMode,
         String role,
         Boolean isAttendanceRequired,
         OffsetDateTime createdAt,

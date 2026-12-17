@@ -1,6 +1,10 @@
 package me.giangnguyen.attendancetracker.project;
 
 import jakarta.persistence.EntityManager;
+import me.giangnguyen.attendancetracker.attendance.AttendanceService;
+import me.giangnguyen.attendancetracker.project.exception.ProjectHasAttendanceException;
+import me.giangnguyen.attendancetracker.user.User;
+import org.springframework.jdbc.core.JdbcTemplate;
 import me.giangnguyen.attendancetracker.project.dto.CreateProjectRequest;
 import me.giangnguyen.attendancetracker.project.dto.CreateShiftRequest;
 import me.giangnguyen.attendancetracker.project.dto.UpdateProjectRequest;
@@ -28,6 +32,8 @@ import static org.mockito.Mockito.verify;
 @WithMockUser(roles = "MANAGER")
 class ProjectServiceTests {
     @Autowired ProjectService service;
+    @Autowired AttendanceService attendance;
+    @Autowired JdbcTemplate jdbc;
     @Autowired ShiftRepository shiftRepository;
     @Autowired EntityManager entityManager;
     @MockitoBean UserService users;
@@ -37,12 +43,12 @@ class ProjectServiceTests {
             LocalTime.of(17, 0), null, null);
 
     private CreateProjectRequest project(CreateShiftRequest... shifts) {
-        return new CreateProjectRequest("Test " + UUID.randomUUID(), "OFFICE", "Office",
+        return new CreateProjectRequest("Test " + UUID.randomUUID(), "Office",
                 LocalDate.of(2026, 12, 1), null, List.of(shifts));
     }
 
     private UpdateProjectRequest updateProject(UpdateShiftRequest... shifts) {
-        return new UpdateProjectRequest("Updated " + UUID.randomUUID(), "OFFICE", "Office",
+        return new UpdateProjectRequest("Updated " + UUID.randomUUID(), "Office",
                 LocalDate.of(2026, 12, 1), null, List.of(shifts));
     }
 
@@ -78,6 +84,47 @@ class ProjectServiceTests {
         entityManager.clear();
         assertNull(entityManager.find(Shift.class, shiftId));
         assertEquals(second, service.get(second.id()));
+    }
+
+    @Test
+    void sharedShiftSupportsDifferentWorkModesAndOnlyAnExtensionAfterAttendance() {
+        LocalDate start = LocalDate.of(2026, 12, 1);
+        String name = "Shared " + UUID.randomUUID();
+        var project = service.create(manager, new CreateProjectRequest(name, "Office", start,
+                start.plusDays(5), List.of(morning)));
+        UUID shiftId = project.shifts().getFirst().id();
+        entityManager.flush();
+
+        UUID position = jdbc.queryForObject("insert into positions(name, level) values (?, 0) returning id",
+                UUID.class, name);
+        User office = createEmployee(position, project.id(), shiftId, "OFFICE", "EMPLOYEE");
+        User field = createEmployee(position, project.id(), shiftId, "FIELD", "FIELD_WORKER");
+        var officeDay = attendance.getOrCreateWorkDay(office, start);
+        var fieldDay = attendance.getOrCreateWorkDay(field, start);
+        entityManager.flush();
+        entityManager.clear();
+
+        assertEquals("OFFICE", attendance.getOrCreateWorkDay(office, start).getWorkMode());
+        assertEquals("FIELD", attendance.getOrCreateWorkDay(field, start).getWorkMode());
+        assertEquals(officeDay.getShift().getId(), fieldDay.getShift().getId());
+
+        var extension = new UpdateProjectRequest(name, "Office", start, start.plusDays(10), List.of(morningShift(shiftId)));
+        assertEquals(extension.endDate(), service.update(project.id(), extension).endDate());
+        entityManager.flush();
+        entityManager.clear();
+        assertEquals(extension.endDate(), service.get(project.id()).endDate());
+        assertThrows(ProjectHasAttendanceException.class, () -> service.update(project.id(), extension));
+    }
+
+    private User createEmployee(UUID position, UUID project, UUID shift, String mode, String role) {
+        UUID id = UUID.randomUUID();
+        String citizenId = String.format("%012d", Math.floorMod(id.getLeastSignificantBits(), 1_000_000_000_000L));
+        jdbc.update("""
+                insert into users(id, full_name, password_hash, email, citizen_id, position_id, role,
+                                  default_project_id, default_shift_id, default_work_mode)
+                values (?, 'Test', 'test', ?, ?, ?, ?, ?, ?, ?)
+                """, id, id + "@example.test", citizenId, position, role, project, shift, mode);
+        return entityManager.find(User.class, id);
     }
 
     @Test
