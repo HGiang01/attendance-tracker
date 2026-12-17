@@ -1,7 +1,9 @@
+import { Select } from "@base-ui/react/select"
 import { useTranslation } from "react-i18next"
 import { useState } from "react"
 import {
   Building2,
+  ChevronDown,
   Eye,
   EyeOff,
   IdCard,
@@ -9,6 +11,7 @@ import {
   Mail,
   MapPin,
   Phone,
+  RefreshCw,
 } from "lucide-react"
 import { toast } from "@/components/ui/sonner"
 import { Button } from "@/components/ui/button"
@@ -24,8 +27,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Separator } from "@/components/ui/separator"
 import { apiErrorToast } from "@/lib/api-error"
 
-import { mockAssignments } from "../api/signup-mock"
-import { signup, signupErrorKey } from "../api/signup"
+import { signup, signupErrorKey, useSignupOptions } from "../api/signup"
 
 function RequiredMark() {
   return (
@@ -184,13 +186,31 @@ function PersonalInfo() {
 export function SignupForm() {
   const { t } = useTranslation("auth", { keyPrefix: "signup" })
   const [pending, setPending] = useState(false)
+  const [projectId, setProjectId] = useState("")
+  const assignments = useSignupOptions()
+  const {
+    positions = [],
+    managers = [],
+    projects = [],
+  } = assignments.data ?? {}
+  const [managerId, setManagerId] = useState("")
+  const manager = managers.find((item) => item.id === managerId)
+  const assignmentStatus = assignments.isPending
+    ? t("loadingProjects")
+    : assignments.isError && !assignments.data
+      ? t("assignmentError")
+      : null
+  const project = projects.find((item) => item.id === projectId)
+  const shifts = project?.shifts ?? []
+  const projectPrompt =
+    assignmentStatus ?? (projects.length ? t("chooseProject") : t("noProjects"))
   return (
     <form
       aria-label={t("title")}
       className="auth-form"
       onSubmit={async (event) => {
         event.preventDefault()
-        if (pending) return
+        if (pending || !shifts.length || !positions.length) return
         const form = event.currentTarget
         setPending(true)
         try {
@@ -203,6 +223,8 @@ export function SignupForm() {
             })
             .unwrap()
           form.reset()
+          setProjectId("")
+          setManagerId("")
         } catch {
           // Sonner displays the error. Keep the form populated for retry.
         } finally {
@@ -220,35 +242,151 @@ export function SignupForm() {
         <PersonalInfo />
         <Separator />
         <fieldset>
-          <legend className="mb-2 text-sm font-medium text-muted-foreground">
-            {t("assignment")}
+          <legend className="mb-2 w-full text-sm font-medium text-muted-foreground">
+            <span className="flex items-center justify-between gap-2">
+              {t("assignment")}
+              {assignments.isError && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="text-foreground"
+                  onClick={() => void assignments.refetch()}
+                >
+                  <RefreshCw aria-hidden />
+                  {t("retry")}
+                </Button>
+              )}
+            </span>
           </legend>
           <FieldGroup className="grid grid-cols-2 gap-3">
-            {mockAssignments.map(({ id, label, options }) => (
-              <Field key={id} className="min-w-0 gap-1.5">
-                <FieldLabel htmlFor={id}>
-                  {t(label)} <RequiredMark />
-                </FieldLabel>
-                <NativeSelect
-                  id={id}
-                  name={id}
-                  required
-                  className="w-full min-w-0 [&_select]:h-11 [&_select]:truncate"
+            <Field className="min-w-0 gap-1.5">
+              <FieldLabel htmlFor="position_id">
+                {t("position")} <RequiredMark />
+              </FieldLabel>
+              <NativeSelect
+                id="position_id"
+                name="position_id"
+                required
+                defaultValue=""
+                disabled={!positions.length}
+                className="w-full min-w-0 [&_select]:h-11 [&_select]:truncate"
+              >
+                <NativeSelectOption value="" disabled>
+                  {assignmentStatus ??
+                    (positions.length ? t("choosePosition") : t("noPositions"))}
+                </NativeSelectOption>
+                {positions.map((position) => (
+                  <NativeSelectOption key={position.id} value={position.id}>
+                    {position.name}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </Field>
+            <Field className="min-w-0 gap-1.5">
+              <FieldLabel htmlFor="manager_id">{t("manager")}</FieldLabel>
+              <Select.Root
+                name="manager_id"
+                value={manager?.id ?? ""}
+                onValueChange={(value) => setManagerId(value ?? "")}
+                disabled={!managers.length}
+              >
+                <Select.Trigger
+                  id="manager_id"
+                  className="flex h-11 w-full items-center justify-between gap-2 rounded-lg border border-input px-2.5 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 dark:bg-input/30"
                 >
-                  {options.map((option) => (
-                    <NativeSelectOption key={option.id} value={option.id}>
-                      {"name" in option ? option.name : t(option.label)}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-              </Field>
-            ))}
+                  <span className="truncate">
+                    {manager?.name ?? assignmentStatus ?? t("noManager")}
+                  </span>
+                  <ChevronDown
+                    aria-hidden
+                    className="size-4 shrink-0 text-muted-foreground"
+                  />
+                </Select.Trigger>
+                <Select.Portal>
+                  <Select.Positioner
+                    alignItemWithTrigger={false}
+                    sideOffset={4}
+                    align="end"
+                    className="z-50"
+                  >
+                    <Select.Popup className="max-h-[min(20rem,var(--available-height))] w-[min(22rem,var(--available-width))] overflow-y-auto rounded-lg border bg-popover p-1 text-sm text-popover-foreground shadow-md">
+                      {[{ id: "", name: t("noManager") }, ...managers].map(
+                        (item) => (
+                          <Select.Item
+                            key={item.id}
+                            value={item.id}
+                            className="cursor-pointer rounded-md px-3 py-2 outline-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-selected:font-semibold"
+                          >
+                            <Select.ItemText className="block wrap-anywhere">
+                              {item.name}
+                            </Select.ItemText>
+                            {item.id && (
+                              <span className="block text-xs font-normal wrap-anywhere text-muted-foreground">
+                                ID: {item.id}
+                              </span>
+                            )}
+                          </Select.Item>
+                        )
+                      )}
+                    </Select.Popup>
+                  </Select.Positioner>
+                </Select.Portal>
+              </Select.Root>
+            </Field>
+            <Field className="min-w-0 gap-1.5">
+              <FieldLabel htmlFor="default_project_id">
+                {t("project")} <RequiredMark />
+              </FieldLabel>
+              <NativeSelect
+                id="default_project_id"
+                name="default_project_id"
+                className="w-full min-w-0 [&_select]:h-11 [&_select]:truncate"
+                required
+                disabled={!projects.length}
+                value={project?.id ?? ""}
+                onChange={(event) => setProjectId(event.target.value)}
+              >
+                <NativeSelectOption value="" disabled>
+                  {projectPrompt}
+                </NativeSelectOption>
+                {projects.map((item) => (
+                  <NativeSelectOption key={item.id} value={item.id}>
+                    {item.name}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </Field>
+            <Field className="min-w-0 gap-1.5">
+              <FieldLabel htmlFor="default_shift_id">
+                {t("shift")} <RequiredMark />
+              </FieldLabel>
+              <NativeSelect
+                key={project?.id}
+                id="default_shift_id"
+                name="default_shift_id"
+                className="w-full min-w-0 [&_select]:h-11 [&_select]:truncate"
+                required
+                disabled={!shifts.length}
+                defaultValue=""
+              >
+                <NativeSelectOption value="" disabled>
+                  {project && !shifts.length ? t("noShifts") : t("chooseShift")}
+                </NativeSelectOption>
+                {shifts.map((shift) => (
+                  <NativeSelectOption key={shift.id} value={shift.id}>
+                    {shift.name} ({shift.startTime.slice(0, 5)} –{" "}
+                    {shift.endTime.slice(0, 5)})
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </Field>
           </FieldGroup>
         </fieldset>
       </fieldset>
       <Button
         type="submit"
         aria-disabled={pending}
+        disabled={!shifts.length || !positions.length}
         size="lg"
         className="h-11 translate-y-0!"
       >

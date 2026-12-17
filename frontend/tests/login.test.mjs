@@ -35,7 +35,7 @@ test("omit access tokens on login and signup without clearing the session", asyn
   storage.set("access_token", "restored")
   t.after(() => storage.clear())
   api.defaults.adapter = async (config) => ({ status: 200, config })
-  for (const url of ["/auth/login", "/auth/signup", "/auth/login/?next=/", "/api/v1/auth/signup"]) {
+  for (const url of ["/auth/login", "/auth/signup", "/auth/signup-options", "/auth/login/?next=/", "/api/v1/auth/signup"]) {
     for (const headers of [{}, { authorization: "Bearer stale" }]) {
       const response = await api.post(url, {}, { headers })
       assert.equal(response.config.headers.has("Authorization"), false)

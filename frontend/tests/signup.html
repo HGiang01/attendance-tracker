@@ -10,17 +10,30 @@
     const frame = document.createElement("iframe")
     frame.width = width
     frame.height = width < 640 ? 568 : 720
-    frame.src = "/signup"
+    frame.src = "/tests/signup-app.html?fail=/auth/signup-options"
     frame.onload = async () => {
       const doc = frame.contentDocument
       await doc.fonts.ready
       const get = (selector) => doc.querySelector(selector)
+      const app = frame.contentWindow
+      for (let i = 0; i < 60 && !get("legend button"); i++)
+        await new Promise(resolve => setTimeout(resolve, 50))
+      check(doc.querySelectorAll("legend button").length === 1 &&
+        doc.documentElement.scrollWidth <= width, "one inline retry action")
+      check(app.requests.every(url => url === "/auth/signup-options"), "no direct project request")
+      app.failedRequests.clear()
+      app.requests.length = 0
+      get("legend button").click()
+      for (let i = 0; i < 60 && (!get("#default_project_id")?.options[1] || !get("#position_id")?.options[1]); i++)
+        await new Promise(resolve => setTimeout(resolve, 50))
+      check(!get("legend button") && app.requests.join() === "/auth/signup-options", "only retry failed requests")
       function check(condition, message) {
         results.textContent +=
           (condition ? "PASS " : "FAIL ") + width + " " + message + "\n"
       }
       check(doc.documentElement.scrollWidth <= width, "no horizontal overflow")
-      check(get("header").offsetHeight <= 54, "compact header")
+      // 40px menu or 44px desktop logo plus vertical padding and border.
+      check(get("header").offsetHeight <= (width < 640 ? 57 : 61), "compact header")
       check(
         (get("#fullName").getBoundingClientRect().top ===
           get("#identity")
@@ -31,8 +44,34 @@
       )
       get('[value="FIELD"]').click()
       check(get('[value="FIELD"]').checked, "field mode")
+      const position = get("#position_id")
+      const manager = get("#manager_id")
+      check(!position.checkValidity() && manager.checkValidity(), "required position and optional manager")
+      position.selectedIndex = 1
+      manager.click()
+      await new Promise(resolve => setTimeout(resolve, 200))
+      const options = [...doc.querySelectorAll('[role="option"]')].filter(item => item.textContent.includes("Test Manager"))
+      check(position.options[1].text === "Engineer" && options.length === 2 &&
+        options[0].innerText.endsWith("2201") && options[1].innerText.endsWith("2202"), "same name with distinct IDs")
+      options[1].click()
+      await new Promise(resolve => setTimeout(resolve, 200))
+      check(manager.innerText === "Test Manager" && !manager.parentElement.innerText.includes("22222222-") &&
+        doc.documentElement.scrollWidth <= width, "only manager name on form")
       const project = get("#default_project_id")
-      const shift = get("#default_shift_id")
+      const chooseProject = async index => {
+        project.selectedIndex = index
+        project.dispatchEvent(new Event("change", { bubbles: true }))
+        await new Promise(resolve => setTimeout(resolve, 20))
+        return get("#default_shift_id")
+      }
+      check(get("#default_shift_id").disabled, "shift requires project")
+      const first = await chooseProject(1)
+      check(first.options[1].text.includes("08:00 – 12:00"), "shift hours")
+      first.selectedIndex = 1
+      const second = await chooseProject(2)
+      check(!second.value && second.options.length === 2 && second.options[1].text.includes("Site shift"), "reset and filter shifts")
+      check((await chooseProject(3)).disabled && get("button[type=submit]").disabled, "no shifts")
+      const shift = await chooseProject(1)
       const projectBox = project.getBoundingClientRect()
       const shiftBox = shift.getBoundingClientRect()
       check(
@@ -67,6 +106,18 @@
         get("#identity").checkValidity() && get("#phone").checkValidity(),
         "leading zero and optional phone"
       )
+      get("#fullName").value = "Test User"
+      get("#email").value = "test@example.com"
+      get("#password").value = "Test123456"
+      get("form").requestSubmit()
+      await new Promise(resolve => setTimeout(resolve, 150))
+      const sent = frame.contentWindow.signupPayload
+      check(sent?.default_project_id === payload.get("default_project_id") &&
+        sent?.manager_id === "22222222-2222-2222-2222-222222222202" &&
+        sent?.position_id === payload.get("position_id") &&
+        sent?.default_shift_id === payload.get("default_shift_id") &&
+        sent?.default_work_mode === "FIELD", "signup request")
+      check(!project.value && get("#default_shift_id").disabled && get('[value="OFFICE"]').checked, "reset after signup")
       get('header a[href="/"]').click()
       await new Promise((resolve) => setTimeout(resolve, 100))
       check(
@@ -92,8 +143,14 @@
       async function switchTo(language) {
         get("header button[aria-haspopup]").click()
         await wait()
+        get('[role="menuitem"][aria-haspopup="menu"]').click()
+        await wait()
         get(`[role="menuitemradio"][lang="${language}"]`)?.click()
         await wait()
+        if (get("header button[aria-expanded=true]")) {
+          get("header button[aria-expanded=true]").click()
+          await wait()
+        }
       }
       get("#fullName").value = "Test"
       await switchTo(next)

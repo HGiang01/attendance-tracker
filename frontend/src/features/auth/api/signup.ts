@@ -1,6 +1,30 @@
+import { useQuery } from "@tanstack/react-query"
 import { api, isAxiosError } from "@/lib/axios"
 
+type SignupOption = { id: string; name: string }
+type SignupOptions = {
+  managers: SignupOption[]
+  positions: SignupOption[]
+  projects: (SignupOption & {
+    shifts: (SignupOption & { startTime: string; endTime: string })[]
+  })[]
+}
+
+export function useSignupOptions() {
+  return useQuery({
+    queryKey: ["signup-options"],
+    queryFn: async ({ signal }) => {
+      const { data } = await api.get<SignupOptions>("/auth/signup-options", {
+        signal,
+      })
+      return data
+    },
+    retry: false,
+  })
+}
+
 export async function signup(data: FormData) {
+  if (!data.get("manager_id")) data.delete("manager_id")
   const response = await api.post("/auth/signup", Object.fromEntries(data))
   if (response.status !== 201) throw new Error("Unexpected signup response")
 }

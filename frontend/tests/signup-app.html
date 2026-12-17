@@ -1,0 +1,39 @@
+<!doctype html>
+<meta charset="utf-8" />
+<div id="root"></div>
+<script type="module">
+  import { api } from "/src/lib/axios"
+  window.failedRequests = new Set(new URLSearchParams(location.search).getAll("fail"))
+  window.requests = []
+  const shift = {
+    id: "44444444-4444-4444-4444-444444444401",
+    name: "Morning",
+    startTime: "08:00:00",
+    endTime: "12:00:00",
+  }
+  api.defaults.adapter = async config => {
+    window.requests.push(config.url)
+    if (window.failedRequests.has(config.url)) throw Error("Simulated loading error")
+    if (config.url === "/auth/signup-options" && config.method === "get") {
+      return {status:200, config, headers:{}, data:{
+        projects: [
+          { id:"33333333-3333-3333-3333-333333333301", name:"Office", shifts:[shift] },
+          { id:"33333333-3333-3333-3333-333333333302", name:"Site", shifts:[{...shift, id:"44444444-4444-4444-4444-444444444402", name:"Site shift"}] },
+          { id:"33333333-3333-3333-3333-333333333303", name:"Empty", shifts:[] },
+        ],
+        positions:[{id:"11111111-1111-1111-1111-111111111101",name:"Engineer"}],
+        managers:[
+          {id:"22222222-2222-2222-2222-222222222201",name:"Test Manager"},
+          {id:"22222222-2222-2222-2222-222222222202",name:"Test Manager"},
+        ],
+      }}
+    }
+    if (config.url === "/auth/signup" && config.method === "post") {
+      window.signupPayload = JSON.parse(config.data)
+      return {status:201, config, headers:{}}
+    }
+    throw Error("Unexpected request")
+  }
+  history.replaceState(null, "", "/signup")
+  await import("/src/main.tsx")
+</script>

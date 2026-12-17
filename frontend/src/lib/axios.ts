@@ -16,7 +16,7 @@ export const api = axios.create({
 
 api.interceptors.request.use((config) => {
   const path = new URL(config.url ?? "", "http://localhost").pathname
-  if (/^\/(?:api\/v1\/)?auth\/(login|signup)\/?$/.test(path)) {
+  if (/^\/(?:api\/v1\/)?auth\/(login|signup|signup-options)\/?$/.test(path)) {
     config.headers.delete("Authorization")
     return config
   }
