@@ -27,6 +27,9 @@ backend/src/main/java/<base package>/
 - Config via `application.yml` + env vars. No hardcoded secrets.
 
 ## Lessons
+- When writing test seeds, insert only the requested records and required dependencies instead of creating extra accounts or reference data.
+- When a child entity needs an independent lookup, query its repository through its service instead of loading the parent's entire collection.
+- When create and update follow different rules, make each service flow explicit instead of hiding both behind a generic apply method.
 - When loading credentials for authentication, use a dedicated service instead of combining authentication with profile management.
 - When securing business operations, enable method security and use @PreAuthorize on services with hasRole for unprefixed roles and hasAuthority for permissions instead of duplicating checks in controllers.
 - When authentication requires a typed JWT subject, reject missing or malformed subjects instead of falling back to another principal type.
@@ -39,3 +42,4 @@ backend/src/main/java/<base package>/
 - When returning HTTP responses, use ResponseEntity consistently instead of mixing wrapped responses with bare DTOs or lists.
 - When checking another feature's data, call its service instead of querying its tables from the caller's repository.
  - When securing Spring MVC endpoints, permit internal ERROR dispatches instead of letting authentication failures mask the original HTTP error.
+- When adding a schema field, follow existing DTO naming and update only endpoints that need it instead of expanding unrelated API contracts.

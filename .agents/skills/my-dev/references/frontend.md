@@ -33,6 +33,10 @@ frontend/src/
 - URL paths use kebab-case (`/forgot-password`).
 
 ## Lessons
+- When mixing native and custom form controls, check computed typography and test clicking the whole picker field on desktop.
+- When placing related forms side by side, align matching field rows and check their rendered heights including headings and dividers.
+- When testing phone login, verify the actual LAN origin against the API instead of relying on localhost with a mobile viewport.
+- When a mobile form needs persistent actions, scroll only its content and verify both bars stay in place at both scroll limits.
 - When laying out action tiles, align icons and first text lines from a shared top inset instead of centering each group independently, and verify wrapped labels on mobile and desktop.
 - When styling shadcn interfaces, use only existing theme colors instead of introducing custom colors or deriving new hues.
 - When creating or renaming React files, use kebab-case filenames instead of matching symbol casing. Keep component names in PascalCase and hook names in camelCase.
