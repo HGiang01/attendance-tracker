@@ -108,6 +108,17 @@
     "title": "Manager portal",
     "attendance": "Manage attendance",
     "requests": "Review requests",
+    "inbox": {
+      "choose": "Choose a request type",
+      "total": "Total requests",
+      "activation": "Account activation",
+      "leave": "Leave requests",
+      "lateEarly": "Late arrival or early departure",
+      "correction": "Attendance corrections",
+      "travel": "Business travel",
+      "field": "Fieldwork",
+      "overtime": "Overtime"
+    },
     "workflows": "Request workflows",
     "projects": "Manage projects"
   }

@@ -8,12 +8,19 @@
   import { createElement as h } from "react"
   import { createRoot } from "react-dom/client"
   import { flushSync } from "react-dom"
-  import { MemoryRouter } from "react-router"
+  import { MemoryRouter, Routes, Route } from "react-router"
+  import i18n from "i18next"
+  import { RequestInboxPage } from "/src/pages/manager/request-inbox-page"
   import { ThemeProvider } from "/src/app/providers/theme-provider"
   import { ManagerPortalPage } from "/src/pages/manager/manager-portal-page"
 
   const root = createRoot(document.querySelector("#root"))
-  flushSync(() => root.render(h(ThemeProvider, null, h(MemoryRouter, null, h(ManagerPortalPage)))))
+  flushSync(() => root.render(h(ThemeProvider, null,
+    h(MemoryRouter, {initialEntries:["/manager"]}, h(Routes, null,
+      h(Route, {path:"/manager", element:h(ManagerPortalPage)}),
+      h(Route, {path:"/manager/requests", element:h(RequestInboxPage)})
+    ))
+  )))
   await document.fonts.ready
   const [tools, notifications] = document.querySelectorAll("main > section")
   const [first, second, third, fourth] = tools.children
@@ -49,5 +56,32 @@
   const alignedWithLargeText = tilesAlign()
   tools.style.removeProperty("width")
   document.documentElement.style.removeProperty("font-size")
-  document.body.dataset.result = passed && alignedWithLargeText ? "PASS" : "FAIL"
+  const wait = () => new Promise(resolve => setTimeout(resolve, 150))
+  second.click()
+  await wait()
+  function inboxFits() {
+    const tiles = [...document.querySelectorAll("main section button")]
+    const columns = desktop ? 2 : 1
+    return tiles.length === 7 &&
+      tiles.filter(tile => tile.offsetTop === tiles[0].offsetTop).length === columns &&
+      tiles.every(tile => tile.offsetHeight === tiles[0].offsetHeight && tile.scrollWidth <= tile.clientWidth) &&
+      tiles.at(-1).offsetWidth === tiles[0].parentElement.clientWidth &&
+      tiles.reduce((sum, tile) => sum + Number(tile.querySelector(".tabular-nums").textContent), 0) === 15 &&
+      document.querySelector("#request-types").nextElementSibling.textContent.endsWith("15") &&
+      document.documentElement.scrollWidth <= innerWidth
+  }
+  const inbox = inboxFits()
+  const language = i18n.language
+  await i18n.changeLanguage(language === "vi" ? "en" : "vi")
+  await wait()
+  const translated = inboxFits()
+  await i18n.changeLanguage(language)
+  document.querySelector('header a[href="/manager"]').click()
+  await wait()
+  const back = document.querySelectorAll("main > section").length === 2
+  document.querySelector("main > section:last-child > button").click()
+  await wait()
+  const checks = {passed, alignedWithLargeText, inbox, translated, back, notification: inboxFits()}
+  document.body.dataset.checks = JSON.stringify(checks)
+  document.body.dataset.result = Object.values(checks).every(Boolean) ? "PASS" : "FAIL"
 </script>

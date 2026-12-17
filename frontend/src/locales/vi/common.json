@@ -107,6 +107,17 @@
     "title": "Cổng quản lý",
     "attendance": "Quản lý chấm công",
     "requests": "Tiếp nhận đơn từ",
+    "inbox": {
+      "choose": "Chọn loại đơn từ",
+      "total": "Tổng số đơn",
+      "activation": "Kích hoạt tài khoản",
+      "leave": "Đơn xin nghỉ",
+      "lateEarly": "Đăng ký đi muộn, về sớm",
+      "correction": "Đề nghị cập nhật công",
+      "travel": "Đề nghị đi công tác xa",
+      "field": "Đề nghị đi ngoại nghiệp",
+      "overtime": "Đăng ký làm thêm"
+    },
     "workflows": "Quy trình đơn từ",
     "projects": "Quản lý dự án"
   }

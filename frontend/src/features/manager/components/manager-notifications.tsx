@@ -3,13 +3,16 @@ import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/sonner"
 import { cn } from "@/lib/utils"
+import { useNavigate } from "react-router"
+import { requestTotal } from "../request-categories"
 
 const sampleNotifications = [
-  { key: "requests", icon: FileClock, count: 5, highlighted: true },
+  { key: "requests", icon: FileClock, count: requestTotal, highlighted: true },
   { key: "accounts", icon: UserPlus, count: 2, highlighted: false },
 ] as const
 
 export function ManagerNotifications() {
+  const navigate = useNavigate()
   const { t } = useTranslation("common")
 
   function showComingSoon() {
@@ -39,7 +42,11 @@ export function ManagerNotifications() {
             key={key}
             variant="outline"
             className="h-auto min-h-17 gap-2.5 rounded-none bg-card p-3 text-left whitespace-normal hover:border-primary lg:min-h-24 lg:gap-4 lg:px-6 lg:py-5 lg:text-base dark:bg-card"
-            onClick={showComingSoon}
+            onClick={
+              key === "requests"
+                ? () => navigate("/manager/requests")
+                : showComingSoon
+            }
           >
             <Icon
               aria-hidden
