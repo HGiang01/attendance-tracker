@@ -70,9 +70,48 @@ function WorkMode() {
   )
 }
 
-function PersonalInfo() {
+function PasswordField({ confirm = false }: { confirm?: boolean }) {
   const { t } = useTranslation("auth", { keyPrefix: "signup" })
   const [visible, setVisible] = useState(false)
+  const id = confirm ? "confirmPassword" : "password"
+  return (
+    <Field className="gap-1.5">
+      <FieldLabel htmlFor={id}>
+        {t(id)} <RequiredMark />
+      </FieldLabel>
+      <InputGroup className="h-11">
+        <InputGroupInput
+          id={id}
+          name={confirm ? undefined : "password"}
+          type={visible ? "text" : "password"}
+          autoComplete="new-password"
+          placeholder={t(confirm ? "confirmPlaceholder" : "placeholder")}
+          required
+        />
+        <InputGroupAddon>
+          <Lock />
+        </InputGroupAddon>
+        <InputGroupAddon align="inline-end">
+          <InputGroupButton
+            type="button"
+            size="icon-sm"
+            aria-label={
+              confirm
+                ? t(visible ? "hideConfirm" : "showConfirm")
+                : t(visible ? "hide" : "show")
+            }
+            onClick={() => setVisible(!visible)}
+          >
+            {visible ? <EyeOff /> : <Eye />}
+          </InputGroupButton>
+        </InputGroupAddon>
+      </InputGroup>
+    </Field>
+  )
+}
+
+function PersonalInfo() {
+  const { t } = useTranslation("auth", { keyPrefix: "signup" })
   return (
     <fieldset>
       <legend className="mb-2 text-sm font-medium text-muted-foreground">
@@ -150,34 +189,8 @@ function PersonalInfo() {
             </InputGroupAddon>
           </InputGroup>
         </Field>
-        <Field className="gap-1.5 sm:col-span-2">
-          <FieldLabel htmlFor="password">
-            {t("password")} <RequiredMark />
-          </FieldLabel>
-          <InputGroup className="h-11">
-            <InputGroupInput
-              id="password"
-              name="password"
-              type={visible ? "text" : "password"}
-              autoComplete="new-password"
-              placeholder={t("placeholder")}
-              required
-            />
-            <InputGroupAddon>
-              <Lock />
-            </InputGroupAddon>
-            <InputGroupAddon align="inline-end">
-              <InputGroupButton
-                type="button"
-                size="icon-sm"
-                aria-label={visible ? t("hide") : t("show")}
-                onClick={() => setVisible(!visible)}
-              >
-                {visible ? <EyeOff /> : <Eye />}
-              </InputGroupButton>
-            </InputGroupAddon>
-          </InputGroup>
-        </Field>
+        <PasswordField />
+        <PasswordField confirm />
       </FieldGroup>
     </fieldset>
   )
@@ -208,14 +221,33 @@ export function SignupForm() {
     <form
       aria-label={t("title")}
       className="auth-form"
+      onInput={(event) => {
+        const field = event.target
+        if (
+          field instanceof HTMLInputElement &&
+          field.autocomplete === "new-password"
+        ) {
+          event.currentTarget
+            .querySelector<HTMLInputElement>("#confirmPassword")
+            ?.setCustomValidity("")
+        }
+      }}
       onSubmit={async (event) => {
         event.preventDefault()
         if (pending || !shifts.length || !positions.length) return
         const form = event.currentTarget
+        const confirmation =
+          form.querySelector<HTMLInputElement>("#confirmPassword")!
+        const data = new FormData(form)
+        if (confirmation.value !== data.get("password")) {
+          confirmation.setCustomValidity(t("passwordMismatch"))
+          confirmation.reportValidity()
+          return
+        }
         setPending(true)
         try {
           await toast
-            .promise(signup(new FormData(form)), {
+            .promise(signup(data), {
               loading: t("pending"),
               success: t("success"),
               error: (error: unknown) =>

@@ -109,9 +109,18 @@
       get("#fullName").value = "Test User"
       get("#email").value = "test@example.com"
       get("#password").value = "Test123456"
+      const confirmation = get("#confirmPassword")
+      check(confirmation.validity.valueMissing && confirmation.type === "password", "confirmation required and independently hidden")
+      confirmation.value = "Different"
+      get("form").requestSubmit()
+      check(confirmation.validity.customError && !app.requests.includes("/auth/signup"), "mismatch blocks signup")
+      confirmation.value = get("#password").value
+      confirmation.dispatchEvent(new Event("input", {bubbles:true}))
+      check(confirmation.checkValidity(), "corrected confirmation clears error")
       get("form").requestSubmit()
       await new Promise(resolve => setTimeout(resolve, 150))
       const sent = frame.contentWindow.signupPayload
+      check(sent?.password === "Test123456" && !confirmation.name && !("confirmPassword" in sent), "confirmation stays on client")
       check(sent?.default_project_id === payload.get("default_project_id") &&
         sent?.manager_id === "22222222-2222-2222-2222-222222222202" &&
         sent?.position_id === payload.get("position_id") &&
