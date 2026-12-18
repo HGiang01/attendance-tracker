@@ -178,10 +178,16 @@ public class UserService {
     }
 
     @Transactional
-    public GetMeResponse updateProfile(UUID userId, UpdateProfileRequest request) {
+    public User lockActiveUser(UUID userId) {
         requireUserId(userId);
         User user = userRepository.findForUpdateById(userId).orElseThrow(UserNotFoundException::new);
         requireActiveUser(user);
+        return user;
+    }
+
+    @Transactional
+    public GetMeResponse updateProfile(UUID userId, UpdateProfileRequest request) {
+        User user = lockActiveUser(userId);
 
         if (request.fullName() != null) {
             user.setFullName(request.fullName().strip());
