@@ -15,4 +15,28 @@ Use Node.js 26 and npm. Run these commands from the repository root.
 | `npm --prefix frontend run lint` | Run ESLint. |
 | `npm --prefix frontend run format` | Format TypeScript files with Prettier. |
 
-The starter requires no environment variables and has no automated test suite.
+## Attendance
+
+Set these values in `frontend/.env` before starting Vite.
+
+```dotenv
+VITE_COMPANY_LAT=<latitude in decimal degrees>
+VITE_COMPANY_LNG=<longitude in decimal degrees>
+VITE_COMPANY_BUFFER=<positive radius in metres>
+VITE_COMPANY_GPS_ACCURACY=50
+```
+
+The frontend checks GPS accuracy for all work modes and the company radius
+for office work only. Accuracy must be positive and strictly below
+`VITE_COMPANY_GPS_ACCURACY` in metres. Rebuild the frontend when these values
+change. The backend stores submitted coordinates and does not read the
+frontend environment or verify the device's location.
+
+Use HTTPS or localhost and grant location access. The browser requests GPS
+once per second while visible, with one request in flight. Address lookup sends
+coordinates rounded to four decimals to Nominatim. Set `VITE_NOMINATIM_URL`
+to a hosted or self-managed reverse endpoint for multi-user deployments.
+Review the [public service policy](https://operations.osmfoundation.org/policies/nominatim/).
+
+From the repository root run `node --test frontend/tests/*.test.mjs` with Node 26
+and `backend\gradlew.bat -p backend test` for the Spring test suite.
