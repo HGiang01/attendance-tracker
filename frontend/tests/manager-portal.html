@@ -10,17 +10,48 @@
   import { flushSync } from "react-dom"
   import { MemoryRouter, Routes, Route } from "react-router"
   import i18n from "i18next"
+  import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+  import { api } from "/src/lib/axios"
   import { RequestInboxPage } from "/src/pages/manager/request-inbox-page"
   import { ThemeProvider } from "/src/app/providers/theme-provider"
   import { ManagerPortalPage } from "/src/pages/manager/manager-portal-page"
 
+  const patches = []
+  let pendingLoads = 0
+  let pending = ["a","b","c"].map(id => ({
+    id,
+    personal: {fullName:"Test " + id, email:id+"@example.com", phoneNumber:null, citizenId:id === "c" ? "222":"111"},
+    position: {id:"position", name:"Engineer",level:0},
+    manager: {id:"9604eabe-e802-4ced-be70-30e923927da6",fullName:"Team Lead"},
+    work: {role:"FIELD_WORKER",mode:"FIELD",isAttendanceRequired:true},
+    project: {id:"project", name:"Station",location:"Hanoi",startDate:"2026-01-01",endDate:id === "a" ? "2026-12-31":null},
+    shift: {id:"shift",name:"Morning",startTime:"08:00:00",endTime:"12:00:00",breakStartTime:"10:00:00",breakEndTime:"10:15:00"},
+    createdAt: "2026-01-01T10:00:00Z"
+  }))
+  // Earlier pending responses contain IDs without related names or shift times.
+  pending[2] = {
+    id: "c", fullName: "Test c", email: "c@example.com", citizenId: "222",
+    positionName: "Engineer", role: "EMPLOYEE", phoneNumber: null,
+    defaultWorkMode: "OFFICE", isAttendanceRequired: true,
+    createdAt: "2026-12-18T03:39:17.556274Z"
+  }
+  api.defaults.adapter = async config => {
+    if (config.method === "patch") {
+      patches.push(config.url)
+      pending = config.url === "/users/a/activate" ? pending.slice(2) : []
+      return {config, status:204}
+    }
+    if (config.url !== "/users/pending") throw Error(config.url)
+    pendingLoads++
+    return {config, status:200, data:pending}
+  }
   const root = createRoot(document.querySelector("#root"))
-  flushSync(() => root.render(h(ThemeProvider, null,
+  flushSync(() => root.render(h(QueryClientProvider,{client:new QueryClient()},h(ThemeProvider, null,
     h(MemoryRouter, {initialEntries:["/manager"]}, h(Routes, null,
       h(Route, {path:"/manager", element:h(ManagerPortalPage)}),
       h(Route, {path:"/manager/requests", element:h(RequestInboxPage)})
     ))
-  )))
+  ))))
   await document.fonts.ready
   const [tools, notifications] = document.querySelectorAll("main > section")
   const [first, second, third, fourth] = tools.children
@@ -66,8 +97,8 @@
       tiles.filter(tile => tile.offsetTop === tiles[0].offsetTop).length === columns &&
       tiles.every(tile => tile.offsetHeight === tiles[0].offsetHeight && tile.scrollWidth <= tile.clientWidth) &&
       tiles.at(-1).offsetWidth === tiles[0].parentElement.clientWidth &&
-      tiles.reduce((sum, tile) => sum + Number(tile.querySelector(".tabular-nums").textContent), 0) === 15 &&
-      document.querySelector("#request-types").nextElementSibling.textContent.endsWith("15") &&
+      tiles[0].querySelector(".tabular-nums").textContent === "—" &&
+      document.querySelector("#request-types").nextElementSibling.textContent.endsWith("—") &&
       document.documentElement.scrollWidth <= innerWidth
   }
   const inbox = inboxFits()
@@ -82,6 +113,36 @@
   document.querySelector("main > section:last-child > button").click()
   await wait()
   const checks = {passed, alignedWithLargeText, inbox, translated, back, notification: inboxFits()}
+  async function click(selector) {
+    document.querySelector(selector)?.click()
+    await wait()
+  }
+  checks.noPrefetch = pendingLoads === 0
+  await click("main section button")
+  checks.details = pendingLoads === 1 && ["Team Lead","Station","Hanoi","01/01/2026 – 31/12/2026","Morning","08:00 – 12:00","10:00 – 10:15",
+    i18n.t("manager.review.level", {ns:"common", level:0})].every(text => document.querySelector("article")?.textContent.includes(text))
+  checks.groups = document.querySelectorAll("article:first-child h3").length === 4 &&
+    document.querySelector("article header .rounded-full")?.textContent.includes("0") &&
+    document.querySelector("article")?.textContent.includes(pending[0].manager.id)
+  checks.openEnded = document.querySelectorAll("article")[1]?.textContent.includes(i18n.t("manager.review.noEndDate", {ns:"common"}))
+  checks.list = document.querySelectorAll("article").length === 3 && document.documentElement.scrollWidth <= innerWidth
+  checks.role = document.querySelector("article")?.textContent.includes("Engineer") &&
+    document.querySelector("article")?.textContent.includes(i18n.t("manager.review.roles.FIELD_WORKER", {ns:"common"}))
+  await click("article button:first-child")
+  await click("article button:first-child")
+  checks.cancel = patches.length === 0
+  await click("article button:last-child")
+  await click("article button:last-child")
+  checks.activate = patches[0] === "/users/a/activate" && document.querySelectorAll("article").length === 1
+  const legacy = document.querySelector("article")
+  checks.missingDetails = legacy?.querySelector("h2").textContent === "Test c" &&
+    legacy.querySelector("header").textContent.includes("Engineer") &&
+    [...legacy.querySelectorAll("dd")].filter(item => item.textContent.trim() === "—").length === 7
+  await click("article button:first-child")
+  await click("article button:last-child")
+  checks.reject = patches[1] === "/users/c/reject" && !!document.querySelector("main [role=status]")
+  await click('header a[href="/manager/requests"]')
+  checks.updated = pendingLoads === 3 && document.querySelector("main section button .tabular-nums")?.textContent === "00"
   document.body.dataset.checks = JSON.stringify(checks)
   document.body.dataset.result = Object.values(checks).every(Boolean) ? "PASS" : "FAIL"
 </script>

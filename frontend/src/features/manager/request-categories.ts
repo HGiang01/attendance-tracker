@@ -8,9 +8,11 @@ import {
   UserCheck,
 } from "lucide-react"
 
-// Preview counts for the manager portal and inbox.
-export const requestCategories = [
-  { key: "activation", icon: UserCheck, count: 2 },
+import { useQueryClient } from "@tanstack/react-query"
+import { pendingCountKey } from "./api/pending-users"
+
+// Other request types still use preview counts.
+const previewCategories = [
   { key: "leave", icon: CalendarOff, count: 4 },
   { key: "lateEarly", icon: ClockAlert, count: 3 },
   { key: "correction", icon: FilePenLine, count: 2 },
@@ -19,7 +21,19 @@ export const requestCategories = [
   { key: "overtime", icon: Timer, count: 1 },
 ] as const
 
-export const requestTotal = requestCategories.reduce(
+const previewTotal = previewCategories.reduce(
   (total, category) => total + category.count,
   0
 )
+
+export function useRequestCategories(managerId: string) {
+  const count = useQueryClient().getQueryData<number>(pendingCountKey(managerId))
+  return {
+    requestCategories: [
+      { key: "activation", icon: UserCheck, count },
+      ...previewCategories,
+    ] as const,
+    requestTotal: count === undefined ? "—" : previewTotal + count,
+    count,
+  }
+}

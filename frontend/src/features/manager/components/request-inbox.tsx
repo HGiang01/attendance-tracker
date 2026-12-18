@@ -2,9 +2,12 @@ import { ChevronRight } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/sonner"
-import { requestCategories, requestTotal } from "../request-categories"
+import { useNavigate } from "react-router"
+import { useRequestCategories } from "../request-categories"
 
-export function RequestInbox() {
+export function RequestInbox({ managerId }: { managerId: string }) {
+  const navigate = useNavigate()
+  const { requestCategories, requestTotal } = useRequestCategories(managerId)
   const { t } = useTranslation("common")
   return (
     <section
@@ -28,7 +31,11 @@ export function RequestInbox() {
             key={key}
             variant="outline"
             className="h-auto min-h-18 min-w-0 justify-start gap-3 rounded-none bg-card px-3 py-3 text-left whitespace-normal hover:border-primary sm:gap-4 sm:px-5 lg:min-h-28 lg:last:odd:col-span-2 dark:bg-card"
-            onClick={() => toast.info(t("comingSoon"))}
+            onClick={() =>
+              key === "activation"
+                ? navigate("?category=activation")
+                : toast.info(t("comingSoon"))
+            }
           >
             <span className="grid size-10 shrink-0 place-items-center bg-primary text-primary-foreground sm:size-12">
               <Icon aria-hidden className="size-5 sm:size-6" />
@@ -37,7 +44,7 @@ export function RequestInbox() {
               {t(`manager.inbox.${key}`)}
             </span>
             <span className="min-w-8 bg-muted px-1.5 py-1 text-center font-mono text-sm font-semibold tabular-nums">
-              {String(count).padStart(2, "0")}
+              {count === undefined ? "—" : String(count).padStart(2, "0")}
             </span>
             <ChevronRight
               aria-hidden

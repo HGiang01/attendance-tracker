@@ -1,5 +1,6 @@
 export { ManagerNotifications } from "./components/manager-notifications"
 export { RequestInbox } from "./components/request-inbox"
+export { PendingUsers } from "./components/pending-users"
 export { WorkflowEditor } from "./components/workflow-editor"
 export { ProjectForm } from "./components/project-form"
 export { ProjectList } from "./components/project-list"

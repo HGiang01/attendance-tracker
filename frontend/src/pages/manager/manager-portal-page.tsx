@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next"
 import { SiteHeader } from "@/components/shared/site-header"
 import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/sonner"
+import { useUserStore } from "@/features/auth"
 import { ManagerNotifications } from "@/features/manager"
 import { useNavigate } from "react-router"
 
@@ -14,6 +15,7 @@ const tools = [
 ] as const
 
 export function ManagerPortalPage() {
+  const managerId = useUserStore((state) => state.user?.id ?? "")
   const navigate = useNavigate()
   const { t } = useTranslation("common")
 
@@ -45,7 +47,7 @@ export function ManagerPortalPage() {
           </Button>
         ))}
       </section>
-      <ManagerNotifications />
+      <ManagerNotifications managerId={managerId} />
     </main>
   )
 }

@@ -4,14 +4,24 @@ import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/sonner"
 import { cn } from "@/lib/utils"
 import { useNavigate } from "react-router"
-import { requestTotal } from "../request-categories"
+import { useRequestCategories } from "../request-categories"
 
-const sampleNotifications = [
-  { key: "requests", icon: FileClock, count: requestTotal, highlighted: true },
-  { key: "accounts", icon: UserPlus, count: 2, highlighted: false },
-] as const
-
-export function ManagerNotifications() {
+export function ManagerNotifications({ managerId }: { managerId: string }) {
+  const { requestTotal, count } = useRequestCategories(managerId)
+  const notifications = [
+    {
+      key: "requests",
+      icon: FileClock,
+      count: requestTotal,
+      highlighted: true,
+    },
+    {
+      key: "accounts",
+      icon: UserPlus,
+      count: count ?? "—",
+      highlighted: false,
+    },
+  ] as const
   const navigate = useNavigate()
   const { t } = useTranslation("common")
 
@@ -34,8 +44,9 @@ export function ManagerNotifications() {
           {t("manager.notifications.viewAll")}
         </Button>
       </div>
-      {sampleNotifications.map(({ key, icon: Icon, count, highlighted }) => {
-        const total = String(count).padStart(2, "0")
+      {notifications.map(({ key, icon: Icon, count, highlighted }) => {
+        const total =
+          typeof count === "number" ? String(count).padStart(2, "0") : count
 
         return (
           <Button
@@ -45,7 +56,7 @@ export function ManagerNotifications() {
             onClick={
               key === "requests"
                 ? () => navigate("/manager/requests")
-                : showComingSoon
+                : () => navigate("/manager/requests?category=activation")
             }
           >
             <Icon
@@ -55,11 +66,13 @@ export function ManagerNotifications() {
             <span className="min-w-0 flex-1">
               <span className="flex items-center gap-1.5 font-semibold">
                 {t(`manager.notifications.${key}.title`)}
-                <span className="size-1.5 shrink-0 rounded-full bg-primary">
-                  <span className="sr-only">
-                    {t("manager.notifications.unread")}
+                {typeof count === "number" && count > 0 && (
+                  <span className="size-1.5 shrink-0 rounded-full bg-primary">
+                    <span className="sr-only">
+                      {t("manager.notifications.unread")}
+                    </span>
                   </span>
-                </span>
+                )}
               </span>
               <span className="block font-normal text-muted-foreground">
                 {t(`manager.notifications.${key}.description`, { total })}
