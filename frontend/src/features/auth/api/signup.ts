@@ -3,8 +3,8 @@ import { api, isAxiosError } from "@/lib/axios"
 
 type SignupOption = { id: string; name: string }
 type SignupOptions = {
-  managers: SignupOption[]
-  positions: SignupOption[]
+  managers: (SignupOption & { level: 1 | 2 })[]
+  positions: (SignupOption & { level: 0 | 1 | 2 })[]
   projects: (SignupOption & {
     shifts: (SignupOption & { startTime: string; endTime: string })[]
   })[]

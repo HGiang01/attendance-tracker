@@ -13,7 +13,7 @@ import java.util.UUID;
 
 public interface UserRepository extends JpaRepository<User, UUID> {
     @Query("""
-            select u.id, u.fullName
+            select u.id, u.fullName, u.position.level
             from User u
             where u.isActive = true and u.position.level >= 1
             order by u.fullName, u.id

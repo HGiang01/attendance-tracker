@@ -8,6 +8,6 @@ import java.util.List;
 import java.util.UUID;
 
 public interface PositionRepository extends JpaRepository<Position, UUID> {
-    @Query("select p.id, p.name from Position p order by p.name, p.id")
+    @Query("select p.id, p.name, p.level from Position p order by p.level, p.name, p.id")
     List<SignupOptions.Option> findSignupPositions();
 }

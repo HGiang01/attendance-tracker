@@ -24,7 +24,8 @@ class SignupOptionsTests {
                 .andExpect(jsonPath("$.projects[*].createdById").doesNotExist())
                 .andExpect(jsonPath("$.managers[*].position").doesNotExist())
                 .andExpect(jsonPath("$.managers[*].email").doesNotExist())
-                .andExpect(jsonPath("$.positions[*].level").doesNotExist());
+                .andExpect(jsonPath("$.positions[?(@.level nin [0,1,2])]").doesNotExist())
+                .andExpect(jsonPath("$.managers[?(@.level nin [1,2])]").doesNotExist());
         mvc.perform(get("/api/v1/users/me")).andExpect(status().isUnauthorized());
     }
 }

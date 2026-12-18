@@ -37,7 +37,7 @@ function RequiredMark() {
   )
 }
 
-function WorkMode() {
+function WorkMode({ onChange }: { onChange: (field: boolean) => void }) {
   const { t } = useTranslation("auth", { keyPrefix: "signup" })
   return (
     <fieldset>
@@ -59,6 +59,7 @@ function WorkMode() {
               name="default_work_mode"
               value={value}
               defaultChecked={value === "OFFICE"}
+              onChange={() => onChange(value === "FIELD")}
               required
             />
             <Icon className="size-4" aria-hidden="true" />
@@ -202,10 +203,18 @@ export function SignupForm() {
   const [projectId, setProjectId] = useState("")
   const assignments = useSignupOptions()
   const {
-    positions = [],
-    managers = [],
+    positions: allPositions = [],
+    managers: allManagers = [],
     projects = [],
   } = assignments.data ?? {}
+  const [isField, setIsField] = useState(false)
+  const positions = isField
+    ? allPositions.filter((item) => item.level === 0)
+    : allPositions
+  const [positionId, setPositionId] = useState("")
+  const level = positions.find((item) => item.id === positionId)?.level
+  const managerLevel = level === undefined || level === 2 ? null : level + 1
+  const managers = allManagers.filter((item) => item.level === managerLevel)
   const [managerId, setManagerId] = useState("")
   const manager = managers.find((item) => item.id === managerId)
   const assignmentStatus = assignments.isPending
@@ -255,7 +264,9 @@ export function SignupForm() {
             })
             .unwrap()
           form.reset()
+          setIsField(false)
           setProjectId("")
+          setPositionId("")
           setManagerId("")
         } catch {
           // Sonner displays the error. Keep the form populated for retry.
@@ -269,7 +280,15 @@ export function SignupForm() {
         inert={pending}
         className="flex min-w-0 grow flex-col justify-evenly"
       >
-        <WorkMode />
+        <WorkMode
+          onChange={(field) => {
+            setIsField(field)
+            if (field && level !== 0) {
+              setPositionId("")
+              setManagerId("")
+            }
+          }}
+        />
         <Separator />
         <PersonalInfo />
         <Separator />
@@ -294,12 +313,21 @@ export function SignupForm() {
             <Field className="min-w-0 gap-1.5">
               <FieldLabel htmlFor="position_id">
                 {t("position")} <RequiredMark />
+                {level !== undefined && (
+                  <span className="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
+                    {t("level", { level })}
+                  </span>
+                )}
               </FieldLabel>
               <NativeSelect
                 id="position_id"
                 name="position_id"
                 required
-                defaultValue=""
+                value={positionId}
+                onChange={(event) => {
+                  setPositionId(event.target.value)
+                  setManagerId("")
+                }}
                 disabled={!positions.length}
                 className="w-full min-w-0 [&_select]:h-11 [&_select]:truncate"
               >
@@ -307,15 +335,33 @@ export function SignupForm() {
                   {assignmentStatus ??
                     (positions.length ? t("choosePosition") : t("noPositions"))}
                 </NativeSelectOption>
-                {positions.map((position) => (
-                  <NativeSelectOption key={position.id} value={position.id}>
-                    {position.name}
-                  </NativeSelectOption>
-                ))}
+                {[0, 1, 2].map((level) => {
+                  const group = positions.filter((item) => item.level === level)
+                  if (!group.length) return null
+                  return (
+                    <optgroup key={level} label={t("level", { level })}>
+                      {group.map((position) => (
+                        <NativeSelectOption
+                          key={position.id}
+                          value={position.id}
+                        >
+                          {position.name}
+                        </NativeSelectOption>
+                      ))}
+                    </optgroup>
+                  )
+                })}
               </NativeSelect>
             </Field>
             <Field className="min-w-0 gap-1.5">
-              <FieldLabel htmlFor="manager_id">{t("manager")}</FieldLabel>
+              <FieldLabel htmlFor="manager_id">
+                {t("manager")}
+                {managerLevel !== null && (
+                  <span className="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
+                    {t("level", { level: managerLevel })}
+                  </span>
+                )}
+              </FieldLabel>
               <Select.Root
                 name="manager_id"
                 value={manager?.id ?? ""}
@@ -327,7 +373,15 @@ export function SignupForm() {
                   className="flex h-11 w-full items-center justify-between gap-2 rounded-lg border border-input px-2.5 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 dark:bg-input/30"
                 >
                   <span className="truncate">
-                    {manager?.name ?? assignmentStatus ?? t("noManager")}
+                    {manager?.name ??
+                      assignmentStatus ??
+                      (level === undefined
+                        ? t("choosePosition")
+                        : level === 2
+                          ? t("adminReview")
+                          : managers.length
+                            ? t("chooseManager")
+                            : t("unavailable"))}
                   </span>
                   <ChevronDown
                     aria-hidden
@@ -365,6 +419,14 @@ export function SignupForm() {
                 </Select.Portal>
               </Select.Root>
             </Field>
+            {managerLevel !== null && !managers.length && !assignmentStatus && (
+              <p
+                role="status"
+                className="col-span-2 text-sm text-muted-foreground"
+              >
+                {t("noActiveManager", { level: managerLevel })}
+              </p>
+            )}
             <Field className="min-w-0 gap-1.5">
               <FieldLabel htmlFor="default_project_id">
                 {t("project")} <RequiredMark />

@@ -42,16 +42,39 @@
           width > 640,
         "responsive columns"
       )
-      get('[value="FIELD"]').click()
-      check(get('[value="FIELD"]').checked, "field mode")
+      const wait = () => new Promise((resolve) => setTimeout(resolve, 250))
       const position = get("#position_id")
       const manager = get("#manager_id")
       check(!position.checkValidity() && manager.checkValidity(), "required position and optional manager")
-      position.selectedIndex = 1
+      check(position.querySelectorAll("optgroup").length === 3 && manager.disabled, "three levels and no initial manager")
+      async function choosePosition(index) {
+        position.selectedIndex = index
+        position.dispatchEvent(new app.Event("change", { bubbles: true }))
+        await wait()
+      }
+      await choosePosition(2)
+      manager.click()
+      await wait()
+      const director = [...doc.querySelectorAll('[role="option"]')].find(item => item.textContent.includes("Test Director"))
+      check(!!director && !doc.body.innerText.includes("Test Manager"), "level one selects level two")
+      director.click()
+      await wait()
+      get('[value="FIELD"]').click()
+      await wait()
+      check(!position.value && manager.disabled && !new app.FormData(position.form).get("manager_id"), "field clears office manager and position")
+      check(position.options.length === 2 && position.options[1].text === "Engineer", "field only offers level zero")
+      get('[value="OFFICE"]').click()
+      await wait()
+      await choosePosition(3)
+      check(manager.disabled && !new app.FormData(position.form).get("manager_id"), "level two clears manager")
+      get('[value="FIELD"]').click()
+      await wait()
+      check(get('[value="FIELD"]').checked && !position.value, "field clears level two")
+      await choosePosition(1)
       manager.click()
       await new Promise(resolve => setTimeout(resolve, 200))
       const options = [...doc.querySelectorAll('[role="option"]')].filter(item => item.textContent.includes("Test Manager"))
-      check(position.options[1].text === "Engineer" && options.length === 2 &&
+      check(position.options[1].text === "Engineer" && options.length === 2 && !doc.body.innerText.includes("Test Director") &&
         options[0].innerText.endsWith("2201") && options[1].innerText.endsWith("2202"), "same name with distinct IDs")
       options[1].click()
       await new Promise(resolve => setTimeout(resolve, 200))
@@ -126,7 +149,7 @@
         sent?.position_id === payload.get("position_id") &&
         sent?.default_shift_id === payload.get("default_shift_id") &&
         sent?.default_work_mode === "FIELD", "signup request")
-      check(!project.value && get("#default_shift_id").disabled && get('[value="OFFICE"]').checked, "reset after signup")
+      check(!position.value && manager.disabled && !project.value && get("#default_shift_id").disabled && get('[value="OFFICE"]').checked, "reset after signup")
       get('header a[href="/"]').click()
       await new Promise((resolve) => setTimeout(resolve, 100))
       check(
@@ -140,13 +163,24 @@
       check(!get("header") && doc.documentElement.scrollHeight <= frame.height && doc.documentElement.scrollWidth <= width, "introduction page fits")
       get('a[href="/login"]').click()
       await new Promise((resolve) => setTimeout(resolve, 100))
+      app.noManagers = true
       get('a[href="/signup"]').click()
       await new Promise((resolve) => setTimeout(resolve, 100))
       check(
         doc.location.pathname === "/signup" && !!get("#fullName"),
         "return to signup"
       )
-      const wait = () => new Promise((resolve) => setTimeout(resolve, 250))
+      for (const index of [1, 2, 3]) {
+        const field = get("#position_id")
+        field.selectedIndex = index
+        field.dispatchEvent(new app.Event("change", { bubbles: true }))
+        await wait()
+        const hint = get("fieldset p[role=status]")
+        check(get("#manager_id").disabled && (index === 3
+          ? !hint && get("#manager_id").textContent.includes("Admin")
+          : hint?.textContent.includes(String(index)) && get('label[for="manager_id"]').textContent.includes(String(index))),
+          "no managers for position level " + (index - 1))
+      }
       const initial = doc.documentElement.lang
       const next = initial === "vi" ? "en" : "vi"
       async function switchTo(language) {

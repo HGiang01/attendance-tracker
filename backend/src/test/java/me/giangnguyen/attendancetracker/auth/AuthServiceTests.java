@@ -51,8 +51,12 @@ class AuthServiceTests {
     @Test
     void normalizesEmailAndHashesPasswordBeforeInsert() {
         Position position = new Position();
+        position.setLevel((short) 0);
         when(positions.findById(signup.positionId())).thenReturn(Optional.of(position));
         User manager = new User();
+        Position managerPosition = new Position();
+        managerPosition.setLevel((short) 1);
+        manager.setPosition(managerPosition);
         Shift shift = officeShift();
         when(users.findSignupManagerById(signup.managerId())).thenReturn(Optional.of(manager));
         when(shiftRepository.findByIdAndProjectId(signup.defaultShiftId(), signup.defaultProjectId()))
@@ -70,8 +74,66 @@ class AuthServiceTests {
         assertSame(position, user.getPosition());
         assertSame(shift.getProject(), user.getDefaultProject());
         assertEquals("OFFICE", user.getDefaultWorkMode());
+        assertEquals("EMPLOYEE", user.getRole());
+        assertTrue(user.getIsAttendanceRequired());
         assertEquals(signup.defaultShiftId(), user.getDefaultShift().getId());
         assertFalse(user.getIsActive());
+    }
+
+    @Test
+    void requiresTheNextLevelWhenAManagerIsProvided() {
+        Position position = new Position();
+        Position managerPosition = new Position();
+        managerPosition.setLevel((short) 2);
+        User manager = new User();
+        manager.setPosition(managerPosition);
+        when(positions.findById(signup.positionId())).thenReturn(Optional.of(position));
+        when(users.findSignupManagerById(signup.managerId())).thenReturn(Optional.of(manager));
+        when(shiftRepository.findByIdAndProjectId(signup.defaultShiftId(), signup.defaultProjectId()))
+                .thenReturn(Optional.of(officeShift()));
+
+        position.setLevel((short) 0);
+        assertThrows(InvalidSignupException.class, () -> service.signup(signup));
+        position.setLevel((short) 2);
+        assertThrows(InvalidSignupException.class, () -> service.signup(signup));
+        verify(users, never()).save(any());
+
+        position.setLevel((short) 1);
+        service.signup(signup);
+        verify(users).save(argThat(user -> user.getManager() == manager
+                && "MANAGER".equals(user.getRole()) && !user.getIsAttendanceRequired()));
+    }
+
+    @Test
+    void fieldWorkersMustHaveLevelZeroAndCanOnlyChooseLevelOneManagers() {
+        var request = new SignupRequest(signup.fullName(), signup.password(), signup.citizenId(), signup.email(),
+                signup.phoneNumber(), signup.positionId(), signup.managerId(), signup.defaultProjectId(),
+                signup.defaultShiftId(), SignupRequest.WorkMode.FIELD);
+        Position position = new Position();
+        Position managerPosition = new Position();
+        managerPosition.setLevel((short) 2);
+        User manager = new User();
+        manager.setPosition(managerPosition);
+        when(positions.findById(request.positionId())).thenReturn(Optional.of(position));
+        when(users.findSignupManagerById(request.managerId())).thenReturn(Optional.of(manager));
+        when(shiftRepository.findByIdAndProjectId(request.defaultShiftId(), request.defaultProjectId()))
+                .thenReturn(Optional.of(officeShift()));
+
+        position.setLevel((short) 1);
+        assertThrows(InvalidSignupException.class, () -> service.signup(request));
+        position.setLevel((short) 2);
+        var withoutManager = new SignupRequest(request.fullName(), request.password(), request.citizenId(),
+                request.email(), request.phoneNumber(), request.positionId(), null, request.defaultProjectId(),
+                request.defaultShiftId(), request.defaultWorkMode());
+        assertThrows(InvalidSignupException.class, () -> service.signup(withoutManager));
+        position.setLevel((short) 0);
+        assertThrows(InvalidSignupException.class, () -> service.signup(request));
+        verify(users, never()).save(any());
+
+        managerPosition.setLevel((short) 1);
+        service.signup(request);
+        verify(users).save(argThat(user -> user.getManager() == manager && user.getIsAttendanceRequired()
+                && "FIELD_WORKER".equals(user.getRole()) && !user.getIsActive()));
     }
 
     @Test
@@ -79,14 +141,17 @@ class AuthServiceTests {
         var request = new SignupRequest(signup.fullName(), signup.password(), signup.citizenId(), signup.email(),
                 signup.phoneNumber(), signup.positionId(), null, signup.defaultProjectId(), signup.defaultShiftId(),
                 signup.defaultWorkMode());
-        when(positions.findById(request.positionId())).thenReturn(Optional.of(new Position()));
+        Position position = new Position();
+        position.setLevel((short) 2);
+        when(positions.findById(request.positionId())).thenReturn(Optional.of(position));
         when(shiftRepository.findByIdAndProjectId(request.defaultShiftId(), request.defaultProjectId()))
                 .thenReturn(Optional.of(officeShift()));
 
         service.signup(request);
 
         verify(users, never()).findSignupManagerById(any());
-        verify(users).save(argThat(user -> user.getManager() == null && !user.getIsActive()));
+        verify(users).save(argThat(user -> user.getManager() == null && !user.getIsActive()
+                && "MANAGER".equals(user.getRole()) && !user.getIsAttendanceRequired()));
     }
 
     @Test
