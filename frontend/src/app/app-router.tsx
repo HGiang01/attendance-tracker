@@ -18,6 +18,7 @@ import { IntroductionPage } from "@/pages/introduction-page"
 import { SignupPage } from "@/pages/signup-page"
 import { LoginPage } from "@/pages/login-page"
 import { HelpPage } from "@/pages/help-page"
+import { AttendancePage } from "@/pages/attendance-page"
 
 function PortalLayout() {
   const { pathname } = useLocation()
@@ -31,6 +32,10 @@ function PortalLayout() {
     )
   }
 
+  if (pathname === "/login")
+    return user ? <Navigate to="/" replace /> : <LoginPage />
+  if (pathname === "/" && user?.isAttendanceRequired && user.role !== "MANAGER")
+    return <AttendancePage userId={user.id} />
   const redirect = portalRedirect(pathname, user?.role)
   return redirect ? <Navigate to={redirect} replace /> : <Outlet />
 }
@@ -41,6 +46,7 @@ export function AppRouter() {
       <Routes>
         <Route element={<PortalLayout />}>
           <Route path="/" element={<IntroductionPage />} />
+          <Route path="/login" element={<LoginPage />} />
           <Route path="/manager" element={<ManagerPortalPage />} />
           <Route path="/manager/requests" element={<RequestInboxPage />} />
           <Route path="/manager/workflows" element={<WorkflowPage />} />
@@ -51,7 +57,6 @@ export function AppRouter() {
           />
           <Route path="/manager/projects/new" element={<ProjectFormPage />} />
         </Route>
-        <Route path="/login" element={<LoginPage />} />
         <Route path="/help" element={<HelpPage />} />
         <Route path="/signup" element={<SignupPage />} />
       </Routes>

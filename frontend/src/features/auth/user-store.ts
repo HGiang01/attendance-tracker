@@ -10,6 +10,7 @@ export type User = {
   managerId: string | null
   projectId: string
   role: string
+  defaultWorkMode: string
   isAttendanceRequired: boolean
   createdAt: string
   updatedAt: string
