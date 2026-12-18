@@ -10,6 +10,38 @@ There are currently no build, test, or local startup commands. When adding tooli
 
 ## Coding Style and Naming
 
+- When defining Spring Data repositories, extend JpaRepository and reuse inherited CRUD methods instead of redeclaring them on Repository.
+- When recording office attendance, accept only latitude and longitude in AttendanceOfficeRequest instead of asking the client to supply the work date and sequence.
+
+- When adapting a page to a reference, keep the shared SiteHeader instead of replacing it or changing it without an explicit request.
+
+- When showing attendance, use one punch button and show two slots for office or business trips and four for field work instead of displaying four slots for everyone.
+- When retrying location access, preserve the permission message and button position instead of clearing the UI while the request is pending.
+- When explaining blocked location access, show the device-specific browser settings path and include Privacy and security on desktop instead of using one generic path.
+
+- When opening attendance, request location immediately and offer a direct retry button instead of waiting for shift data or relying solely on automatic prompts.
+
+- When displaying attendance timing, switch milestones 30 minutes early and grade recorded punches by their saved time instead of polling the server or changing completed grades as time passes.
+- When checking attendance location, enforce GPS accuracy and the office radius in the frontend only instead of loading frontend configuration in the backend.
+- When implementing attendance, use AttendanceController, AttendanceService and request/response DTOs instead of splitting the feature by work mode.
+- When determining a new work day, apply approved work schedules and use user defaults for unchanged assignments instead of assuming the default mode and shift always apply.
+
+- When presenting account activation requests, group related fields in nested JSON objects and distinct UI sections with a level tag and manager ID instead of a flat list.
+
+- When returning pending accounts, use a dedicated review response with position, level, role, project and shift details instead of exposing the profile update timestamp.
+
+- When rendering pending users, handle missing shift times and related names instead of assuming every response includes the latest profile fields.
+
+- When showing manager request counts, load pending profiles only inside Account Activation instead of fetching the full list for badges.
+
+- When registering field workers, allow only level 0 positions and level 1 managers instead of offering every office position.
+
+- When creating users at position level 1 or 2, assign MANAGER and disable required attendance instead of deriving their role from work mode.
+
+- When showing signup managers, display the required next level and explain when it has no active users instead of showing an ambiguous empty selection.
+
+- When approving or rejecting a signup, delete all pending signups matching its email or citizen ID after applying any activation instead of storing a rejection status.
+
 - When filtering projects, combine the search keyword with one status tag at a time instead of accepting multiple selected statuses.
 
 - When searching Vietnamese text, use PostgreSQL `unaccent` on both the field and keyword with `ILIKE` instead of maintaining manual accent mappings.
