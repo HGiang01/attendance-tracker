@@ -1,20 +1,24 @@
 package me.giangnguyen.attendancetracker.user;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
-import me.giangnguyen.attendancetracker.auth.exception.AuthenticationFailedException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 import lombok.RequiredArgsConstructor;
+import me.giangnguyen.attendancetracker.auth.dto.SignupRequest;
+import me.giangnguyen.attendancetracker.auth.exception.AuthenticationFailedException;
+import me.giangnguyen.attendancetracker.auth.exception.DuplicateAccountException;
+import me.giangnguyen.attendancetracker.auth.exception.InvalidSignupException;
 import me.giangnguyen.attendancetracker.project.Project;
 import me.giangnguyen.attendancetracker.project.Shift;
 import me.giangnguyen.attendancetracker.project.ShiftRepository;
-import me.giangnguyen.attendancetracker.auth.dto.SignupRequest;
-import me.giangnguyen.attendancetracker.auth.exception.DuplicateAccountException;
-import me.giangnguyen.attendancetracker.auth.exception.InvalidSignupException;
 import me.giangnguyen.attendancetracker.user.dto.GetMeResponse;
+import me.giangnguyen.attendancetracker.user.dto.PendingUserResponse;
 import me.giangnguyen.attendancetracker.user.dto.SignupOptions;
 import me.giangnguyen.attendancetracker.user.dto.UpdateProfileRequest;
 import me.giangnguyen.attendancetracker.user.exception.InactiveUserException;
@@ -26,6 +30,77 @@ public class UserService {
     private final UserRepository userRepository;
     private final ShiftRepository shiftRepository;
     private final PositionRepository positionRepository;
+
+    @PreAuthorize("hasRole('MANAGER')")
+    @Transactional(readOnly = true)
+    public List<PendingUserResponse> getPendingUsers(UUID managerId) {
+        return userRepository.findPendingUsers(managerId).stream()
+                .map(this::toPendingUserResponse)
+                .toList();
+    }
+
+    private PendingUserResponse toPendingUserResponse(User user) {
+        Position position = user.getPosition();
+        User manager = user.getManager();
+        return new PendingUserResponse(
+                user.getId(),
+                user.getCreatedAt(),
+                new PendingUserResponse.PersonalInfo(
+                        user.getFullName(), user.getEmail(), user.getCitizenId(), user.getPhoneNumber()),
+                new PendingUserResponse.PositionDetails(position.getId(), position.getName(), position.getLevel()),
+                new PendingUserResponse.ManagerDetails(manager.getId(), manager.getFullName()),
+                new PendingUserResponse.WorkDetails(
+                        user.getRole(), user.getDefaultWorkMode(), user.getIsAttendanceRequired()),
+                toProjectDetails(user.getDefaultProject()),
+                toShiftDetails(user.getDefaultShift()));
+    }
+
+    private PendingUserResponse.ProjectDetails toProjectDetails(Project project) {
+        return new PendingUserResponse.ProjectDetails(
+                project.getId(),
+                project.getName(),
+                project.getLocation(),
+                project.getStartDate(),
+                project.getEndDate());
+    }
+
+    private PendingUserResponse.ShiftDetails toShiftDetails(Shift shift) {
+        return new PendingUserResponse.ShiftDetails(
+                shift.getId(),
+                shift.getName(),
+                shift.getStartTime(),
+                shift.getEndTime(),
+                shift.getBreakStartTime(),
+                shift.getBreakEndTime());
+    }
+
+    @PreAuthorize("hasRole('MANAGER')")
+    @Transactional
+    public void activateUser(UUID managerId, UUID userId) {
+        User user = getPendingUserForUpdate(managerId, userId);
+        if (userRepository.existsActiveAccount(user.getEmail(), user.getCitizenId(), user.getPhoneNumber())) {
+            throw new DuplicateAccountException();
+        }
+
+        user.setIsActive(true);
+        deletePendingUsers(user.getEmail(), user.getCitizenId());
+    }
+
+    @PreAuthorize("hasRole('MANAGER')")
+    @Transactional
+    public void rejectUser(UUID managerId, UUID userId) {
+        User user = getPendingUserForUpdate(managerId, userId);
+        deletePendingUsers(user.getEmail(), user.getCitizenId());
+    }
+
+    private User getPendingUserForUpdate(UUID managerId, UUID userId) {
+        return userRepository.findPendingUserForUpdate(userId, managerId)
+                .orElseThrow(UserNotFoundException::new);
+    }
+
+    private void deletePendingUsers(String email, String citizenId) {
+        userRepository.deleteAllByAccount(email, citizenId);
+    }
 
     @Transactional(readOnly = true)
     public Optional<User> findByAccount(String account) {

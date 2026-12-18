@@ -8,6 +8,8 @@ import me.giangnguyen.attendancetracker.project.ShiftRepository;
 import me.giangnguyen.attendancetracker.project.Project;
 import me.giangnguyen.attendancetracker.project.Shift;
 import org.springframework.http.HttpMethod;
+import org.springframework.aop.framework.ProxyFactory;
+import org.springframework.security.authorization.method.AuthorizationManagerBeforeMethodInterceptor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.authority.AuthorityUtils;
@@ -15,16 +17,22 @@ import org.springframework.security.web.method.annotation.AuthenticationPrincipa
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -57,7 +65,9 @@ class UserControllerTests {
         user.setUpdatedAt(UPDATED_AT);
 
         var service = new UserService(userRepository, mock(ShiftRepository.class), mock(PositionRepository.class));
-        mockMvc = MockMvcBuilders.standaloneSetup(new UserController(service))
+        ProxyFactory proxy = new ProxyFactory(service);
+        proxy.addAdvisor(AuthorizationManagerBeforeMethodInterceptor.preAuthorize());
+        mockMvc = MockMvcBuilders.standaloneSetup(new UserController((UserService) proxy.getProxy()))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .build();
@@ -69,6 +79,114 @@ class UserControllerTests {
     @AfterEach
     void clearAuthentication() {
         SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void requiresManagerForPendingUserOperations() throws Exception {
+        mockMvc.perform(get("/api/v1/users/pending")).andExpect(status().isForbidden());
+        mockMvc.perform(patch("/api/v1/users/{id}/activate", userId)).andExpect(status().isForbidden());
+        mockMvc.perform(patch("/api/v1/users/{id}/reject", userId)).andExpect(status().isForbidden());
+        verifyNoInteractions(userRepository);
+    }
+
+    private UUID signInAsManager() {
+        UUID managerId = UUID.randomUUID();
+        SecurityContextHolder.getContext().setAuthentication(
+                UsernamePasswordAuthenticationToken.authenticated(managerId, null,
+                        AuthorityUtils.createAuthorityList("ROLE_MANAGER")));
+        user.setIsActive(false);
+        return managerId;
+    }
+
+    @Test
+    void listsPendingUsersForCurrentManager() throws Exception {
+        UUID managerId = signInAsManager();
+        Position position = new Position();
+        position.setName("Engineer");
+        position.setLevel((short) 0);
+        user.setPosition(position);
+        User manager = new User();
+        manager.setId(managerId);
+        manager.setFullName("Team Lead");
+        user.setManager(manager);
+        user.setDefaultWorkMode("OFFICE");
+        user.getDefaultProject().setName("Head Office");
+        user.getDefaultProject().setLocation("Hanoi");
+        user.getDefaultProject().setStartDate(LocalDate.of(2026, 1, 1));
+        user.getDefaultProject().setEndDate(LocalDate.of(2026, 12, 31));
+        user.getDefaultShift().setName("Morning");
+        user.getDefaultShift().setStartTime(LocalTime.of(8, 0));
+        user.getDefaultShift().setEndTime(LocalTime.of(12, 0));
+        user.getDefaultShift().setBreakStartTime(LocalTime.of(10, 0));
+        user.getDefaultShift().setBreakEndTime(LocalTime.of(10, 15));
+        when(userRepository.findPendingUsers(managerId)).thenReturn(List.of(user));
+
+        mockMvc.perform(get("/api/v1/users/pending"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(userId.toString()))
+                .andExpect(jsonPath("$[0].manager.id").value(managerId.toString()))
+                .andExpect(jsonPath("$[0].personal.email").value(user.getEmail()))
+                .andExpect(jsonPath("$[0].project.id").value(user.getDefaultProject().getId().toString()))
+                .andExpect(jsonPath("$[0].shift.id").value(user.getDefaultShift().getId().toString()))
+                .andExpect(jsonPath("$[0].positionName").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$[0].position.name").value("Engineer"))
+                .andExpect(jsonPath("$[0].position.level").value(0))
+                .andExpect(jsonPath("$[0].manager.fullName").value("Team Lead"))
+                .andExpect(jsonPath("$[0].work.mode").value("OFFICE"))
+                .andExpect(jsonPath("$[0].project.name").value("Head Office"))
+                .andExpect(jsonPath("$[0].project.location").value("Hanoi"))
+                .andExpect(jsonPath("$[0].project.startDate").value("2026-01-01"))
+                .andExpect(jsonPath("$[0].project.endDate").value("2026-12-31"))
+                .andExpect(jsonPath("$[0].shift.name").value("Morning"))
+                .andExpect(jsonPath("$[0].shift.startTime").value("08:00:00"))
+                .andExpect(jsonPath("$[0].shift.endTime").value("12:00:00"))
+                .andExpect(jsonPath("$[0].shift.breakStartTime").value("10:00:00"))
+                .andExpect(jsonPath("$[0].shift.breakEndTime").value("10:15:00"))
+                .andExpect(jsonPath("$[0].createdAt").exists())
+                .andExpect(jsonPath("$[0].updatedAt").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$[0].updated_at").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$[0].work.role").value("EMPLOYEE"))
+                .andExpect(jsonPath("$[0].passwordHash").doesNotExist());
+    }
+
+    @Test
+    void activatesPendingUser() throws Exception {
+        UUID managerId = signInAsManager();
+        when(userRepository.findPendingUserForUpdate(userId, managerId)).thenReturn(Optional.of(user));
+
+        mockMvc.perform(patch("/api/v1/users/{id}/activate", userId)).andExpect(status().isNoContent());
+        assertEquals(true, user.getIsActive());
+        verify(userRepository).deleteAllByAccount(user.getEmail(), user.getCitizenId());
+    }
+
+    @Test
+    void rejectsPendingUserWithoutActivatingIt() throws Exception {
+        UUID managerId = signInAsManager();
+        when(userRepository.findPendingUserForUpdate(userId, managerId)).thenReturn(Optional.of(user));
+
+        mockMvc.perform(patch("/api/v1/users/{id}/reject", userId)).andExpect(status().isNoContent());
+        assertEquals(false, user.getIsActive());
+        verify(userRepository).deleteAllByAccount(user.getEmail(), user.getCitizenId());
+    }
+
+    @Test
+    void hidesUsersOutsideManagersPendingList() throws Exception {
+        signInAsManager();
+        mockMvc.perform(patch("/api/v1/users/{id}/activate", userId)).andExpect(status().isNotFound());
+        mockMvc.perform(patch("/api/v1/users/{id}/reject", userId)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void blocksDuplicateAtActivation() throws Exception {
+        UUID managerId = signInAsManager();
+        when(userRepository.findPendingUserForUpdate(userId, managerId)).thenReturn(Optional.of(user));
+        when(userRepository.existsActiveAccount(user.getEmail(), user.getCitizenId(), null)).thenReturn(true);
+
+        mockMvc.perform(patch("/api/v1/users/{id}/activate", userId)).andExpect(status().isConflict());
+        assertEquals(false, user.getIsActive());
+        verify(userRepository).findPendingUserForUpdate(userId, managerId);
+        verify(userRepository).existsActiveAccount(user.getEmail(), user.getCitizenId(), null);
+        verifyNoMoreInteractions(userRepository);
     }
 
     @Test
