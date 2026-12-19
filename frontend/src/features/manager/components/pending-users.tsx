@@ -202,12 +202,14 @@ export function PendingUsers({ managerId }: { managerId: string }) {
                   <div className="grid grid-cols-2 gap-3 sm:ml-auto sm:w-80">
                     <Button
                       variant="outline"
+                      className="h-10"
                       disabled={review.isPending}
                       onClick={() => setDecision(null)}
                     >
                       {t("cancel")}
                     </Button>
                     <Button
+                      className="h-10"
                       variant={
                         decision.action === "reject" ? "destructive" : "default"
                       }
