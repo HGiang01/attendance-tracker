@@ -10,18 +10,29 @@ There are currently no build, test, or local startup commands. When adding tooli
 
 ## Coding Style and Naming
 
+- When marking past schedules MISSED, include all work modes and punch types with pending, unrecorded punches instead of limiting the update to office checkout.
+
+- When resolving the current attendance schedule, return the selected schedule without modifying it instead of updating punch statuses during selection.
+
+- When explaining attendance statuses, verify their exact names and defaults against the migrations and service code instead of inferring them from labels.
+
 - When defining Spring Data repositories, extend JpaRepository and reuse inherited CRUD methods instead of redeclaring them on Repository.
 - When recording office attendance, accept only latitude and longitude in AttendanceOfficeRequest instead of asking the client to supply the work date and sequence.
 
 - When adapting a page to a reference, keep the shared SiteHeader instead of replacing it or changing it without an explicit request.
 
 - When showing attendance, use one punch button and show two slots for office or business trips and four for field work instead of displaying four slots for everyone.
+- When storing attendance, link each actual punch to a planned work_schedules slot instead of keeping seq or request_id on attendance_events.
+- When reading a personal attendance day, create a missing schedule only for today in Vietnam instead of requiring a separate initialization endpoint.
+- When indexing work_schedules, keep the active-slot uniqueness constraint instead of adding a separate (work_day_id, scheduled_time) index.
 - When retrying location access, preserve the permission message and button position instead of clearing the UI while the request is pending.
 - When explaining blocked location access, show the device-specific browser settings path and include Privacy and security on desktop instead of using one generic path.
 
 - When opening attendance, request location immediately and offer a direct retry button instead of waiting for shift data or relying solely on automatic prompts.
 
-- When displaying attendance timing, switch milestones 30 minutes early and grade recorded punches by their saved time instead of polling the server or changing completed grades as time passes.
+- When selecting or displaying office checkout, open it at the scheduled end time instead of subtracting the punch grading window.
+- When grading office checkout, use ON_TIME through the end of the punch window and LATE thereafter instead of marking an unrecorded checkout MISSED before the next Vietnam calendar day.
+- When displaying other attendance milestones, switch 30 minutes early and grade recorded punches by their saved time instead of polling the server or changing completed grades as time passes.
 - When checking attendance location, enforce GPS accuracy and the office radius in the frontend only instead of loading frontend configuration in the backend.
 - When implementing attendance, use AttendanceController, AttendanceService and request/response DTOs instead of splitting the feature by work mode.
 - When determining a new work day, apply approved work schedules and use user defaults for unchanged assignments instead of assuming the default mode and shift always apply.

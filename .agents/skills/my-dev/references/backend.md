@@ -27,6 +27,10 @@ backend/src/main/java/<base package>/
 - Config via `application.yml` + env vars. No hardcoded secrets.
 
 ## Lessons
+- When running a job at startup and on a schedule, enable scheduling in application configuration and use separate handlers calling a transactional service or repository instead of combining triggers and transactions on one method.
+- When defining records or DTOs used by a service, place them in separate feature files instead of declaring them inside the service.
+- When testing time-dependent calculations, pass the timestamp to the calculation instead of adding a feature-specific Spring configuration solely for tests.
+- When editing an unapplied migration for empty tables, change the schema and constraints directly instead of adding archives or data backfills.
 - When writing test seeds, insert only the requested records and required dependencies instead of creating extra accounts or reference data.
 - When a child entity needs an independent lookup, query its repository through its service instead of loading the parent's entire collection.
 - When create and update follow different rules, make each service flow explicit instead of hiding both behind a generic apply method.
