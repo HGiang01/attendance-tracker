@@ -6,6 +6,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 import java.time.LocalTime;
+import java.util.List;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
@@ -38,6 +39,10 @@ public class Shift {
     @NotNull
     @Column(name = "end_time", nullable = false)
     private LocalTime endTime;
+
+    @NotNull
+    @Column(name = "working_days", nullable = false, columnDefinition = "integer[]")
+    private List<Integer> workingDays;
 
     @Column(name = "break_start_time")
     private LocalTime breakStartTime;

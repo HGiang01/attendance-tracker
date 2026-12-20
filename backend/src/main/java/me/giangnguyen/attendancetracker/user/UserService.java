@@ -71,7 +71,8 @@ public class UserService {
                 shift.getStartTime(),
                 shift.getEndTime(),
                 shift.getBreakStartTime(),
-                shift.getBreakEndTime());
+                shift.getBreakEndTime(),
+                shift.getWorkingDays());
     }
 
     @PreAuthorize("hasRole('MANAGER')")

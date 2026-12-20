@@ -33,6 +33,7 @@ import static org.mockito.Mockito.verify;
 @Transactional
 @WithMockUser(roles = "MANAGER")
 class ProjectServiceTests {
+    private static final java.util.Set<Integer> WORKING_DAYS = java.util.Set.of(1, 3, 5);
     @Autowired ProjectService service;
     @Autowired AttendanceService attendance;
     @Autowired JdbcTemplate jdbc;
@@ -42,7 +43,7 @@ class ProjectServiceTests {
 
     private UUID manager;
     private final CreateShiftRequest morning = new CreateShiftRequest("Morning", LocalTime.of(8, 0),
-            LocalTime.of(17, 0), null, null);
+            LocalTime.of(17, 0), null, null, WORKING_DAYS);
 
     @BeforeEach
     void setUpManager() {
@@ -66,7 +67,8 @@ class ProjectServiceTests {
     }
 
     private UpdateShiftRequest morningShift(UUID id) {
-        return new UpdateShiftRequest(id, morning.name(), morning.startTime(), morning.endTime(), null, null);
+        return new UpdateShiftRequest(id, morning.name(), morning.startTime(), morning.endTime(), null, null,
+                WORKING_DAYS);
     }
 
     @Test
@@ -98,7 +100,8 @@ class ProjectServiceTests {
 
     @Test
     void ownsShiftsAndAllowsTheSameNameAcrossProjects() {
-        var evening = new CreateShiftRequest("Evening", LocalTime.of(17, 0), LocalTime.of(21, 0), null, null);
+        var evening = new CreateShiftRequest("Evening", LocalTime.of(17, 0), LocalTime.of(21, 0), null, null,
+                WORKING_DAYS);
         var created = service.create(manager, project(evening, morning));
         verify(users).getActiveUser(manager);
         var second = service.create(manager, project(morning));
@@ -106,12 +109,14 @@ class ProjectServiceTests {
         entityManager.clear();
 
         assertEquals(created, service.get(created.id()));
+        assertEquals(List.of(1, 3, 5), created.shifts().getFirst().workingDays());
         assertTrue(service.list("", ProjectTag.ALL).stream().anyMatch(item -> created.equals(item.project())));
         var shiftId = created.shifts().getFirst().id();
         assertNotEquals(shiftId, second.shifts().getFirst().id());
         assertEquals(created.id(), entityManager.find(Shift.class, shiftId).getProject().getId());
 
-        var renamed = new UpdateShiftRequest(shiftId, "Day", morning.startTime(), morning.endTime(), null, null);
+        var renamed = new UpdateShiftRequest(shiftId, "Day", morning.startTime(), morning.endTime(), null, null,
+                WORKING_DAYS);
         var updated = service.update(manager, created.id(), updateProject(renamed));
         entityManager.flush();
         entityManager.clear();
@@ -169,15 +174,18 @@ class ProjectServiceTests {
 
     @Test
     void rejectsDuplicateNamesWithinOneProject() {
-        var duplicate = new CreateShiftRequest(" Morning ", morning.startTime(), morning.endTime(), null, null);
+        var duplicate = new CreateShiftRequest(" Morning ", morning.startTime(), morning.endTime(), null, null,
+                WORKING_DAYS);
         assertThrows(InvalidShiftSelectionException.class, () -> service.create(manager, project(morning, duplicate)));
     }
 
     @Test
     void keepsExistingShiftByIdAndReturnsIdForNewShift() {
         var created = service.create(manager, project(morning));
-        var evening = new UpdateShiftRequest(null, "Evening", LocalTime.of(17, 0), LocalTime.of(21, 0), null, null);
-        var updated = service.update(manager, created.id(), updateProject(evening, morningShift(created.shifts().getFirst().id())));
+        var evening = new UpdateShiftRequest(null, "Evening", LocalTime.of(17, 0), LocalTime.of(21, 0), null, null,
+                WORKING_DAYS);
+        var updated = service.update(manager, created.id(),
+                updateProject(evening, morningShift(created.shifts().getFirst().id())));
 
         assertEquals(2, updated.shifts().size());
         assertEquals(created.shifts().getFirst(), updated.shifts().getFirst());
@@ -188,13 +196,16 @@ class ProjectServiceTests {
 
     @Test
     void updatesMatchingShiftRemovesOmittedShiftAndAddsNewShift() {
-        var evening = new CreateShiftRequest("Evening", LocalTime.of(17, 0), LocalTime.of(21, 0), null, null);
+        var evening = new CreateShiftRequest("Evening", LocalTime.of(17, 0), LocalTime.of(21, 0), null, null,
+                WORKING_DAYS);
         var created = service.create(manager, project(morning, evening));
         UUID morningId = created.shifts().getFirst().id();
         UUID eveningId = created.shifts().getLast().id();
-        var night = new UpdateShiftRequest(null, "Night", LocalTime.of(21, 0), LocalTime.of(23, 0), null, null);
+        var night = new UpdateShiftRequest(null, "Night", LocalTime.of(21, 0), LocalTime.of(23, 0), null, null,
+                WORKING_DAYS);
 
-        var renamed = new UpdateShiftRequest(morningId, "Day", morning.startTime(), morning.endTime(), null, null);
+        var renamed = new UpdateShiftRequest(morningId, "Day", morning.startTime(), morning.endTime(), null, null,
+                WORKING_DAYS);
         var updated = service.update(manager, created.id(), updateProject(night, renamed));
         entityManager.clear();
 
@@ -209,11 +220,13 @@ class ProjectServiceTests {
 
     @Test
     void keepsRequestedIdEvenWhenRenamedToTheOmittedShiftsName() {
-        var evening = new CreateShiftRequest("Evening", LocalTime.of(17, 0), LocalTime.of(21, 0), null, null);
+        var evening = new CreateShiftRequest("Evening", LocalTime.of(17, 0), LocalTime.of(21, 0), null, null,
+                WORKING_DAYS);
         var created = service.create(manager, project(morning, evening));
         UUID morningId = created.shifts().getFirst().id();
         UUID eveningId = created.shifts().getLast().id();
-        var renamed = new UpdateShiftRequest(morningId, evening.name(), morning.startTime(), morning.endTime(), null, null);
+        var renamed = new UpdateShiftRequest(morningId, evening.name(), morning.startTime(), morning.endTime(), null,
+                null, WORKING_DAYS);
 
         var updated = service.update(manager, created.id(), updateProject(renamed));
         entityManager.clear();
@@ -242,7 +255,8 @@ class ProjectServiceTests {
     void rejectsTwoReferencesToTheSameShift() {
         var created = service.create(manager, project(morning));
         var shiftId = created.shifts().getFirst().id();
-        var renamed = new UpdateShiftRequest(shiftId, "Day", morning.startTime(), morning.endTime(), null, null);
+        var renamed = new UpdateShiftRequest(shiftId, "Day", morning.startTime(), morning.endTime(), null, null,
+                WORKING_DAYS);
 
         assertThrows(InvalidShiftSelectionException.class, () -> service.update(manager, created.id(), updateProject(renamed, morningShift(shiftId))));
     }
@@ -266,7 +280,8 @@ class ProjectServiceTests {
         var first = service.create(manager, project(morning));
         var second = service.create(manager, project(morning));
         var foreign = new UpdateShiftRequest(first.shifts().getFirst().id(), "Day",
-                morning.startTime(), morning.endTime(), null, null);
-        assertThrows(InvalidShiftSelectionException.class, () -> service.update(manager, second.id(), updateProject(foreign)));
+                morning.startTime(), morning.endTime(), null, null, WORKING_DAYS);
+        assertThrows(InvalidShiftSelectionException.class,
+                () -> service.update(manager, second.id(), updateProject(foreign)));
     }
 }

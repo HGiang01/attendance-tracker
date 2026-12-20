@@ -3,6 +3,7 @@ package me.giangnguyen.attendancetracker.project.dto;
 import jakarta.validation.constraints.AssertTrue;
 
 import java.time.LocalTime;
+import java.util.Set;
 
 public interface ShiftRequest {
     String name();
@@ -10,6 +11,7 @@ public interface ShiftRequest {
     LocalTime endTime();
     LocalTime breakStartTime();
     LocalTime breakEndTime();
+    Set<Integer> workingDays();
 
     @AssertTrue
     default boolean isTimeRangeValid() {

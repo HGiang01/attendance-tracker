@@ -45,7 +45,7 @@ public class ProjectService {
                 .map(project -> new SignupProject(project.getId(), project.getName(),
                         project.getShifts().stream()
                                 .map(shift -> new SignupProject.ShiftOption(shift.getId(), shift.getName(),
-                                        shift.getStartTime(), shift.getEndTime()))
+                                        shift.getStartTime(), shift.getEndTime(), shift.getWorkingDays()))
                                 .toList()))
                 .toList();
     }
@@ -151,7 +151,8 @@ public class ProjectService {
         var current = new HashSet<UpdateShiftRequest>();
         for (Shift shift : project.getShifts()) {
             current.add(new UpdateShiftRequest(shift.getId(), shift.getName(), shift.getStartTime(),
-                    shift.getEndTime(), shift.getBreakStartTime(), shift.getBreakEndTime()));
+                    shift.getEndTime(), shift.getBreakStartTime(), shift.getBreakEndTime(),
+                    java.util.Set.copyOf(shift.getWorkingDays())));
         }
         return current.equals(new HashSet<>(requests));
     }
@@ -242,11 +243,13 @@ public class ProjectService {
         shift.setEndTime(input.endTime());
         shift.setBreakStartTime(input.breakStartTime());
         shift.setBreakEndTime(input.breakEndTime());
+        shift.setWorkingDays(input.workingDays().stream().sorted().toList());
     }
 
     private ShiftResponse toShiftResponse(Shift shift) {
         return new ShiftResponse(shift.getId(), shift.getName(),
-                shift.getStartTime(), shift.getEndTime(), shift.getBreakStartTime(), shift.getBreakEndTime());
+                shift.getStartTime(), shift.getEndTime(), shift.getBreakStartTime(), shift.getBreakEndTime(),
+                shift.getWorkingDays());
     }
 
     private ProjectResponse toProjectResponse(Project project) {

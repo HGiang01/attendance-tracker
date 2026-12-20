@@ -2,6 +2,7 @@ package me.giangnguyen.attendancetracker.user.dto;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.List;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
@@ -31,6 +32,6 @@ public record PendingUserResponse(
             LocalTime startTime,
             LocalTime endTime,
             LocalTime breakStartTime,
-            LocalTime breakEndTime
+            LocalTime breakEndTime, List<Integer> workingDays
     ) {}
 }

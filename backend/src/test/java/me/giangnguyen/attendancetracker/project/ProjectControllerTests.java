@@ -27,7 +27,7 @@ class ProjectControllerTests {
     private static final String URL = "/api/v1/projects";
     private static final String BODY = """
             {"name":"Project","location":"Office","startDate":"2026-12-01",
-             "shifts":[{"name":"Morning","startTime":"08:00","endTime":"17:00",
+             "shifts":[{"name":"Morning","workingDays":[1,3,5],"startTime":"08:00","endTime":"17:00",
                       "breakStartTime":"12:00","breakEndTime":"13:00"}]}
             """;
     private final UUID managerId = UUID.randomUUID();
@@ -96,6 +96,7 @@ class ProjectControllerTests {
         project.setEndDate(LocalDate.of(2026, 12, 31));
         Shift shift = new Shift();
         shift.setId(UUID.randomUUID());
+        shift.setWorkingDays(java.util.List.of(1, 3, 5));
         shift.setStartTime(LocalTime.of(8, 0));
         shift.setEndTime(LocalTime.of(17, 0));
         shift.setBreakStartTime(LocalTime.NOON);
