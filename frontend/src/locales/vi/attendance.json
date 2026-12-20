@@ -1,4 +1,5 @@
 {
+  "dayOff": "Hôm nay là ngày nghỉ theo ca của bạn. Bạn không cần chấm công.",
   "title": "Chấm công vị trí",
   "idle": "Chưa vào ca",
   "in": "Đã vào ca",
@@ -46,6 +47,7 @@
   "lunchStart": "Nghỉ trưa",
   "lunchEnd": "Hết nghỉ trưa",
   "shiftEnd": "Kết ca",
+  "missed": "Bỏ lỡ",
   "early": "Sớm",
   "onTime": "Đúng giờ",
   "late": "Trễ",

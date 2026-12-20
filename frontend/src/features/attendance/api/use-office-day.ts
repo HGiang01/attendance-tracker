@@ -2,24 +2,25 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { api } from "@/lib/axios"
 import type { Point } from "../location"
 import type { ShiftTimes } from "../shift-phase"
-import type { WorkMode } from "../office-status"
+import type { Schedule, WorkMode } from "../office-status"
 
-type Entry = Point & { seq: number; time: string }
 type Day = ShiftTimes & {
   date: string
   workMode: WorkMode
   project: string
   shift: string
-  events: Entry[]
+  workingDays: number[]
+  schedules: Schedule[]
 }
-const path = "/attendance/today"
+const path = "/attendance/me"
 
 export function useOfficeDay(userId: string, date: string) {
   const client = useQueryClient()
   const queryKey = ["attendance", userId, date]
   const day = useQuery({
     queryKey,
-    queryFn: async ({ signal }) => (await api.get<Day>(path, { signal })).data,
+    queryFn: async ({ signal }) =>
+      (await api.get<Day>(`${path}/days/${date}`, { signal })).data,
     retry: false,
     refetchOnWindowFocus: false,
     gcTime: 0,

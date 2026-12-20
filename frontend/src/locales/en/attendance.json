@@ -1,4 +1,5 @@
 {
+  "dayOff": "Today is a day off for your shift. No attendance is required.",
   "title": "Location attendance",
   "idle": "Not clocked in",
   "in": "Clocked in",
@@ -46,6 +47,7 @@
   "lunchStart": "Lunch start",
   "lunchEnd": "Lunch end",
   "shiftEnd": "Shift end",
+  "missed": "Missed",
   "early": "Early",
   "onTime": "On time",
   "late": "Late",

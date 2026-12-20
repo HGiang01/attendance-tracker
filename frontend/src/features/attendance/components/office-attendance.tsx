@@ -1,3 +1,5 @@
+import { isAxiosError } from "@/lib/axios"
+import { useWorkingDays } from "@/lib/use-working-days"
 import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 import {
@@ -37,10 +39,11 @@ const clock = new Intl.DateTimeFormat("en-GB", {
   timeZone,
   timeStyle: "medium",
 })
-const gradeColors: Record<Timing, string> = {
+const gradeColors: Record<Timing | "missed", string> = {
   early: "bg-muted text-muted-foreground",
   onTime: "bg-green-700 text-white",
   late: "bg-orange-400 text-black",
+  missed: "bg-red-700 text-white",
   overdue: "bg-red-700 text-white",
 }
 const card =
@@ -52,6 +55,7 @@ function coordinates(point: Point) {
 
 export function OfficeAttendance({ userId }: { userId: string }) {
   const { t, i18n } = useTranslation("attendance")
+  const { formatDays } = useWorkingDays()
   const [showHistory, setShowHistory] = useState(false)
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
@@ -96,6 +100,15 @@ export function OfficeAttendance({ userId }: { userId: string }) {
         {!fix && permission}
       </>
     )
+  if (
+    isAxiosError(day.error) &&
+    day.error.response?.data?.errorCode === "NON_WORKING_DAY"
+  )
+    return (
+      <section className={card}>
+        <p role="status">{t("dayOff")}</p>
+      </section>
+    )
   if (!data || data.date !== date)
     return (
       <section className={card}>
@@ -107,8 +120,17 @@ export function OfficeAttendance({ userId }: { userId: string }) {
       </section>
     )
 
-  const { seq, slots } = officeStatus(data.events, data.workMode)
-  const phase = shiftPhase(data, clock.format(now), data.workMode, slots)
+  const { activeScheduleIndex, punchTimes, canRecord } = officeStatus(
+    data.schedules,
+    now
+  )
+  const phase = shiftPhase(
+    data,
+    clock.format(now),
+    data.workMode,
+    punchTimes,
+    data.schedules.map((schedule) => schedule.status)
+  )
   const mode =
     data.workMode === "FIELD"
       ? "field"
@@ -123,11 +145,15 @@ export function OfficeAttendance({ userId }: { userId: string }) {
   const inside = current && locationAllowed(data.workMode, fix, office)
   const accurate = fix && accuracyAllowed(fix.accuracy, accuracyLimit)
   const canPunch =
-    inside && accurate && seq !== null && !recordAttendance.isPending
+    mode === "office" &&
+    inside &&
+    accurate &&
+    canRecord &&
+    !recordAttendance.isPending
   function submit() {
     const submittedAt = new Date()
     if (
-      seq === null ||
+      !canRecord ||
       !canPunch ||
       !fix ||
       !fresh(fix.timestamp, submittedAt.getTime()) ||
@@ -156,6 +182,9 @@ export function OfficeAttendance({ userId }: { userId: string }) {
                 {data.shift} ·{" "}
                 <span className="whitespace-nowrap tabular-nums">
                   {data.start.slice(0, 5)}–{data.end.slice(0, 5)}
+                </span>
+                <span className="block text-xs font-normal text-muted-foreground">
+                  {formatDays(data.workingDays)}
                 </span>
               </span>
             </div>
@@ -188,21 +217,24 @@ export function OfficeAttendance({ userId }: { userId: string }) {
           >
             <strong>{t("history")}</strong>
             {day.isError && <p role="alert">{t("loadError")}</p>}
-            {!data.events.length && (
+            {!punchTimes.some(Boolean) && (
               <p className="mt-1 text-muted-foreground">{t("empty")}</p>
             )}
-            {data.events.map((event) => (
-              <div key={event.seq} className="mt-1 flex justify-between">
-                <span>
-                  {event.seq}. {t(event.seq % 2 ? "entry" : "leave")}
-                  {phase.grades[event.seq - 1] &&
-                    " · " + t(phase.grades[event.seq - 1]!)}
-                </span>
-                <time className="font-mono">
-                  {clock.format(new Date(event.time))}
-                </time>
-              </div>
-            ))}
+            {data.schedules.map(
+              ({ event, eventType }, index) =>
+                event && (
+                  <div key={index} className="mt-1 flex justify-between">
+                    <span>
+                      {index + 1}.{" "}
+                      {t(eventType === "CHECK_IN" ? "entry" : "leave")}
+                      {phase.grades[index] && " · " + t(phase.grades[index]!)}
+                    </span>
+                    <time className="font-mono">
+                      {clock.format(new Date(event.time))}
+                    </time>
+                  </div>
+                )
+            )}
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5">
             <span
@@ -213,19 +245,28 @@ export function OfficeAttendance({ userId }: { userId: string }) {
               {t(mode)}
             </span>
             <ol aria-label={t("history")} className="flex gap-1.5 sm:gap-3">
-              {slots.map((value, i) => {
-                const grade = phase.grades[i]
+              {punchTimes.map((punchTime, scheduleIndex) => {
+                const grade = phase.grades[scheduleIndex]
                 return (
                   <li
-                    key={i}
+                    key={scheduleIndex}
                     aria-label={
-                      t(i % 2 === 0 ? "entry" : "leave") +
-                      (grade ? " · " + t(grade) : "")
+                      t(
+                        data.schedules[scheduleIndex].eventType === "CHECK_IN"
+                          ? "entry"
+                          : "leave"
+                      ) + (grade ? " · " + t(grade) : "")
                     }
-                    aria-current={seq === i + 1 ? "step" : undefined}
+                    aria-current={
+                      activeScheduleIndex === scheduleIndex ? "step" : undefined
+                    }
                     className={
                       "flex flex-col items-center gap-1 font-mono text-[11px] sm:text-xs " +
-                      (!value && !grade && seq !== i + 1 ? "opacity-40" : "")
+                      (!punchTime &&
+                      !grade &&
+                      activeScheduleIndex !== scheduleIndex
+                        ? "opacity-40"
+                        : "")
                     }
                   >
                     <span
@@ -233,17 +274,21 @@ export function OfficeAttendance({ userId }: { userId: string }) {
                         "grid h-6 w-8 place-items-center rounded-sm border font-bold sm:h-7 sm:w-10 " +
                         (grade
                           ? "border-transparent " + gradeColors[grade]
-                          : value
+                          : punchTime
                             ? "bg-muted text-foreground"
-                            : seq === i + 1
+                            : activeScheduleIndex === scheduleIndex
                               ? "bg-foreground text-background"
                               : "bg-background text-muted-foreground")
                       }
                     >
-                      {value ? <Check className="size-4" /> : i + 1}
+                      {punchTime ? (
+                        <Check className="size-4" />
+                      ) : (
+                        scheduleIndex + 1
+                      )}
                     </span>
                     <span className="text-muted-foreground">
-                      {value?.slice(0, 5) ?? "--:--"}
+                      {punchTime?.slice(0, 5) ?? "--:--"}
                     </span>
                   </li>
                 )
@@ -355,7 +400,7 @@ export function OfficeAttendance({ userId }: { userId: string }) {
       >
         {recordAttendance.isPending ? (
           <LoaderCircle className="animate-spin" />
-        ) : seq === null ? (
+        ) : punchTimes.every(Boolean) ? (
           <Check />
         ) : (
           <MapPinCheck />

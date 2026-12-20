@@ -19,9 +19,13 @@ test("shift opens 30 minutes early with exact second boundaries", () => {
     ["09:00", "shiftStart", "late"],
     ["09:00:01", "shiftStart", "overdue"],
     ["16:59:59", "working", null],
-    ["17:00", "shiftEnd", "onTime"],
-    ["17:30:01", "shiftEnd", "late"],
-    ["18:00:01", "shiftEnd", "overdue"],
+    ["17:00", "working", null],
+    ["17:29:59", "working", null],
+    ["17:30", "shiftEnd", "onTime"],
+    ["17:30:01", "shiftEnd", "onTime"],
+    ["18:00", "shiftEnd", "onTime"],
+    ["18:00:01", "shiftEnd", "late"],
+    ["23:59:59", "shiftEnd", "late"],
   ]) {
     const phase = shiftPhase(shift, now, "OFFICE", empty)
     assert.equal(phase.label, label, now)
@@ -37,7 +41,7 @@ test("completed punches keep their timing even as the clock advances", () => {
   assert.equal(phase.grade, "late")
   assert.deepEqual(
     shiftPhase(shift, "20:00", "OFFICE", ["07:59:59", "18:00:01"]).grades,
-    ["early", "overdue"]
+    ["early", "late"]
   )
 })
 test("lunch milestones are informational unless field punches are required", () => {
@@ -69,4 +73,21 @@ test("field shifts without a break do not invent lunch deadlines", () => {
     null,
   ])
   assert.deepEqual(phase.grades, ["onTime", null, null, "onTime"])
+})
+
+test("office preserves a late grade when the displayed time loses milliseconds", () => {
+  const phase = shiftPhase(shift, "12:00", "OFFICE", ["08:30", null], ["LATE", "WAITING"])
+  assert.equal(phase.grades[0], "late")
+})
+
+test("office uses saved results for a missed entry and early checkout", () => {
+  const phase = shiftPhase(
+    shift,
+    "18:00",
+    "OFFICE",
+    [null, "17:15"],
+    ["MISSED", "EARLY"]
+  )
+  assert.deepEqual(phase.grades, ["missed", "early"])
+  assert.equal(phase.grade, "early")
 })

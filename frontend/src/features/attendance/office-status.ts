@@ -1,4 +1,3 @@
-type EventTime = { seq: number; time: string }
 const punchTime = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Ho_Chi_Minh",
   hour: "2-digit",
@@ -8,18 +7,30 @@ const punchTime = new Intl.DateTimeFormat("en-GB", {
 
 export type WorkMode = "OFFICE" | "BUSINESS_TRIP" | "FIELD"
 
-export function slotCount(mode: WorkMode) {
-  return mode === "FIELD" ? 4 : 2
+export type Schedule = {
+  workMode: WorkMode
+  scheduledTime: string
+  eventType: "CHECK_IN" | "CHECK_OUT"
+  status: "WAITING" | "ON_TIME" | "EARLY" | "LATE" | "MISSED"
+  event: { time: string } | null
 }
 
-export function officeStatus(events: EventTime[], mode: WorkMode = "OFFICE") {
-  const slots = Array.from({ length: slotCount(mode) }, (_, index) => {
-    const event = events.find((item) => item.seq === index + 1)
-    return event ? punchTime.format(new Date(event.time)) : null
-  })
-  const last = slots.findLastIndex((value) => value !== null)
-  return {
-    slots,
-    seq: last + 1 >= slots.length ? null : last + 2,
-  } as const
+export function officeStatus(schedules: Schedule[], now: Date) {
+  const punchTimes = schedules.map(({ event }) =>
+    event ? punchTime.format(new Date(event.time)) : null
+  )
+  const lastScheduleIndex = schedules.length - 1
+  const isCheckOutTime =
+    lastScheduleIndex > 0 &&
+    now.getTime() >= Date.parse(schedules[lastScheduleIndex].scheduledTime)
+  const activeScheduleIndex =
+    schedules[0]?.workMode === "OFFICE"
+      ? isCheckOutTime
+        ? lastScheduleIndex
+        : 0
+      : schedules.findIndex((schedule) => schedule.status === "WAITING")
+  const canRecord =
+    schedules[activeScheduleIndex]?.status === "WAITING" &&
+    !schedules[activeScheduleIndex].event
+  return { punchTimes, activeScheduleIndex, canRecord }
 }
