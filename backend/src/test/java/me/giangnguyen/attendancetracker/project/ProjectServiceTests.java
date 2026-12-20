@@ -1,45 +1,60 @@
 package me.giangnguyen.attendancetracker.project;
 
-import jakarta.persistence.EntityManager;
-import me.giangnguyen.attendancetracker.attendance.AttendanceService;
-import me.giangnguyen.attendancetracker.project.exception.ProjectHasAttendanceException;
-import me.giangnguyen.attendancetracker.user.User;
-import org.springframework.jdbc.core.JdbcTemplate;
-import me.giangnguyen.attendancetracker.project.dto.CreateProjectRequest;
-import me.giangnguyen.attendancetracker.project.dto.CreateShiftRequest;
-import me.giangnguyen.attendancetracker.project.dto.UpdateProjectRequest;
-import me.giangnguyen.attendancetracker.project.dto.UpdateShiftRequest;
-import me.giangnguyen.attendancetracker.project.exception.InvalidShiftSelectionException;
-import me.giangnguyen.attendancetracker.user.UserService;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.BeforeEach;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.test.context.support.WithMockUser;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.verify;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.annotation.Transactional;
+
+import jakarta.persistence.EntityManager;
+import me.giangnguyen.attendancetracker.attendance.AttendanceService;
+import me.giangnguyen.attendancetracker.attendance.dto.AttendanceOfficeRequest;
+import me.giangnguyen.attendancetracker.project.dto.CreateProjectRequest;
+import me.giangnguyen.attendancetracker.project.dto.CreateShiftRequest;
+import me.giangnguyen.attendancetracker.project.dto.UpdateProjectRequest;
+import me.giangnguyen.attendancetracker.project.dto.UpdateShiftRequest;
+import me.giangnguyen.attendancetracker.project.exception.InvalidShiftSelectionException;
+import me.giangnguyen.attendancetracker.project.exception.ProjectHasAttendanceException;
+import me.giangnguyen.attendancetracker.user.User;
+import me.giangnguyen.attendancetracker.user.UserService;
 
 @SpringBootTest
 @Transactional
 @WithMockUser(roles = "MANAGER")
 class ProjectServiceTests {
     private static final java.util.Set<Integer> WORKING_DAYS = java.util.Set.of(1, 3, 5);
-    @Autowired ProjectService service;
-    @Autowired AttendanceService attendance;
-    @Autowired JdbcTemplate jdbc;
-    @Autowired ShiftRepository shiftRepository;
-    @Autowired EntityManager entityManager;
-    @MockitoBean UserService users;
+    @Autowired
+    ProjectService service;
+    @Autowired
+    AttendanceService attendance;
+    @Autowired
+    JdbcTemplate jdbc;
+    @Autowired
+    ShiftRepository shiftRepository;
+    @Autowired
+    EntityManager entityManager;
+    @MockitoBean
+    UserService users;
 
     private UUID manager;
     private final CreateShiftRequest morning = new CreateShiftRequest("Morning", LocalTime.of(8, 0),
@@ -136,7 +151,9 @@ class ProjectServiceTests {
         LocalDate start = LocalDate.of(2026, 12, 1);
         String name = "Shared " + UUID.randomUUID();
         var project = service.create(manager, new CreateProjectRequest(name, "Office", start,
-                start.plusDays(5), List.of(morning)));
+                start.plusDays(5), List.of(new CreateShiftRequest("Morning", LocalTime.of(8, 0),
+                        LocalTime.of(17, 0), LocalTime.NOON, LocalTime.of(13, 0),
+                        java.util.Set.of(1, 2, 3, 4, 5, 6, 7)))));
         UUID shiftId = project.shifts().getFirst().id();
         entityManager.flush();
 
@@ -144,16 +161,31 @@ class ProjectServiceTests {
                 UUID.class, name);
         User office = createEmployee(position, project.id(), shiftId, "OFFICE", "EMPLOYEE");
         User field = createEmployee(position, project.id(), shiftId, "FIELD", "FIELD_WORKER");
-        var officeDay = attendance.getOrCreateWorkDay(office, start);
-        var fieldDay = attendance.getOrCreateWorkDay(field, start);
+        when(users.lockActiveUser(office.getId())).thenReturn(office);
+        when(users.lockActiveUser(field.getId())).thenReturn(field);
+        when(users.getActiveUser(office.getId())).thenReturn(office);
+        var today = LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
+        var officeDay = attendance.getUserAttendanceByDate(office.getId(), today);
+        var fieldDay = attendance.getUserAttendanceByDate(field.getId(), today);
         entityManager.flush();
         entityManager.clear();
 
-        assertEquals("OFFICE", attendance.getOrCreateWorkDay(office, start).getWorkMode());
-        assertEquals("FIELD", attendance.getOrCreateWorkDay(field, start).getWorkMode());
-        assertEquals(officeDay.getShift().getId(), fieldDay.getShift().getId());
+        assertEquals("OFFICE", officeDay.workMode());
+        assertEquals("FIELD", fieldDay.workMode());
+        assertEquals(4, fieldDay.schedules().size());
+        assertEquals(officeDay.shift(), fieldDay.shift());
+        assertFalse(attendance.hasAttendanceForProject(project.id()));
+        attendance.recordAttendance(office.getId(), new AttendanceOfficeRequest(BigDecimal.TEN, BigDecimal.ONE));
+        entityManager.flush();
+        entityManager.clear();
+        assertEquals(1, attendance.getUserAttendanceByDate(office.getId(), officeDay.date()).schedules().stream()
+                .filter(slot -> slot.event() != null).count());
+        assertTrue(attendance.hasAttendanceForProject(project.id()));
 
-        var extension = new UpdateProjectRequest(name, "Office", start, start.plusDays(10), List.of(morningShift(shiftId)));
+        var extension = new UpdateProjectRequest(name, "Office", start, start.plusDays(10),
+                List.of(new UpdateShiftRequest(shiftId, "Morning", LocalTime.of(8, 0),
+                        LocalTime.of(17, 0), LocalTime.NOON, LocalTime.of(13, 0),
+                        java.util.Set.of(1, 2, 3, 4, 5, 6, 7))));
         assertEquals(extension.endDate(), service.update(manager, project.id(), extension).endDate());
         entityManager.flush();
         entityManager.clear();
@@ -258,7 +290,8 @@ class ProjectServiceTests {
         var renamed = new UpdateShiftRequest(shiftId, "Day", morning.startTime(), morning.endTime(), null, null,
                 WORKING_DAYS);
 
-        assertThrows(InvalidShiftSelectionException.class, () -> service.update(manager, created.id(), updateProject(renamed, morningShift(shiftId))));
+        assertThrows(InvalidShiftSelectionException.class,
+                () -> service.update(manager, created.id(), updateProject(renamed, morningShift(shiftId))));
     }
 
     @Test

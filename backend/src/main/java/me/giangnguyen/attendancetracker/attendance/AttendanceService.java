@@ -1,23 +1,34 @@
 package me.giangnguyen.attendancetracker.attendance;
 
-import lombok.RequiredArgsConstructor;
-import me.giangnguyen.attendancetracker.attendance.dto.AttendanceOfficeRequest;
-import me.giangnguyen.attendancetracker.attendance.dto.AttendanceResponse;
-import me.giangnguyen.attendancetracker.attendance.exception.InvalidWorkScheduleException;
-import me.giangnguyen.attendancetracker.schedule.WorkScheduleRepository;
-import me.giangnguyen.attendancetracker.user.User;
-import me.giangnguyen.attendancetracker.user.UserService;
-import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
+import java.time.Duration;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.UUID;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import lombok.RequiredArgsConstructor;
+import me.giangnguyen.attendancetracker.attendance.day.WorkDay;
+import me.giangnguyen.attendancetracker.attendance.day.WorkDayRepository;
+import me.giangnguyen.attendancetracker.attendance.dto.AttendanceOfficeRequest;
+import me.giangnguyen.attendancetracker.attendance.dto.AttendancePlan;
+import me.giangnguyen.attendancetracker.attendance.dto.AttendanceResponse;
+import me.giangnguyen.attendancetracker.attendance.exception.AttendanceDayNotFoundException;
+import me.giangnguyen.attendancetracker.attendance.exception.InvalidWorkScheduleException;
+import me.giangnguyen.attendancetracker.attendance.exception.NonWorkingDayException;
+import me.giangnguyen.attendancetracker.attendance.schedule.WorkSchedule;
+import me.giangnguyen.attendancetracker.attendance.schedule.WorkScheduleRepository;
+import me.giangnguyen.attendancetracker.request.Request;
+import me.giangnguyen.attendancetracker.request.RequestService;
+import me.giangnguyen.attendancetracker.user.User;
+import me.giangnguyen.attendancetracker.user.UserService;
 
 @Service
 @RequiredArgsConstructor
@@ -27,123 +38,236 @@ public class AttendanceService {
     private final WorkScheduleRepository workScheduleRepository;
     private final AttendanceEventRepository attendanceEventRepository;
     private final UserService userService;
+    private final RequestService requestService;
 
-    @Transactional(readOnly = true)
+    @Value("${app.attendance.punch-window-minutes}")
+    private int punchWindowMinutes;
+
+    @Transactional
     @PreAuthorize("isAuthenticated()")
-    public AttendanceResponse getToday(UUID userId) {
-        User user = userService.getActiveUser(userId);
-        WorkDay day = resolveWorkDay(user, LocalDate.now(ZONE));
-        requireAttendance(user, day);
-        return toResponse(day, getEvents(day));
+    public AttendanceResponse getUserAttendanceByDate(UUID userId, LocalDate date) {
+        if (date.equals(LocalDate.now(ZONE))) {
+            User user = userService.lockActiveUser(userId);
+            requireAttendance(user);
+            return toAttendanceResponse(getOrCreateAttendancePlan(user, date));
+        }
+
+        requireAttendance(userService.getActiveUser(userId));
+        return toAttendanceResponse(workDayRepository.findByUserIdAndWorkDate(userId, date)
+                .map(this::loadAttendancePlan).orElseThrow(AttendanceDayNotFoundException::new));
     }
 
     @Transactional
     @PreAuthorize("isAuthenticated()")
     public AttendanceResponse recordAttendance(UUID userId, AttendanceOfficeRequest request) {
-        // Serialize submissions for this user before assigning the next sequence.
         User user = userService.lockActiveUser(userId);
-        var now = OffsetDateTime.now(ZONE);
+        requireAttendance(user);
+        return recordAttendanceAt(user, request, OffsetDateTime.now(ZONE));
+    }
 
-        WorkDay day = resolveWorkDay(user, now.toLocalDate());
-        requireAttendance(user, day);
-        var events = new ArrayList<>(getEvents(day));
-        int next = events.isEmpty() ? 1 : events.getLast().getSeq() + 1;
-        int limit = "FIELD".equals(day.getWorkMode()) ? 4 : 2;
-        if (next > limit) {
+    AttendanceResponse recordAttendanceAt(User user, AttendanceOfficeRequest request, OffsetDateTime punchTime) {
+        var plan = getOrCreateAttendancePlan(user, punchTime.toLocalDate());
+        var currentSchedule = resolveOfficeSchedule(plan.schedules(), punchTime);
+        if (!"WAITING".equals(currentSchedule.getStatus()) || currentSchedule.getEvent() != null) {
             throw new InvalidWorkScheduleException();
         }
 
         var event = new AttendanceEvent();
-        event.setWorkDay(saveIfNew(day));
-        event.setSeq((short) next);
-        event.setEventTime(now);
+        event.setWorkSchedule(currentSchedule);
+        event.setEventTime(punchTime);
         event.setLatitude(request.latitude());
         event.setLongitude(request.longitude());
-        events.add(attendanceEventRepository.save(event));
-        return toResponse(day, events);
+        currentSchedule.setEvent(attendanceEventRepository.save(event));
+
+        currentSchedule.setStatus(determinePunchStatus(currentSchedule, punchTime));
+        boolean completed = plan.schedules().stream().allMatch(schedule -> schedule.getEvent() != null);
+        plan.workDay().setStatus(completed ? "COMPLETED" : "IN_PROGRESS");
+        if ("CHECK_OUT".equals(currentSchedule.getEventType())) {
+            finalizeOfficeDay(plan);
+        }
+        return toAttendanceResponse(plan);
     }
 
-    @Transactional
-    public WorkDay getOrCreateWorkDay(User user, LocalDate date) {
-        return saveIfNew(resolveWorkDay(user, date));
+    private void requireAttendance(User user) {
+        if (!Boolean.TRUE.equals(user.getIsAttendanceRequired())) {
+            throw new InvalidWorkScheduleException();
+        }
     }
 
-    private WorkDay saveIfNew(WorkDay day) {
-        return day.getId() == null ? workDayRepository.save(day) : day;
-    }
-
-    // Keep the assignment recorded at the first attendance event.
-    private WorkDay resolveWorkDay(User user, LocalDate date) {
+    private AttendancePlan getOrCreateAttendancePlan(User user, LocalDate date) {
         return workDayRepository.findByUserIdAndWorkDate(user.getId(), date)
-                .orElseGet(() -> resolveAssignment(user, date));
+                .map(this::loadAttendancePlan).orElseGet(() -> createAttendancePlan(user, date));
     }
 
-    private WorkDay resolveAssignment(User user, LocalDate date) {
-        var schedules = workScheduleRepository.findAllByUserIdAndWorkDateAndRequestStatus(
-                user.getId(), date, "APPROVED");
-        WorkDay day = new WorkDay();
-        day.setUser(user);
-        day.setWorkDate(date);
-        // Overtime supplements the regular shift. Leave and conflicting assignments block attendance.
-        var assignments = schedules.stream()
-                .map(schedule -> schedule.getRequest())
-                .filter(request -> !"OVERTIME".equals(request.getRequestTypeCode()))
-                .toList();
-        if (assignments.isEmpty()) {
-            day.setWorkMode(user.getDefaultWorkMode());
-            day.setProject(user.getDefaultProject());
-            day.setShift(user.getDefaultShift());
-            return day;
+    private AttendancePlan loadAttendancePlan(WorkDay workDay) {
+        var schedules = workScheduleRepository
+                .findByWorkDayIdAndStatusNotOrderByScheduledTime(workDay.getId(), "CANCELLED");
+        // Return error if the schedules is cancelled or empty
+        if (schedules.isEmpty() || "LEAVE".equals(workDay.getStatus())) {
+            throw new InvalidWorkScheduleException();
+        }
+        return new AttendancePlan(workDay, schedules);
+    }
+
+    private AttendancePlan createAttendancePlan(User user, LocalDate date) {
+        var approvedRequest = requestService.findApprovedRequestForDate(user.getId(), date);
+
+        // If the user has a default shift, check if the date is a working day for that shift
+        if (approvedRequest.isEmpty()) {
+            var defaultShift = user.getDefaultShift();
+            if (defaultShift != null && !defaultShift.getWorkingDays().contains(date.getDayOfWeek().getValue())) {
+                throw new NonWorkingDayException();
+            }
         }
 
-        var request = assignments.getFirst();
-        if (assignments.size() > 1 || !isWorkMode(request.getRequestTypeCode())) {
+        String workMode = approvedRequest.map(Request::getRequestTypeCode).orElse(user.getDefaultWorkMode());
+        var project = approvedRequest.map(Request::getProject).orElse(user.getDefaultProject());
+        var shift = approvedRequest.map(Request::getShift).orElse(user.getDefaultShift());
+        if (project == null || shift == null || workMode == null
+                || !List.of("OFFICE", "FIELD", "BUSINESS_TRIP").contains(workMode)) {
             throw new InvalidWorkScheduleException();
         }
 
-        var shift = request.getShift() != null ? request.getShift() : user.getDefaultShift();
-        var project = request.getProject();
-        if (project == null && shift != null) {
-            project = shift.getProject();
+        var workDay = new WorkDay();
+        workDay.setUser(user);
+        workDay.setWorkDate(date);
+        workDay.setProject(project);
+        workDay.setShift(shift);
+
+        var schedules = new ArrayList<WorkSchedule>();
+        schedules.add(createWorkSchedule(workDay, workMode, "CHECK_IN", shift.getStartTime()));
+        schedules.add(createWorkSchedule(workDay, workMode, "CHECK_OUT", shift.getEndTime()));
+
+        // Add break schedules for FIELD work mode (4 times a day for attendance tracking)
+        if ("FIELD".equals(workMode)) {
+            schedules.add(createWorkSchedule(workDay, workMode, "CHECK_OUT", shift.getBreakStartTime()));
+            schedules.add(createWorkSchedule(workDay, workMode, "CHECK_IN", shift.getBreakEndTime()));
         }
-        if (project != null && shift != null && shift.getProject() != null
-                && !Objects.equals(project.getId(), shift.getProject().getId())) {
+
+        workDayRepository.save(workDay);
+        workScheduleRepository.saveAll(schedules);
+        return new AttendancePlan(workDay, schedules);
+    }
+
+    private WorkSchedule createWorkSchedule(WorkDay workDay, String workMode, String eventType,
+            LocalTime scheduledTime) {
+        if (scheduledTime == null) {
             throw new InvalidWorkScheduleException();
         }
-        day.setWorkMode(request.getRequestTypeCode());
-        day.setProject(project != null ? project : user.getDefaultProject());
-        day.setShift(shift);
-        return day;
+
+        var schedule = new WorkSchedule();
+        schedule.setWorkDay(workDay);
+        schedule.setWorkMode(workMode);
+        schedule.setEventType(eventType);
+        schedule.setScheduledTime(workDay.getWorkDate().atTime(scheduledTime).atZone(ZONE).toOffsetDateTime());
+        return schedule;
     }
 
-    private boolean isWorkMode(String mode) {
-        return "FIELD".equals(mode) || "BUSINESS_TRIP".equals(mode) || "OFFICE".equals(mode);
-    }
-
-    private void requireAttendance(User user, WorkDay day) {
-        if (!Boolean.TRUE.equals(user.getIsAttendanceRequired()) || !isWorkMode(day.getWorkMode())
-                || day.getProject() == null || day.getShift() == null) {
+    private WorkSchedule resolveOfficeSchedule(List<WorkSchedule> schedules, OffsetDateTime now) {
+        if (schedules.size() != 2
+                || schedules.stream().anyMatch(schedule -> !"OFFICE".equals(schedule.getWorkMode()))) {
             throw new InvalidWorkScheduleException();
         }
+
+        var checkOutSchedule = schedules.getLast();
+        return now.isBefore(checkOutSchedule.getScheduledTime()) ? schedules.getFirst() : checkOutSchedule;
     }
 
-    private List<AttendanceEvent> getEvents(WorkDay day) {
-        return day.getId() == null ? List.of() : attendanceEventRepository.findByWorkDayIdOrderBySeq(day.getId());
+    private String determinePunchStatus(WorkSchedule schedule, OffsetDateTime punchTime) {
+        var scheduledTime = schedule.getScheduledTime();
+
+        if ("CHECK_OUT".equals(schedule.getEventType())) {
+            return determineCheckOutStatus(scheduledTime, punchTime);
+        }
+
+        // CHECK_IN
+        return determineCheckInStatus(scheduledTime, punchTime);
     }
 
-    private AttendanceResponse toResponse(WorkDay day, List<AttendanceEvent> events) {
-        var shift = day.getShift();
-        var entries = events.stream()
-                .map(event -> new AttendanceResponse.EventResponse(event.getSeq(), event.getEventTime(),
-                        event.getLatitude(), event.getLongitude()))
-                .toList();
-        return new AttendanceResponse(day.getWorkDate(), day.getWorkMode(), day.getProject().getName(),
-                shift.getName(), shift.getStartTime(), shift.getEndTime(),
-                shift.getBreakStartTime(), shift.getBreakEndTime(), entries);
+    private String determineCheckInStatus(OffsetDateTime scheduledTime, OffsetDateTime punchTime) {
+        var onTimeStart = scheduledTime.minusMinutes(punchWindowMinutes);
+        var lateDeadline = scheduledTime.plusMinutes(punchWindowMinutes);
+
+        if (punchTime.isBefore(onTimeStart)) {
+            return "EARLY";
+        }
+
+        if (!punchTime.isAfter(scheduledTime)) {
+            return "ON_TIME";
+        }
+
+        if (!punchTime.isAfter(lateDeadline)) {
+            return "LATE";
+        }
+
+        return "MISSED";
+    }
+
+    private String determineCheckOutStatus(OffsetDateTime scheduledTime, OffsetDateTime punchTime) {
+        var onTimeDeadline = scheduledTime.plusMinutes(punchWindowMinutes);
+
+        if (punchTime.isAfter(onTimeDeadline)) {
+            return "LATE";
+        }
+
+        return "ON_TIME";
+    }
+
+    private void finalizeOfficeDay(AttendancePlan plan) {
+        var workDay = plan.workDay();
+        var checkInSchedule = plan.schedules().getFirst();
+        var checkOutSchedule = plan.schedules().getLast();
+        if (checkInSchedule.getEvent() == null) {
+            checkInSchedule.setStatus("MISSED");
+            return;
+        }
+
+        var workStart = checkInSchedule.getEvent().getEventTime().toInstant();
+        var workEnd = checkOutSchedule.getEvent().getEventTime().toInstant();
+        var scheduledStart = checkInSchedule.getScheduledTime().toInstant();
+        var scheduledEnd = checkOutSchedule.getScheduledTime().toInstant();
+        if (workStart.isBefore(scheduledStart))
+            workStart = scheduledStart;
+        if (workEnd.isAfter(scheduledEnd))
+            workEnd = scheduledEnd;
+
+        var workedDuration = Duration.between(workStart, workEnd);
+        var shift = workDay.getShift();
+        if (shift.getBreakStartTime() != null && shift.getBreakEndTime() != null) {
+            var breakStart = workDay.getWorkDate().atTime(shift.getBreakStartTime()).atZone(ZONE).toInstant();
+            var breakEnd = workDay.getWorkDate().atTime(shift.getBreakEndTime()).atZone(ZONE).toInstant();
+            var breakOverlap = Duration.between(
+                    workStart.isAfter(breakStart) ? workStart : breakStart,
+                    workEnd.isBefore(breakEnd) ? workEnd : breakEnd);
+            if (breakOverlap.isPositive())
+                workedDuration = workedDuration.minus(breakOverlap);
+        }
+        workDay.setWorkedMinutes((short) Math.max(0, workedDuration.toMinutes()));
+    }
+
+    private AttendanceResponse toAttendanceResponse(AttendancePlan plan) {
+        var workDay = plan.workDay();
+        var shift = workDay.getShift();
+        var scheduleResponses = plan.schedules().stream().map(schedule -> {
+            var event = schedule.getEvent();
+            var eventResponse = event == null ? null
+                    : new AttendanceResponse.EventResponse(
+                            event.getEventTime(), event.getLatitude(), event.getLongitude());
+            return new AttendanceResponse.ScheduleResponse(schedule.getWorkMode(), schedule.getEventType(),
+                    schedule.getScheduledTime(), schedule.getStatus(), eventResponse);
+        }).toList();
+
+        return new AttendanceResponse(workDay.getWorkDate(), scheduleResponses.getFirst().workMode(),
+                workDay.getProject().getName(),
+                shift.getName(), shift.getWorkingDays(),
+                scheduleResponses.getFirst().scheduledTime().atZoneSameInstant(ZONE).toLocalTime(),
+                scheduleResponses.getLast().scheduledTime().atZoneSameInstant(ZONE).toLocalTime(),
+                shift.getBreakStartTime(), shift.getBreakEndTime(), workDay.getStatus(),
+                workDay.getWorkedMinutes(), scheduleResponses);
     }
 
     @Transactional(readOnly = true)
     public boolean hasAttendanceForProject(UUID projectId) {
-        return workDayRepository.existsByProjectId(projectId);
+        return attendanceEventRepository.existsByWorkScheduleWorkDayProjectId(projectId);
     }
 }

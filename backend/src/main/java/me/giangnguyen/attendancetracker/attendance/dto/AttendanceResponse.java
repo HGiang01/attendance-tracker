@@ -11,12 +11,19 @@ public record AttendanceResponse(
         String workMode,
         String project,
         String shift,
+        List<Integer> workingDays,
         LocalTime start,
         LocalTime end,
         LocalTime breakStartTime,
         LocalTime breakEndTime,
-        List<EventResponse> events
+        String status,
+        short workedMinutes,
+        List<ScheduleResponse> schedules
 ) {
-    public record EventResponse(short seq, OffsetDateTime time, BigDecimal latitude, BigDecimal longitude) {
+    public record ScheduleResponse(String workMode, String eventType, OffsetDateTime scheduledTime,
+                               String status, EventResponse event) {
+    }
+
+    public record EventResponse(OffsetDateTime time, BigDecimal latitude, BigDecimal longitude) {
     }
 }

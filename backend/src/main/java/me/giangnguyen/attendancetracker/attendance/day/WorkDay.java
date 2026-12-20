@@ -1,4 +1,4 @@
-package me.giangnguyen.attendancetracker.attendance;
+package me.giangnguyen.attendancetracker.attendance.day;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -52,24 +52,14 @@ public class WorkDay {
     @JoinColumn(name = "shift_id", nullable = false)
     private Shift shift;
 
-    @NotNull
-    @Column(name = "work_mode", nullable = false, updatable = false)
-    private String workMode;
-
-    @Generated
-    @ColumnDefault("0")
     @Column(name = "worked_minutes", nullable = false)
-    private Short workedMinutes;
+    private Short workedMinutes = 0;
 
-    @Generated
-    @ColumnDefault("0")
     @Column(name = "ot_minutes", nullable = false)
-    private Short otMinutes;
+    private Short otMinutes = 0;
 
-    @Generated
-    @ColumnDefault("'IN_PROGRESS'")
     @Column(name = "status", nullable = false, length = Integer.MAX_VALUE)
-    private String status;
+    private String status = "SCHEDULED";
 
     @Generated
     @ColumnDefault("now()")

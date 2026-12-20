@@ -1,221 +1,210 @@
 package me.giangnguyen.attendancetracker.attendance;
 
-import me.giangnguyen.attendancetracker.attendance.dto.AttendanceOfficeRequest;
-import me.giangnguyen.attendancetracker.attendance.exception.InvalidWorkScheduleException;
-import me.giangnguyen.attendancetracker.project.Project;
-import me.giangnguyen.attendancetracker.project.Shift;
-import me.giangnguyen.attendancetracker.request.Request;
-import me.giangnguyen.attendancetracker.schedule.WorkSchedule;
-import me.giangnguyen.attendancetracker.schedule.WorkScheduleRepository;
-import me.giangnguyen.attendancetracker.user.User;
-import me.giangnguyen.attendancetracker.user.UserService;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.ValueSource;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import me.giangnguyen.attendancetracker.attendance.day.WorkDay;
+import me.giangnguyen.attendancetracker.attendance.day.WorkDayRepository;
+import me.giangnguyen.attendancetracker.attendance.dto.AttendanceOfficeRequest;
+import me.giangnguyen.attendancetracker.attendance.dto.AttendanceResponse;
+import me.giangnguyen.attendancetracker.attendance.exception.AttendanceDayNotFoundException;
+import me.giangnguyen.attendancetracker.attendance.exception.InvalidWorkScheduleException;
+import me.giangnguyen.attendancetracker.attendance.exception.NonWorkingDayException;
+import me.giangnguyen.attendancetracker.attendance.schedule.WorkSchedule;
+import me.giangnguyen.attendancetracker.attendance.schedule.WorkScheduleRepository;
+import me.giangnguyen.attendancetracker.project.Project;
+import me.giangnguyen.attendancetracker.project.Shift;
+import me.giangnguyen.attendancetracker.request.Request;
+import me.giangnguyen.attendancetracker.request.RequestService;
+import me.giangnguyen.attendancetracker.user.User;
+import me.giangnguyen.attendancetracker.user.UserService;
 
 class AttendanceServiceTests {
-    private final WorkDayRepository days = mock(WorkDayRepository.class);
-    private final WorkScheduleRepository schedules = mock(WorkScheduleRepository.class);
-    private final AttendanceEventRepository events = mock(AttendanceEventRepository.class);
-    private final UserService users = mock(UserService.class);
-    private final AttendanceService service = new AttendanceService(days, schedules, events, users);
+    private final WorkDayRepository workDayRepository = mock(WorkDayRepository.class);
+    private final WorkScheduleRepository workScheduleRepository = mock(WorkScheduleRepository.class);
+    private final AttendanceEventRepository attendanceEventRepository = mock(AttendanceEventRepository.class);
+    private final UserService userService = mock(UserService.class);
+    private final RequestService requestService = mock(RequestService.class);
+    private final UUID id = UUID.randomUUID();
     private final LocalDate date = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
     private final User user = new User();
+    private final AttendanceOfficeRequest point = new AttendanceOfficeRequest(BigDecimal.TEN, BigDecimal.ONE);
+
+    private final AttendanceService service = new AttendanceService(
+            workDayRepository, workScheduleRepository, attendanceEventRepository, userService, requestService);
+
+    private AttendanceResponse punchAt(String time) {
+        var now = date.atTime(LocalTime.parse(time)).atZone(ZoneId.of("Asia/Ho_Chi_Minh")).toOffsetDateTime();
+        return service.recordAttendanceAt(user, point, now);
+    }
 
     @BeforeEach
     void setUp() {
-        user.setId(UUID.randomUUID());
+        ReflectionTestUtils.setField(service, "punchWindowMinutes", 30);
+        user.setId(id);
         user.setDefaultWorkMode("OFFICE");
         user.setIsAttendanceRequired(true);
         user.setDefaultProject(new Project());
-        user.setDefaultShift(new Shift());
-        user.getDefaultShift().setStartTime(LocalTime.of(8, 0));
-        when(users.getActiveUser(user.getId())).thenReturn(user);
-        when(users.lockActiveUser(user.getId())).thenReturn(user);
-    }
-
-    private WorkSchedule schedule(String type) {
-        Request request = new Request();
-        request.setRequestTypeCode(type);
-        WorkSchedule schedule = new WorkSchedule();
-        schedule.setRequest(request);
-        return schedule;
-    }
-
-    private Request approvedSchedule(String type) {
-        WorkSchedule schedule = schedule(type);
-        when(schedules.findAllByUserIdAndWorkDateAndRequestStatus(user.getId(), date, "APPROVED"))
-                .thenReturn(List.of(schedule));
-        return schedule.getRequest();
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"FIELD", "BUSINESS_TRIP"})
-    void usesApprovedAssignment(String type) {
-        Request request = approvedSchedule(type);
-        request.setProject(new Project());
-        request.setShift(new Shift());
-        when(days.save(any())).thenAnswer(call -> call.getArgument(0));
-
-        WorkDay day = service.getOrCreateWorkDay(user, date);
-        assertEquals(type, day.getWorkMode());
-        assertSame(request.getProject(), day.getProject());
-        assertSame(request.getShift(), day.getShift());
-    }
-
-    @Test
-    void leaveDoesNotFallBackToDefaultShift() {
-        approvedSchedule("LEAVE");
-        assertThrows(InvalidWorkScheduleException.class, () -> service.getOrCreateWorkDay(user, date));
-        verify(days, never()).save(any());
-    }
-
-    @Test
-    void existingDayKeepsItsOriginalMode() {
-        user.setDefaultWorkMode("FIELD");
-        WorkDay original = new WorkDay();
-        original.setId(UUID.randomUUID());
-        original.setWorkMode("OFFICE");
-        when(days.findByUserIdAndWorkDate(user.getId(), date)).thenReturn(Optional.of(original));
-
-        assertEquals("OFFICE", service.getOrCreateWorkDay(user, date).getWorkMode());
-        verifyNoInteractions(schedules);
-        verify(days, never()).save(any());
-    }
-
-    @Test
-    void previewsDefaultsWithoutWritingAndRechecksScheduleBeforeFirstEvent() {
-        var preview = service.getToday(user.getId());
-        assertEquals("OFFICE", preview.workMode());
-        assertEquals(LocalTime.of(8, 0), preview.start());
-        assertTrue(preview.events().isEmpty());
-        verify(days, never()).save(any());
-
-        var request = approvedSchedule("FIELD");
-        Project project = new Project();
-        project.setName("Survey");
-        Shift shift = new Shift();
-        shift.setProject(project);
-        shift.setStartTime(LocalTime.of(7, 30));
-        shift.setEndTime(LocalTime.of(16, 30));
+        var shift = new Shift();
+        shift.setWorkingDays(List.of(date.getDayOfWeek().getValue()));
+        shift.setStartTime(LocalTime.of(8, 0));
+        shift.setEndTime(LocalTime.of(17, 0));
         shift.setBreakStartTime(LocalTime.NOON);
         shift.setBreakEndTime(LocalTime.of(13, 0));
-        request.setProject(project);
-        request.setShift(shift);
-        when(days.save(any())).thenAnswer(call -> call.getArgument(0));
-        when(events.save(any())).thenAnswer(call -> call.getArgument(0));
-
-        var result = service.recordAttendance(user.getId(), attendanceRequest());
-        assertEquals("FIELD", result.workMode());
-        assertEquals("Survey", result.project());
-        assertEquals(shift.getStartTime(), result.start());
-        assertEquals(shift.getEndTime(), result.end());
-        assertEquals(shift.getBreakStartTime(), result.breakStartTime());
-        assertEquals(shift.getBreakEndTime(), result.breakEndTime());
-        assertEquals(date, result.date());
-        assertEquals(1, result.events().size());
-        assertEquals(BigDecimal.TEN, result.events().getFirst().latitude());
-        assertEquals(BigDecimal.ONE, result.events().getFirst().longitude());
-        assertNotNull(result.events().getFirst().time());
+        user.setDefaultShift(shift);
+        when(userService.getActiveUser(id)).thenReturn(user);
+        when(userService.lockActiveUser(id)).thenReturn(user);
+        when(workDayRepository.save(any())).thenAnswer(call -> {
+            WorkDay day = call.getArgument(0);
+            day.setId(UUID.randomUUID());
+            when(workDayRepository.findByUserIdAndWorkDate(id, date)).thenReturn(Optional.of(day));
+            return day;
+        });
+        when(workScheduleRepository.saveAll(anyList())).thenAnswer(call -> {
+            List<WorkSchedule> workSchedules = call.getArgument(0);
+            UUID dayId = workSchedules.getFirst().getWorkDay().getId();
+            when(workScheduleRepository.findByWorkDayIdAndStatusNotOrderByScheduledTime(dayId, "CANCELLED"))
+                    .thenReturn(workSchedules);
+            return workSchedules;
+        });
+        when(attendanceEventRepository.save(any())).thenAnswer(call -> call.getArgument(0));
     }
 
     @Test
-    void overtimeDoesNotReplaceNormalHours() {
-        approvedSchedule("OVERTIME").setOtStartTime(LocalTime.of(18, 0));
-        assertEquals(user.getDefaultShift().getStartTime(), service.getToday(user.getId()).start());
+    void missingDateDoesNotCreateSchedule() {
+        var yesterday = date.minusDays(1);
+        assertThrows(AttendanceDayNotFoundException.class, () -> service.getUserAttendanceByDate(id, yesterday));
+        verify(workDayRepository).findByUserIdAndWorkDate(id, yesterday);
+        assertThrows(AttendanceDayNotFoundException.class, () -> service.getUserAttendanceByDate(id, date.plusDays(1)));
+        verify(userService, never()).lockActiveUser(id);
+        verify(workDayRepository, never()).save(any());
+        verifyNoInteractions(requestService);
     }
 
     @Test
-    void approvedShiftAndOvertimeUseTheAssignedShiftAndProject() {
-        WorkSchedule field = schedule("FIELD");
-        Shift shift = new Shift();
-        Project project = new Project();
-        project.setName("Site");
-        shift.setProject(project);
-        shift.setName("Morning");
-        field.getRequest().setShift(shift);
-        when(schedules.findAllByUserIdAndWorkDateAndRequestStatus(user.getId(), date, "APPROVED"))
-                .thenReturn(List.of(schedule("OVERTIME"), field));
-
-        var result = service.getToday(user.getId());
-        assertEquals("FIELD", result.workMode());
-        assertEquals("Morning", result.shift());
-        assertEquals("Site", result.project());
+    void dayOffBlocksBothReadingAndPunchingWithoutCreatingRecords() {
+        user.getDefaultShift().setWorkingDays(List.of(date.plusDays(1).getDayOfWeek().getValue()));
+        assertThrows(NonWorkingDayException.class, () -> service.getUserAttendanceByDate(id, date));
+        assertThrows(NonWorkingDayException.class, () -> punchAt("08:00"));
+        verify(workDayRepository, never()).save(any());
+        verifyNoInteractions(workScheduleRepository, attendanceEventRepository);
     }
 
     @Test
-    void conflictingAssignmentsDoNotCreateWorkDay() {
-        when(schedules.findAllByUserIdAndWorkDateAndRequestStatus(user.getId(), date, "APPROVED"))
-                .thenReturn(List.of(schedule("FIELD"), schedule("BUSINESS_TRIP")));
-
-        assertThrows(InvalidWorkScheduleException.class,
-                () -> service.recordAttendance(user.getId(), attendanceRequest()));
-        verify(days, never()).save(any());
-        verifyNoInteractions(events);
+    void initializesOnceWithoutPunching() {
+        var day = service.getUserAttendanceByDate(id, date);
+        assertEquals("SCHEDULED", day.status());
+        assertEquals(2, day.schedules().size());
+        assertNull(day.schedules().getFirst().event());
+        assertEquals(day, service.getUserAttendanceByDate(id, date));
+        verify(requestService).findApprovedRequestForDate(id, date);
+        verify(workDayRepository).save(any());
+        verify(workScheduleRepository).saveAll(anyList());
+        verify(attendanceEventRepository, never()).save(any());
     }
 
     @Test
-    void modeOnlyChangeKeepsDefaultShift() {
-        approvedSchedule("BUSINESS_TRIP");
-        var result = service.getToday(user.getId());
-        assertEquals("BUSINESS_TRIP", result.workMode());
-        assertEquals(user.getDefaultShift().getStartTime(), result.start());
-    }
-
-    @Test
-    void disabledAttendanceDoesNotCreateWorkDay() {
-        user.setIsAttendanceRequired(false);
-        assertThrows(InvalidWorkScheduleException.class,
-                () -> service.recordAttendance(user.getId(), attendanceRequest()));
-        verify(days, never()).save(any());
-        verifyNoInteractions(events);
+    void recordsOncePerScheduleAndExcludesLunchAndOutsideHours() {
+        var entry = punchAt("07:55").schedules().getFirst();
+        assertEquals(BigDecimal.TEN, entry.event().latitude());
+        assertEquals("ON_TIME", entry.status());
+        assertThrows(InvalidWorkScheduleException.class, () -> punchAt("16:30"));
+        assertThrows(InvalidWorkScheduleException.class, () -> punchAt("16:59:59"));
+        var result = punchAt("17:10");
+        assertEquals(480, result.workedMinutes());
+        assertEquals("COMPLETED", result.status());
+        assertThrows(InvalidWorkScheduleException.class, () -> punchAt("17:11"));
+        verify(attendanceEventRepository, times(2)).save(any());
     }
 
     @ParameterizedTest
-    @CsvSource({"OFFICE,2", "BUSINESS_TRIP,2", "FIELD,4"})
-    void appliesSequenceLimitToRecordedAssignment(String mode, int limit) {
-        var day = new WorkDay();
-        day.setId(UUID.randomUUID());
-        day.setWorkMode(mode);
-        day.setWorkDate(date);
-        day.setShift(new Shift());
-        day.setProject(new Project());
-        when(days.findByUserIdAndWorkDate(user.getId(), date)).thenReturn(Optional.of(day));
-        var history = new ArrayList<AttendanceEvent>();
-        when(events.findByWorkDayIdOrderBySeq(day.getId())).thenReturn(history);
-        when(events.save(any())).thenAnswer(call -> {
-            AttendanceEvent event = call.getArgument(0);
-            history.add(event);
-            return event;
-        });
-
-        for (int seq = 1; seq <= limit; seq++) {
-            var response = service.recordAttendance(user.getId(), attendanceRequest());
-            assertEquals(seq, response.events().size());
-            assertEquals(seq, response.events().getLast().seq());
-            assertEquals(mode, response.workMode());
-        }
-        assertThrows(InvalidWorkScheduleException.class,
-                () -> service.recordAttendance(user.getId(), attendanceRequest()));
-        verify(events, times(limit)).save(any());
-        verifyNoInteractions(schedules);
+    @CsvSource({
+            "07:29:59, EARLY", "07:30, ON_TIME", "08:00, ON_TIME",
+            "08:00:01, LATE", "08:30, LATE", "08:30:01, MISSED"
+    })
+    void gradesPunchWithinWindow(String time, String expectedStatus) {
+        var result = punchAt(time);
+        assertEquals(expectedStatus, result.schedules().getFirst().status());
+        assertEquals("WAITING", result.schedules().getLast().status());
     }
 
-    private AttendanceOfficeRequest attendanceRequest() {
-        return new AttendanceOfficeRequest(BigDecimal.TEN, BigDecimal.ONE);
+    @ParameterizedTest
+    @CsvSource({ "17:00, ON_TIME", "17:30, ON_TIME", "17:30:01, LATE", "23:59:59, LATE" })
+    void gradesOfficeCheckoutUntilMidnight(String time, String expectedStatus) {
+        punchAt("08:00");
+        var result = punchAt(time);
+        assertEquals(expectedStatus, result.schedules().getLast().status());
+        assertEquals("COMPLETED", result.status());
+    }
+
+    @Test
+    void missedEntryDoesNotBecomeAnEveningCheckIn() {
+        var result = punchAt("17:00");
+        assertEquals("MISSED", result.schedules().getFirst().status());
+        assertNull(result.schedules().getFirst().event());
+        assertEquals("ON_TIME", result.schedules().getLast().status());
+        assertEquals("IN_PROGRESS", result.status());
+    }
+
+    @Test
+    void onlySubtractsOverlappingLunch() {
+        punchAt("12:30");
+        var result = punchAt("17:00");
+        assertEquals("COMPLETED", result.status());
+        assertEquals("MISSED", result.schedules().getFirst().status());
+        assertEquals(240, result.workedMinutes());
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "FIELD,4", "BUSINESS_TRIP,2" })
+    void appliesApprovedRequests(String mode, int count) {
+        user.getDefaultShift().setWorkingDays(List.of(date.plusDays(1).getDayOfWeek().getValue()));
+        var request = new Request();
+        request.setRequestTypeCode(mode);
+        var project = new Project();
+        project.setName("Site");
+        request.setProject(project);
+        request.setShift(user.getDefaultShift());
+        when(requestService.findApprovedRequestForDate(id, date)).thenReturn(Optional.of(request));
+        var result = service.getUserAttendanceByDate(id, date);
+        assertEquals("Site", result.project());
+        assertEquals(mode, result.workMode());
+        assertEquals(count, result.schedules().size());
+        assertThrows(InvalidWorkScheduleException.class, () -> punchAt("08:00"));
+        verify(attendanceEventRepository, never()).save(any());
+    }
+
+    @Test
+    void leaveAndDisabledAttendanceDoNotCreateSchedules() {
+        var request = new Request();
+        request.setRequestTypeCode("LEAVE");
+        when(requestService.findApprovedRequestForDate(id, date)).thenReturn(Optional.of(request));
+        assertThrows(InvalidWorkScheduleException.class, () -> service.getUserAttendanceByDate(id, date));
+        user.setIsAttendanceRequired(false);
+        assertThrows(InvalidWorkScheduleException.class, () -> service.recordAttendance(id, point));
+        verify(workDayRepository, never()).save(any());
     }
 }

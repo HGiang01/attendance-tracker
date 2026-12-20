@@ -2,6 +2,7 @@ package me.giangnguyen.attendancetracker.attendance;
 
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
+import me.giangnguyen.attendancetracker.attendance.schedule.WorkSchedule;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.ColumnDefault;
@@ -21,13 +22,9 @@ public class AttendanceEvent {
     private UUID id;
 
     @NotNull
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "work_day_id", nullable = false)
-    private WorkDay workDay;
-
-    @NotNull
-    @Column(name = "seq", nullable = false)
-    private Short seq;
+    @OneToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "work_schedule_id", nullable = false, unique = true)
+    private WorkSchedule workSchedule;
 
     @NotNull
     @ColumnDefault("now()")

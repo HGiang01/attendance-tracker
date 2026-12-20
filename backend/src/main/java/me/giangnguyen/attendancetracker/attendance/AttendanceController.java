@@ -1,18 +1,21 @@
 package me.giangnguyen.attendancetracker.attendance;
 
-import jakarta.validation.Valid;
-import lombok.RequiredArgsConstructor;
-import me.giangnguyen.attendancetracker.attendance.dto.AttendanceOfficeRequest;
-import me.giangnguyen.attendancetracker.attendance.dto.AttendanceResponse;
+import java.time.LocalDate;
+import java.util.UUID;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.UUID;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import me.giangnguyen.attendancetracker.attendance.dto.AttendanceOfficeRequest;
+import me.giangnguyen.attendancetracker.attendance.dto.AttendanceResponse;
 
 @RestController
 @RequestMapping("/api/v1/attendance")
@@ -20,12 +23,15 @@ import java.util.UUID;
 public class AttendanceController {
     private final AttendanceService attendanceService;
 
-    @GetMapping("/today")
-    public ResponseEntity<AttendanceResponse> getToday(@AuthenticationPrincipal UUID userId) {
-        return ResponseEntity.ok(attendanceService.getToday(userId));
+    @GetMapping("/me/days/{date}")
+    public ResponseEntity<AttendanceResponse> getUserAttendance(
+            @AuthenticationPrincipal UUID userId,
+            @PathVariable("date") LocalDate date
+    ) {
+        return ResponseEntity.ok(attendanceService.getUserAttendanceByDate(userId, date));
     }
 
-    @PostMapping("/today")
+    @PostMapping("/me")
     public ResponseEntity<AttendanceResponse> recordAttendance(
             @AuthenticationPrincipal UUID userId,
             @Valid @RequestBody AttendanceOfficeRequest request

@@ -1,4 +1,4 @@
-package me.giangnguyen.attendancetracker.attendance;
+package me.giangnguyen.attendancetracker.attendance.day;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -8,6 +8,4 @@ import java.util.UUID;
 
 public interface WorkDayRepository extends JpaRepository<WorkDay, UUID> {
     Optional<WorkDay> findByUserIdAndWorkDate(UUID userId, LocalDate workDate);
-
-    boolean existsByProjectId(UUID projectId);
 }
