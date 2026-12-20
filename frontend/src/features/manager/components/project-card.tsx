@@ -1,3 +1,4 @@
+import { useWorkingDays } from "@/lib/use-working-days"
 import { ProjectActions } from "./project-actions"
 import { MapPin, ChevronDown } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -31,6 +32,7 @@ function dateLabel(value: string) {
 
 export function ProjectCard({ project, status, canManage }: Props) {
   const { t } = useTranslation("common")
+  const { formatDays } = useWorkingDays()
   return (
     <article className="min-w-0 border bg-card px-4 pt-4 text-card-foreground sm:px-5 sm:pt-5">
       <div className="flex items-start justify-between gap-3">
@@ -88,6 +90,9 @@ export function ProjectCard({ project, status, canManage }: Props) {
                     {shift.startTime.slice(0, 5)} – {shift.endTime.slice(0, 5)}
                   </span>
                 </div>
+                <p className="mt-1 text-muted-foreground">
+                  {formatDays(shift.workingDays)}
+                </p>
                 {shift.breakStartTime && shift.breakEndTime && (
                   <p className="mt-1 flex flex-wrap justify-between gap-1 text-muted-foreground">
                     {t("manager.list.break")}{" "}

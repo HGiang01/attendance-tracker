@@ -1,4 +1,7 @@
 {
+  "workingDays": "Ngày làm việc",
+  "weekdays": ["Thứ Hai","Thứ Ba","Thứ Tư","Thứ Năm","Thứ Sáu","Thứ Bảy","Chủ nhật"],
+  "shortWeekdays": ["T2","T3","T4","T5","T6","T7","CN"],
   "pickDate": "Chọn ngày",
   "back": "Quay lại",
   "forward": "Tiến tới",
@@ -72,6 +75,7 @@
       "shift": "Ca hoạt động #{{number}}",
       "remove": "Xóa ca {{number}}",
       "shiftName": "Tên ca",
+      "chooseDays": "Chọn ít nhất một ngày làm việc cho ca {{number}}.",
       "morning": "Ca sáng hiện trường",
       "from": "Giờ bắt đầu",
       "to": "Giờ kết thúc",

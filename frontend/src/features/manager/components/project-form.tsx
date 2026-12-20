@@ -1,3 +1,5 @@
+import { useWorkingDays } from "@/lib/use-working-days"
+import { weekdays } from "@/lib/working-days"
 import { parseISO } from "date-fns"
 import type { ProjectDetails } from "../api/get-projects"
 import { projectError, updateProject } from "../api/manage-project"
@@ -67,6 +69,7 @@ export function ProjectForm({ initial }: { initial?: ProjectDetails }) {
   const [end, setEnd] = useState(
     initial?.endDate ? parseISO(initial.endDate) : undefined
   )
+  const { names: dayNames, shortNames, label: daysLabel } = useWorkingDays()
   const [shifts, setShifts] = useState(
     initial?.shifts.map((_, index) => index) ?? [0]
   )
@@ -105,6 +108,15 @@ export function ProjectForm({ initial }: { initial?: ProjectDetails }) {
     const names = new Set<string>()
     for (const [index, shift] of project.shifts.entries()) {
       const id = shifts[index]
+      if (!shift.workingDays.length) {
+        form
+          .querySelector<HTMLInputElement>(
+            'input[name="workingDays' + id + '"]'
+          )
+          ?.focus()
+        toast.error(t("chooseDays", { number: index + 1 }))
+        return
+      }
       if (names.has(shift.name)) {
         form
           .querySelector<HTMLInputElement>('input[name="shift' + id + '"]')
@@ -273,6 +285,35 @@ export function ProjectForm({ initial }: { initial?: ProjectDetails }) {
                     </label>
                   ))}
                 </div>
+                <fieldset className="min-w-0">
+                  <legend className="mb-1.5 text-sm font-semibold">
+                    <FieldTitle>{daysLabel}</FieldTitle>
+                  </legend>
+                  <div className="grid grid-cols-7 gap-1">
+                    {weekdays.map((day) => (
+                      <label
+                        key={day}
+                        className="relative cursor-pointer"
+                        title={dayNames[day - 1]}
+                      >
+                        <input
+                          type="checkbox"
+                          className="peer sr-only text-sm font-normal"
+                          name={"workingDays" + id}
+                          value={day}
+                          aria-label={dayNames[day - 1]}
+                          defaultChecked={
+                            initial?.shifts[id]?.workingDays?.includes(day) ??
+                            day <= 6
+                          }
+                        />
+                        <span className="flex h-11 items-center justify-center rounded-md border text-xs font-semibold peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring sm:text-sm">
+                          {shortNames[day - 1]}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
               </section>
             ))}
           </div>

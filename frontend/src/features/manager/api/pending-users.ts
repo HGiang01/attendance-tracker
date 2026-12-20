@@ -27,6 +27,7 @@ type PendingUser = {
   shift: {
     id: string
     name: string
+    workingDays?: number[]
     startTime: string | null
     endTime: string | null
     breakStartTime: string | null

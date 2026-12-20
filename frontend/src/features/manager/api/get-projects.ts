@@ -19,6 +19,7 @@ export type ProjectDetails = {
   shifts: {
     id: string
     name: string
+    workingDays: number[]
     startTime: string
     endTime: string
     breakStartTime: string | null

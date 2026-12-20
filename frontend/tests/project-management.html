@@ -16,7 +16,7 @@
   import { api } from "/src/lib/axios"
 
   useUserStore.setState({user:{role:"MANAGER",id:"owner"}})
-  const shift = {id:"s",name:"Morning",startTime:"07:30:00",endTime:"11:00:00",breakStartTime:null,breakEndTime:null}
+  const shift = {id:"s",name:"Morning",workingDays:[2,4,7],startTime:"07:30:00",endTime:"11:00:00",breakStartTime:null,breakEndTime:null}
   const project = {id:"p",name:"Office",location:"HCMC",startDate:"2026-01-01",endDate:"2026-12-01",shifts:[shift]}
   const other = {...project,id:"q",createdById:"other"}
   let hasAttendance = false, deleted = false, update
@@ -66,7 +66,7 @@
     get("[name=shift1]").value = "New"
     get("form").requestSubmit()
     await wait()
-    checks.edited = update.name === "Changed" && update.shifts[0].id === "s" && !("id" in update.shifts[1])
+    checks.edited = update.name === "Changed" && update.shifts[0].workingDays.join() === "2,4,7" && update.shifts[0].id === "s" && !("id" in update.shifts[1])
     hasAttendance = true
     get("article a").click()
     await wait()

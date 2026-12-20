@@ -1,3 +1,4 @@
+import { useWorkingDays } from "@/lib/use-working-days"
 import { useState, type ReactNode } from "react"
 import {
   Check,
@@ -50,6 +51,7 @@ function timeRange(start: string | null, end: string | null) {
 
 export function PendingUsers({ managerId }: { managerId: string }) {
   const { t } = useTranslation("common", { keyPrefix: "manager.review" })
+  const { formatDays, label: daysLabel } = useWorkingDays()
   const users = usePendingUsers(managerId)
   const review = useReviewUser()
   const [decision, setDecision] = useState<{
@@ -175,6 +177,11 @@ export function PendingUsers({ managerId }: { managerId: string }) {
               </DetailGroup>
               <DetailGroup icon={Clock3} title={t("shift")}>
                 <Detail label={t("shiftName")}>{shift.name}</Detail>
+                {shift.workingDays?.length ? (
+                  <Detail label={daysLabel}>
+                    {formatDays(shift.workingDays)}
+                  </Detail>
+                ) : null}
                 <Detail label={t("hours")}>
                   {timeRange(shift.startTime, shift.endTime)}
                 </Detail>

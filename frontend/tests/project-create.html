@@ -60,6 +60,7 @@
     : list.scrollTop === 0 && scrollArea.scrollHeight > scrollArea.clientHeight
   list.scrollTop = 0
   field("shift1").value = "Demo"
+  field("workingDays1")[2].click()
   flushSync(() => form.querySelector("section section button").click())
   const retained = !field("shift0") && field("shift1").value === "Demo"
   field("name").value = "Demo"
@@ -113,7 +114,7 @@
   const saving = form.querySelector('button[type="submit"]').disabled
   finishFirstRequest()
   await wait()
-  const valid = saving && submitted.length === 1 && !("workMode" in submitted[0]) && submitted[0].shifts[0].name === "Demo" && field("name").value === "Demo" && form.checkValidity() && document.activeElement === field("name")
+  const valid = saving && submitted.length === 1 && submitted[0].shifts[0].workingDays.join() === "1,2,4,5,6" && !("workMode" in submitted[0]) && submitted[0].shifts[0].name === "Demo" && field("name").value === "Demo" && form.checkValidity() && document.activeElement === field("name")
   const stayedOnForm = document.querySelector("#path").textContent === "/"
   const days = await open("start")
   days.find(day => day.textContent === "16").click()

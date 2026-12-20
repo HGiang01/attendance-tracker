@@ -14,6 +14,7 @@ export function buildProjectRequest(
     shifts: shiftIds.map((id) => ({
       id: existingShifts?.[id]?.id,
       name: value("shift" + id),
+      workingDays: data.getAll("workingDays" + id).map(Number),
       startTime: value("from" + id),
       endTime: value("to" + id),
       breakStartTime: value("pause" + id) || null,

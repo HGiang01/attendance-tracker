@@ -1,3 +1,4 @@
+import { useWorkingDays } from "@/lib/use-working-days"
 import { Select } from "@base-ui/react/select"
 import { useTranslation } from "react-i18next"
 import { useState } from "react"
@@ -199,6 +200,7 @@ function PersonalInfo() {
 
 export function SignupForm() {
   const { t } = useTranslation("auth", { keyPrefix: "signup" })
+  const { formatDays } = useWorkingDays()
   const [pending, setPending] = useState(false)
   const [projectId, setProjectId] = useState("")
   const assignments = useSignupOptions()
@@ -470,6 +472,9 @@ export function SignupForm() {
                   <NativeSelectOption key={shift.id} value={shift.id}>
                     {shift.name} ({shift.startTime.slice(0, 5)} –{" "}
                     {shift.endTime.slice(0, 5)})
+                    {shift.workingDays?.length
+                      ? " · " + formatDays(shift.workingDays)
+                      : ""}
                   </NativeSelectOption>
                 ))}
               </NativeSelect>

@@ -1,4 +1,7 @@
 {
+  "workingDays": "Working days",
+  "weekdays": ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"],
+  "shortWeekdays": ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"],
   "pickDate": "Pick a date",
   "back": "Back",
   "forward": "Forward",
@@ -73,6 +76,7 @@
       "shift": "Shift #{{number}}",
       "remove": "Remove shift {{number}}",
       "shiftName": "Shift name",
+      "chooseDays": "Select at least one working day for shift {{number}}.",
       "morning": "Morning field shift",
       "from": "Start time",
       "to": "End time",

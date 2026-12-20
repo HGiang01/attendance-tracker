@@ -6,7 +6,11 @@ type SignupOptions = {
   managers: (SignupOption & { level: 1 | 2 })[]
   positions: (SignupOption & { level: 0 | 1 | 2 })[]
   projects: (SignupOption & {
-    shifts: (SignupOption & { startTime: string; endTime: string })[]
+    shifts: (SignupOption & {
+      workingDays: number[]
+      startTime: string
+      endTime: string
+    })[]
   })[]
 }
 
