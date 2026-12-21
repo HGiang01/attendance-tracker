@@ -10,7 +10,23 @@ There are currently no build, test, or local startup commands. When adding tooli
 
 ## Coding Style and Naming
 
+- When writing controllers, keep only mapped endpoint methods and place helper methods outside the controller.
+- When creating or clearing refresh cookies, keep the methods in TokenService instead of introducing a separate cookie helper class.
+
 - When routing after login, send users with required attendance to / regardless of role and use the day's work mode for punch behavior.
+
+- When opening the account calendar, select today in Vietnam, show hours and work mode in each saved day and keep the layout free of transition effects.
+
+- When laying out pages, keep site and manager headers at the full page width with shared gutters and apply any maximum width only to the content below them.
+- When sizing attendance and account content, use the shared employee-content container instead of setting different page widths.
+
+- When checking attendance ownership in Spring Security, reference named parameters such as #userId instead of positional aliases such as #p0.
+
+- When naming attendance queries, follow the existing getUserAttendanceByDate pattern and identify the subject and time period instead of using generic names like getMyMonth.
+
+- When exposing monthly attendance, return only the signed-in user's date, status, worked hours and work mode per day without employee lookup or detailed punch slots.
+
+- When reviewing account activation, display position.name as the job title and keep the system role and work mode separate.
 
 - When routing login and signup, check the current session and redirect authenticated users to their portal before rendering either form.
 

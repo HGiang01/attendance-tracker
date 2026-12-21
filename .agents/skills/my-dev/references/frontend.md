@@ -33,6 +33,7 @@ frontend/src/
 - URL paths use kebab-case (`/forgot-password`).
 
 ## Lessons
+- When stacking rows with leading icons, share a fixed icon size, left edge and label gap instead of padding individual rows differently.
 - When mixing native and custom form controls, check computed typography and test clicking the whole picker field on desktop.
 - When placing related forms side by side, align matching field rows and check their rendered heights including headings and dividers.
 - When testing phone login, verify the actual LAN origin against the API instead of relying on localhost with a mobile viewport.
