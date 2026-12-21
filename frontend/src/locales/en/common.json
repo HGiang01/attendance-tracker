@@ -8,6 +8,9 @@
   "menu": "Open menu",
   "account": "Account",
   "personalAttendance": "My attendance",
+  "logout": "Sign out",
+  "loggingOut": "Signing out…",
+  "logoutFailed": "Could not sign out. Please try again.",
   "profile": {
     "personal": "Personal information",
     "daily": "Daily schedule",

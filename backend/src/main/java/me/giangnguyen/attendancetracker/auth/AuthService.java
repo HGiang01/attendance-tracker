@@ -53,6 +53,14 @@ public class AuthService {
         return new LoginResponse(accessToken, refreshToken);
     }
 
+    public LoginResponse refresh(String token) {
+        return new LoginResponse(tokenService.refreshAccessToken(token), null);
+    }
+
+    public void logout(String token) {
+        tokenService.revokeRefreshToken(token);
+    }
+
     // Report inactive status only after the password has been verified.
     private void verifyCredentials(User user, String password) {
         if (exceedsBcryptLimit(password)) {

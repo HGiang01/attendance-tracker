@@ -21,6 +21,23 @@ class AuthControllerTests {
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new AuthController(service))
             .setControllerAdvice(new GlobalExceptionHandler()).build();
 
+    @Test
+    void refreshAndLogoutUseHttpOnlyCookieWithoutBearerToken() throws Exception {
+        var cookie = new jakarta.servlet.http.Cookie("refresh_token", "secret");
+        when(service.refresh("secret")).thenReturn(new LoginResponse("access", null));
+        mvc.perform(post("/api/v1/auth/refresh").cookie(cookie))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(content().json("{\"access_token\":\"access\"}"))
+                .andExpect(header().doesNotExist("Set-Cookie"));
+        mvc.perform(post("/api/v1/auth/logout").cookie(cookie))
+                .andExpect(status().isNoContent())
+                .andExpect(cookie().maxAge("refresh_token", 0))
+                .andExpect(cookie().path("refresh_token", "/api/v1/auth"))
+                .andExpect(cookie().httpOnly("refresh_token", true));
+        verify(service).logout("secret");
+    }
+
     private static final String SIGNUP_FORM = """
                 {"full_name":"An","citizen_id":"012345678901","password":"secret","email":"an@example.com",
                  "position_id":"a5000000-0000-4000-8000-000000000003",

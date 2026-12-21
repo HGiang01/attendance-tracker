@@ -8,6 +8,9 @@
   "menu": "Mở menu",
   "account": "Tài khoản",
   "personalAttendance": "Chấm công cá nhân",
+  "logout": "Đăng xuất",
+  "loggingOut": "Đang đăng xuất…",
+  "logoutFailed": "Không thể đăng xuất. Vui lòng thử lại.",
   "profile": {
     "personal": "Thông tin cá nhân",
     "daily": "Lịch trình ngày",

@@ -39,6 +39,28 @@ class AuthServiceTests {
     private final SignupRequest signup = new SignupRequest("An", "secret", "012345678901", "An@example.com", "0912345678",
             UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), SignupRequest.WorkMode.OFFICE);
 
+    @Test
+    void refreshUsesCurrentRoleAndLogoutRevokesOnlyTheMatchingHash() {
+        User user = new User();
+        user.setId(UUID.randomUUID());
+        user.setRole("MANAGER");
+        String hash = tokens.hashRefreshToken("cookie");
+        when(refreshTokens.findActiveOwner(eq(hash), any())).thenReturn(Optional.of(user));
+        doReturn("access").when(tokens).generateToken(user.getId(), "MANAGER");
+
+        assertEquals("access", service.refresh("cookie").accessToken());
+        service.logout("cookie");
+        verify(refreshTokens).revoke(hash);
+    }
+
+    @Test
+    void rejectsMissingOrInvalidRefreshCookiesAndAllowsRepeatedLogout() {
+        assertThrows(InvalidCredentialsException.class, () -> service.refresh(null));
+        assertThrows(InvalidCredentialsException.class, () -> service.refresh("invalid"));
+        service.logout(null);
+        verify(refreshTokens, never()).revoke(any());
+    }
+
     private Shift officeShift() {
         Project project = new Project();
         project.setId(signup.defaultProjectId());

@@ -1,3 +1,4 @@
+export { logout } from "./api/logout"
 export { AccountProfile } from "./components/account-profile"
 export { LoginForm } from "./components/login-form"
 export { SignupForm } from "./components/signup-form"

@@ -8,6 +8,7 @@ Object.defineProperty(globalThis, "sessionStorage", {
   value: {
     getItem: (key) => storage.get(key) ?? null,
     setItem: (key, value) => storage.set(key, value),
+    removeItem: key => storage.delete(key),
   },
 })
 
@@ -16,13 +17,90 @@ const vite = await createServer({
   optimizeDeps: { noDiscovery: true },
 })
 after(() => vite.close())
-const { api } = await vite.ssrLoadModule("/src/lib/axios.ts")
+const { api, refreshAccessToken } = await vite.ssrLoadModule("/src/lib/axios.ts")
+const { logout } = await vite.ssrLoadModule("/src/features/auth/api/logout.ts")
 const { login, loginErrorKey } = await vite.ssrLoadModule(
   "/src/features/auth/api/login.ts"
 )
 const { currentUserOptions } = await vite.ssrLoadModule(
   "/src/features/auth/api/get-me.ts"
 )
+
+function unauthorized(config) {
+  throw { isAxiosError: true, config, response: { status: 401 } }
+}
+
+test("share a refresh and retry each original request once", async (t) => {
+  storage.set("access_token", "expired")
+  t.after(() => storage.clear())
+  let refreshes = 0
+  api.defaults.adapter = async config => {
+    if (config.url === "/auth/refresh") {
+      refreshes++
+      assert.equal(config.headers.has("Authorization"), false)
+      assert.equal(config.withCredentials, true)
+      return { data: { access_token: "new" }, status: 200, config }
+    }
+    if (config.headers.Authorization === "Bearer expired") unauthorized(config)
+    assert.equal(config.headers.Authorization, "Bearer new")
+    return { status: 200, config }
+  }
+  await Promise.all([api.get("/users/me"), api.get("/attendance")])
+  assert.equal(refreshes, 1)
+  assert.equal(storage.get("access_token"), "new")
+})
+
+test("stop after a retried request is denied", async (t) => {
+  storage.set("access_token", "old")
+  t.after(() => storage.clear())
+  const calls = []
+  api.defaults.adapter = async config => {
+    calls.push(config.url)
+    if (config.url === "/auth/refresh")
+      return { data: { access_token: "new" }, status: 200, config }
+    unauthorized(config)
+  }
+  await assert.rejects(api.get("/users/me"))
+  assert.deepEqual(calls, ["/users/me", "/auth/refresh", "/users/me"])
+})
+
+test("an expired cookie ends the session without repeating refresh", async t => {
+  storage.set("access_token", "expired")
+  const redirects = []
+  globalThis.window = { location: { replace: path => redirects.push(path) } }
+  t.after(() => { delete globalThis.window; storage.clear() })
+  const calls = []
+  api.defaults.adapter = async config => {
+    calls.push(config.url)
+    unauthorized(config)
+  }
+  await assert.rejects(api.get("/users/me"))
+  assert.deepEqual(calls, ["/users/me", "/auth/refresh"])
+  assert.equal(storage.has("access_token"), false)
+  assert.deepEqual(redirects, ["/login"])
+})
+
+test("restore from cookie and ignore a refresh arriving after logout", async (t) => {
+  const redirects = []
+  globalThis.window = { location: { replace: path => redirects.push(path) } }
+  t.after(() => { delete globalThis.window; storage.clear() })
+  api.defaults.adapter = async config => ({ data: { access_token: "restored" }, config })
+  await refreshAccessToken()
+  assert.equal(storage.get("access_token"), "restored")
+  const pending = Promise.withResolvers()
+  api.defaults.adapter = async config => {
+    if (config.url === "/auth/refresh") return pending.promise
+    assert.equal(config.url, "/auth/logout")
+    assert.equal(config.headers.has("Authorization"), false)
+    return { status: 204, config }
+  }
+  const late = refreshAccessToken()
+  await logout()
+  pending.resolve({ data: { access_token: "late" } })
+  await assert.rejects(late, /Session ended/)
+  assert.equal(storage.has("access_token"), false)
+  assert.deepEqual(redirects, ["/login"])
+})
 
 test("skip profile lookup without a usable session token", () => {
   assert.equal(currentUserOptions().enabled, false)

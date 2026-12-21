@@ -78,6 +78,10 @@
       document.querySelector("#root button").click()
       await pause()
       const item = document.querySelectorAll('[role="menuitem"]')[index]
+      const logout = document.querySelector('[role="menuitem"][data-variant="destructive"]')
+      if (index === 0 ? logout?.textContent !== i18n.t("common:logout") : logout) {
+        throw Error("Sign out must only appear for signed-in users")
+      }
       if (index === 0 && item.textContent !== i18n.t("common:account")) {
         throw Error("Signed-in menu must show Account")
       }

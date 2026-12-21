@@ -3,6 +3,7 @@ import {
   Clock3,
   LayoutGrid,
   Languages,
+  LogOut,
   Menu,
   Moon,
   Sun,
@@ -12,7 +13,9 @@ import { useTranslation } from "react-i18next"
 import { Link, useLocation } from "react-router"
 import { Button } from "@/components/ui/button"
 import { useTheme } from "@/hooks/use-theme"
-import { useUserStore } from "@/features/auth"
+import { useState } from "react"
+import { logout, useUserStore } from "@/features/auth"
+import { toast } from "@/components/ui/sonner"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -20,6 +23,7 @@ import {
   DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
@@ -35,6 +39,17 @@ export function SiteMenu() {
   const { resolvedTheme, setTheme } = useTheme()
   const user = useUserStore((state) => state.user)
   const { pathname } = useLocation()
+  const [loggingOut, setLoggingOut] = useState(false)
+
+  async function handleLogout() {
+    setLoggingOut(true)
+    try {
+      await logout()
+    } catch {
+      setLoggingOut(false)
+      toast.error(t("logoutFailed"))
+    }
+  }
 
   return (
     <DropdownMenu>
@@ -148,6 +163,20 @@ export function SiteMenu() {
             {t("help")}
           </DropdownMenuItem>
         </DropdownMenuGroup>
+        {user && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              className={menuItemClass}
+              variant="destructive"
+              disabled={loggingOut}
+              onClick={handleLogout}
+            >
+              <LogOut className="size-4.5" />
+              {t(loggingOut ? "loggingOut" : "logout")}
+            </DropdownMenuItem>
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )
