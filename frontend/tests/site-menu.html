@@ -26,6 +26,7 @@
     root.render(createElement(ThemeProvider, { storageKey: key },
       createElement(MemoryRouter, null, createElement(Routes, null,
         createElement(Route, { path: "/", element: createElement(SiteMenu) }),
+        createElement(Route, { path: "/account", element: createElement(SiteMenu) }),
         createElement(Route, { path: "/help", element: createElement(HelpPage) })
       ))
     ))
@@ -124,8 +125,8 @@
         }
         continue
       }
-      if (messages.length !== 1 || messages[0].title !== i18n.t("common:comingSoon") || messages[0].description) {
-        throw Error("Expected only the coming soon notice for " + item.textContent)
+      if (messages.length || item.getAttribute("href") !== "/account") {
+        throw Error("Expected a link to the account page")
       }
     }
     output.textContent = "PASS"

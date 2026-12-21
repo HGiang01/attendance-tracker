@@ -7,6 +7,15 @@
   "forward": "Forward",
   "menu": "Open menu",
   "account": "Account",
+  "profile": {
+    "personal": "Personal information",
+    "identity": "Contact and identity",
+    "work": "Work details",
+    "fullName": "Full name",
+    "created": "Registration date",
+    "showId": "Show citizen ID",
+    "hideId": "Hide citizen ID"
+  },
   "language": "Language",
   "theme": "Theme",
   "light": "Light",
@@ -110,7 +119,6 @@
       }
     },
     "title": "Manager portal",
-    "attendance": "Manage attendance",
     "requests": "Review requests",
     "workflow": {
       "scope": "Applies to",
@@ -200,9 +208,9 @@
       "required": "Required",
       "optional": "Not required",
       "position": "Position",
-      "role": "Role",
+      "role": "System role",
       "roles": {
-        "EMPLOYEE": "Office employee",
+        "EMPLOYEE": "Employee",
         "FIELD_WORKER": "Field worker",
         "MANAGER": "Manager",
         "ADMIN": "Administrator"

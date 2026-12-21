@@ -7,6 +7,15 @@
   "forward": "Tiến tới",
   "menu": "Mở menu",
   "account": "Tài khoản",
+  "profile": {
+    "personal": "Thông tin cá nhân",
+    "identity": "Thông tin liên hệ và định danh",
+    "work": "Thông tin công việc",
+    "fullName": "Họ và tên",
+    "created": "Ngày đăng ký",
+    "showId": "Hiện số CCCD",
+    "hideId": "Ẩn số CCCD"
+  },
   "language": "Ngôn ngữ",
   "theme": "Giao diện",
   "light": "Sáng",
@@ -109,7 +118,6 @@
       }
     },
     "title": "Cổng quản lý",
-    "attendance": "Quản lý chấm công",
     "requests": "Tiếp nhận đơn từ",
     "workflow": {
       "scope": "Áp dụng cho",
@@ -199,9 +207,9 @@
       "required": "Bắt buộc",
       "optional": "Không bắt buộc",
       "position": "Chức vụ",
-      "role": "Vai trò",
+      "role": "Vai trò hệ thống",
       "roles": {
-        "EMPLOYEE": "Nhân viên văn phòng",
+        "EMPLOYEE": "Nhân viên",
         "FIELD_WORKER": "Nhân viên ngoại nghiệp",
         "MANAGER": "Quản lý",
         "ADMIN": "Quản trị viên"

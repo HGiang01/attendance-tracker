@@ -1,8 +1,14 @@
-import { CircleHelp, Languages, Menu, Moon, Sun, UserRound } from "lucide-react"
+import {
+  CircleHelp,
+  Languages,
+  Menu,
+  Moon,
+  Sun,
+  UserRound,
+} from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Link } from "react-router"
 import { Button } from "@/components/ui/button"
-import { toast } from "@/components/ui/sonner"
 import { useTheme } from "@/hooks/use-theme"
 import { useUserStore } from "@/features/auth"
 import {
@@ -25,11 +31,7 @@ const optionClass = "min-h-10 pl-2.5 text-[15px]"
 export function SiteMenu() {
   const { t, i18n } = useTranslation("common")
   const { resolvedTheme, setTheme } = useTheme()
-  const isSignedIn = useUserStore((state) => state.user !== null)
-
-  function showComingSoon() {
-    toast.info(t("comingSoon"))
-  }
+  const user = useUserStore((state) => state.user)
 
   return (
     <DropdownMenu>
@@ -44,8 +46,11 @@ export function SiteMenu() {
         className="w-[clamp(9.5rem,calc(100vw-10.75rem),14rem)]"
       >
         <DropdownMenuGroup>
-          {isSignedIn && (
-            <DropdownMenuItem className={menuItemClass} onClick={showComingSoon}>
+          {user && (
+            <DropdownMenuItem
+              className={menuItemClass}
+              render={<Link to="/account" />}
+            >
               <UserRound className="size-4.5" />
               {t("account")}
             </DropdownMenuItem>

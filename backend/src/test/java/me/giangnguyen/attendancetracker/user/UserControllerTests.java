@@ -192,15 +192,23 @@ class UserControllerTests {
     @Test
     void returnsProfileForAuthenticatedUser() throws Exception {
         Position position = new Position();
+        position.setName("Engineer");
+        user.getDefaultProject().setName("Office");
+        user.getDefaultShift().setName("Morning");
         position.setId(UUID.randomUUID());
         user.setPosition(position);
         User manager = new User();
+        manager.setFullName("Team Lead");
         manager.setId(UUID.randomUUID());
         user.setManager(manager);
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
 
         mockMvc.perform(get(PROFILE_URL))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.positionName").value("Engineer"))
+                .andExpect(jsonPath("$.managerName").value("Team Lead"))
+                .andExpect(jsonPath("$.projectName").value("Office"))
+                .andExpect(jsonPath("$.shiftName").value("Morning"))
                 .andExpect(jsonPath("$.id").value(userId.toString()))
                 .andExpect(jsonPath("$.email").value("user@example.com"))
                 .andExpect(jsonPath("$.citizenId").value("001234567890"))

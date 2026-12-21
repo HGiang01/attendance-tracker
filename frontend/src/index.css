@@ -139,6 +139,10 @@
     @apply flex min-h-dvh w-full flex-col gap-3 p-3 sm:gap-5 sm:px-6 sm:py-5;
   }
 
+  .employee-content {
+    @apply mx-auto w-full max-w-5xl;
+  }
+
   .auth-form {
     @apply m-auto flex w-full max-w-3xl flex-col justify-evenly gap-4 rounded-xl border bg-card p-4 text-card-foreground shadow-sm sm:p-6;
     min-height: min(32rem, calc(100dvh - 8rem));

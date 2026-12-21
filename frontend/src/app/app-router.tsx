@@ -19,6 +19,7 @@ import { SignupPage } from "@/pages/signup-page"
 import { LoginPage } from "@/pages/login-page"
 import { HelpPage } from "@/pages/help-page"
 import { AttendancePage } from "@/pages/attendance-page"
+import { AccountPage } from "@/pages/account-page"
 
 function PortalLayout() {
   const { pathname } = useLocation()
@@ -44,6 +45,7 @@ export function AppRouter() {
       <Routes>
         <Route element={<PortalLayout />}>
           <Route path="/" element={<IntroductionPage />} />
+          <Route path="/account" element={<AccountPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignupPage />} />
           <Route path="/manager" element={<ManagerPortalPage />} />

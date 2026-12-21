@@ -5,11 +5,16 @@ export type User = {
   fullName: string
   email: string
   citizenId: string
-  phoneNumber: string
+  phoneNumber: string | null
   positionId: string | null
+  positionName: string | null
   managerId: string | null
+  managerName: string | null
   projectId: string
-  role: string
+  projectName: string
+  shiftId: string
+  shiftName: string
+  role: "EMPLOYEE" | "FIELD_WORKER" | "MANAGER" | "ADMIN"
   defaultWorkMode: string
   isAttendanceRequired: boolean
   createdAt: string
