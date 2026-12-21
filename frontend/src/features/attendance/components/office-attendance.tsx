@@ -28,6 +28,7 @@ import {
 } from "../location"
 
 const accuracyLimit = Number(import.meta.env.VITE_COMPANY_GPS_ACCURACY)
+const punchWindowMinutes = Number(import.meta.env.VITE_PUNCH_WINDOW_MINUTES ?? 30)
 const office = officeConfig(
   import.meta.env.VITE_COMPANY_LAT,
   import.meta.env.VITE_COMPANY_LNG,
@@ -122,14 +123,16 @@ export function OfficeAttendance({ userId }: { userId: string }) {
 
   const { activeScheduleIndex, punchTimes, canRecord } = officeStatus(
     data.schedules,
-    now
+    now,
+    punchWindowMinutes
   )
   const phase = shiftPhase(
     data,
     clock.format(now),
     data.workMode,
     punchTimes,
-    data.schedules.map((schedule) => schedule.status)
+    data.schedules.map((schedule) => schedule.status),
+    punchWindowMinutes
   )
   const mode =
     data.workMode === "FIELD"

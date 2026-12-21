@@ -12,14 +12,13 @@ function seconds(time: string) {
   return hours * 3600 + minutes * 60 + second
 }
 
-const windowSeconds = 30 * 60
 type Milestone = {
   at: number
   label: "shiftStart" | "lunchStart" | "lunchEnd" | "shiftEnd"
   scheduleIndex: number | null
 }
 
-function timing(delta: number) {
+function timing(delta: number, windowSeconds: number) {
   if (delta < -windowSeconds) return "early"
   if (delta <= 0) return "onTime"
   return delta <= windowSeconds ? "late" : "overdue"
@@ -33,8 +32,10 @@ export function shiftPhase(
   clock: string,
   mode: WorkMode,
   punches: (string | null)[],
-  statuses?: string[]
+  statuses?: string[],
+  windowMinutes = 30
 ) {
+  const windowSeconds = windowMinutes * 60
   const now = seconds(clock)
   const field = mode === "FIELD"
   const milestones: Milestone[] = [
@@ -65,7 +66,7 @@ export function shiftPhase(
       ? milestone.at
       : milestone.at - windowSeconds
 
-  const grades = punches.map((punch, index) => {
+  const grades = punches.map<Timing | "missed" | null>((punch, index) => {
     const milestone = milestones.find((item) => item.scheduleIndex === index)
     if (!milestone) return null
     if (mode === "OFFICE") {
@@ -75,15 +76,29 @@ export function shiftPhase(
       if (statuses?.[index] === "MISSED") return "missed" as const
     }
     const delta = (punch ? seconds(punch) : now) - milestone.at
-    if (mode === "OFFICE" && milestone.label === "shiftEnd" && delta >= 0) {
-      return delta <= windowSeconds ? "onTime" as const : "late" as const
+    if (mode === "OFFICE") {
+      if (milestone.label === "shiftStart") {
+        if (!punch && (delta < -2 * windowSeconds || now >= seconds(shift.end)))
+          return null
+        if (delta < -windowSeconds) return "early" as const
+        return delta <= 0 ? "onTime" as const : "late" as const
+      }
+      if (delta >= 0) {
+        return delta <= windowSeconds ? "onTime" as const : "late" as const
+      }
     }
-    return !punch && now < opensAt(milestone) ? null : timing(delta)
+    return !punch && now < opensAt(milestone)
+      ? null
+      : timing(delta, windowSeconds)
   })
 
   const activeMilestone = milestones.findLast((item) => now >= opensAt(item))
   if (!activeMilestone)
-    return { label: "beforeShift" as const, grade: null, grades }
+    return {
+      label: "beforeShift" as const,
+      grade: mode === "OFFICE" ? grades[0] : null,
+      grades,
+    } as const
   if (activeMilestone.scheduleIndex === null) {
     const before = now < activeMilestone.at
     const label =

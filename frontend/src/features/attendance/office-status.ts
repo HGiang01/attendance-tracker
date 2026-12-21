@@ -15,7 +15,7 @@ export type Schedule = {
   event: { time: string } | null
 }
 
-export function officeStatus(schedules: Schedule[], now: Date) {
+export function officeStatus(schedules: Schedule[], now: Date, windowMinutes = 30) {
   const punchTimes = schedules.map(({ event }) =>
     event ? punchTime.format(new Date(event.time)) : null
   )
@@ -29,7 +29,11 @@ export function officeStatus(schedules: Schedule[], now: Date) {
         ? lastScheduleIndex
         : 0
       : schedules.findIndex((schedule) => schedule.status === "WAITING")
+  const entryOpen =
+    schedules[0]?.workMode !== "OFFICE" ||
+    now.getTime() >= Date.parse(schedules[0].scheduledTime) - 2 * windowMinutes * 60_000
   const canRecord =
+    entryOpen &&
     schedules[activeScheduleIndex]?.status === "WAITING" &&
     !schedules[activeScheduleIndex].event
   return { punchTimes, activeScheduleIndex, canRecord }

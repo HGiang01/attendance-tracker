@@ -140,12 +140,19 @@ class AttendanceServiceTests {
         verify(attendanceEventRepository, times(2)).save(any());
     }
 
+    @Test
+    void opensOfficeEntryTwoWindowsBeforeStart() {
+        assertThrows(InvalidWorkScheduleException.class, () -> punchAt("06:59:59"));
+        assertEquals("EARLY", punchAt("07:00").schedules().getFirst().status());
+        verify(attendanceEventRepository, times(1)).save(any());
+    }
+
     @ParameterizedTest
     @CsvSource({
             "07:29:59, EARLY", "07:30, ON_TIME", "08:00, ON_TIME",
-            "08:00:01, LATE", "08:30, LATE", "08:30:01, MISSED"
+            "08:00:01, LATE", "08:30, LATE", "08:30:01, LATE", "16:59:59, LATE"
     })
-    void gradesPunchWithinWindow(String time, String expectedStatus) {
+    void gradesOfficeEntryUntilCheckout(String time, String expectedStatus) {
         var result = punchAt(time);
         assertEquals(expectedStatus, result.schedules().getFirst().status());
         assertEquals("WAITING", result.schedules().getLast().status());
@@ -174,7 +181,7 @@ class AttendanceServiceTests {
         punchAt("12:30");
         var result = punchAt("17:00");
         assertEquals("COMPLETED", result.status());
-        assertEquals("MISSED", result.schedules().getFirst().status());
+        assertEquals("LATE", result.schedules().getFirst().status());
         assertEquals(240, result.workedMinutes());
     }
 

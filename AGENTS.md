@@ -19,6 +19,7 @@ There are currently no build, test, or local startup commands. When adding tooli
 
 - When laying out pages, keep site and manager headers at the full page width with shared gutters and apply any maximum width only to the content below them.
 - When sizing attendance and account content, use the shared employee-content container instead of setting different page widths.
+- When coloring the monthly attendance chart, use green for early arrivals and keep overtime visually distinct instead of sharing the same color.
 
 - When checking attendance ownership in Spring Security, reference named parameters such as #userId instead of positional aliases such as #p0.
 
@@ -52,7 +53,8 @@ There are currently no build, test, or local startup commands. When adding tooli
 
 - When selecting or displaying office checkout, open it at the scheduled end time instead of subtracting the punch grading window.
 - When grading office checkout, use ON_TIME through the end of the punch window and LATE thereafter instead of marking an unrecorded checkout MISSED before the next Vietnam calendar day.
-- When displaying other attendance milestones, switch 30 minutes early and grade recorded punches by their saved time instead of polling the server or changing completed grades as time passes.
+- When grading office check-in, open two punch windows before shift start, count only the first window as EARLY in the monthly summary, then use ON_TIME through shift start and LATE until checkout opens.
+- When displaying other attendance milestones, use VITE_PUNCH_WINDOW_MINUTES to match the backend window and preserve saved grades instead of hardcoding 30 minutes.
 - When checking attendance location, enforce GPS accuracy and the office radius in the frontend only instead of loading frontend configuration in the backend.
 - When implementing attendance, use AttendanceController, AttendanceService and request/response DTOs instead of splitting the feature by work mode.
 - When determining a new work day, apply approved work schedules and use user defaults for unchanged assignments instead of assuming the default mode and shift always apply.

@@ -11,6 +11,8 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -68,14 +70,15 @@ class AttendanceMonthTests {
         assertEquals("MANAGER", jdbc.queryForObject("select role from users where id = ?", String.class, manager));
     }
 
-    @Test
-    void splitsRecordedMinutesWithoutCountingLunchOrOvertimeTwice() throws Exception {
+    @ParameterizedTest
+    @CsvSource({ "06:45, 0.5", "07:00, 0.5", "07:15, 0.25", "07:30, 0", "07:45, 0" })
+    void splitsRecordedMinutesWithoutCountingLunchOrOvertimeTwice(String entry, double earlyHours) throws Exception {
         var day = jdbc.queryForObject("""
                 insert into work_days(user_id, work_date, project_id, shift_id, status)
                 select id, '2040-02-02', default_project_id, default_shift_id, 'COMPLETED'
                 from users where id = ? returning id
                 """, UUID.class, employee);
-        punch(day, "OFFICE", "CHECK_IN", "08:00", "07:45");
+        punch(day, "OFFICE", "CHECK_IN", "08:00", entry);
         punch(day, "OFFICE", "CHECK_OUT", "17:00", "18:00");
         punch(day, "OVERTIME", "CHECK_IN", "17:30", "17:30");
         punch(day, "OVERTIME", "CHECK_OUT", "18:30", "18:30");
@@ -86,12 +89,13 @@ class AttendanceMonthTests {
                 .andExpect(jsonPath("$.days.length()").value(29))
                 .andExpect(jsonPath("$.days[0].regularHours").value(0))
                 .andExpect(jsonPath("$.days[1].workMode").value("OFFICE"))
-                .andExpect(jsonPath("$.days[1].earlyArrivalHours").value(0.25))
+                .andExpect(jsonPath("$.days[1].earlyArrivalHours").value(earlyHours))
                 .andExpect(jsonPath("$.days[1].regularHours").value(8))
                 .andExpect(jsonPath("$.days[1].breakHours").value(1))
                 .andExpect(jsonPath("$.days[1].lateDepartureHours").value(0.5))
                 .andExpect(jsonPath("$.days[1].overtimeHours").value(1))
                 .andExpect(jsonPath("$.days[28].date").value("2040-02-29"));
+
     }
 
     @Test

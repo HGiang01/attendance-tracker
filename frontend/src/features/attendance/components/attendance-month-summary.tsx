@@ -16,13 +16,13 @@ import {
 } from "../api/use-attendance-month"
 
 const colors = {
-  earlyArrivalHours: "var(--color-cyan-500)",
+  earlyArrivalHours: "var(--color-emerald-500)",
   lateArrivalHours: "var(--destructive)",
   regularHours: "var(--sidebar-primary)",
   breakHours: "var(--color-amber-400)",
   earlyDepartureHours: "var(--color-orange-500)",
   lateDepartureHours: "var(--color-violet-500)",
-  overtimeHours: "var(--color-emerald-500)",
+  overtimeHours: "var(--color-cyan-500)",
 }
 const segments = Object.keys(colors) as (keyof typeof colors)[]
 

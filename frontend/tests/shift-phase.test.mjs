@@ -10,14 +10,16 @@ const shift = {
 }
 
 const empty = [null, null]
-test("shift opens 30 minutes early with exact second boundaries", () => {
+test("office check-in remains available until checkout opens", () => {
   for (const [now, label, grade] of [
-    ["07:59:59", "beforeShift", null],
+    ["07:29:59", "beforeShift", null],
+    ["07:30", "beforeShift", "early"],
+    ["07:59:59", "beforeShift", "early"],
     ["08:00", "shiftStart", "onTime"],
     ["08:30", "shiftStart", "onTime"],
     ["08:30:01", "shiftStart", "late"],
     ["09:00", "shiftStart", "late"],
-    ["09:00:01", "shiftStart", "overdue"],
+    ["09:00:01", "shiftStart", "late"],
     ["16:59:59", "working", null],
     ["17:00", "working", null],
     ["17:29:59", "working", null],
@@ -30,7 +32,18 @@ test("shift opens 30 minutes early with exact second boundaries", () => {
     const phase = shiftPhase(shift, now, "OFFICE", empty)
     assert.equal(phase.label, label, now)
     assert.equal(phase.grade, grade, now)
+    if (now === "17:29:59") assert.deepEqual(phase.grades, ["late", null])
   }
+})
+
+test("a custom window changes grades without opening checkout early", () => {
+  const grades = (now) => shiftPhase(shift, now, "OFFICE", empty, [], 10).grades
+  assert.equal(grades("08:19:59")[0], "early")
+  assert.equal(grades("08:20")[0], "onTime")
+  assert.equal(grades("17:29:59")[1], null)
+  assert.deepEqual(grades("17:30"), [null, "onTime"])
+  assert.equal(grades("17:40")[1], "onTime")
+  assert.equal(grades("17:40:01")[1], "late")
 })
 test("completed punches keep their timing even as the clock advances", () => {
   const phase = shiftPhase(shift, "20:00", "BUSINESS_TRIP", [

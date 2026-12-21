@@ -21,8 +21,8 @@
       const days = Array.from({length:new Date(year,number,0).getDate()}, (_, i) => ({
         date: month+"-"+String(i+1).padStart(2,"0"), status:"COMPLETED",
         workMode: i === 1 ? "FIELD" : "OFFICE",
-        regularHours: 7.5, breakHours: 1, earlyArrivalHours: 0.25, lateArrivalHours: 0,
-        earlyDepartureHours: 0.5, lateDepartureHours: 0, overtimeHours: 1
+        regularHours: 7.5, breakHours: 1, earlyArrivalHours: i ? 0.25 : 0, lateArrivalHours: i ? 0 : 0.5,
+        earlyDepartureHours: i ? 0.5 : 0, lateDepartureHours: i ? 0 : 0.5, overtimeHours: 1
       }))
       return {status:200,config,headers:{},data:{days}}
     }
@@ -42,8 +42,9 @@
         date: config.url.split("/").at(-1), workMode: "OFFICE", workingDays: [1,2,3,4,5],
         shift: "Morning", start: "08:00", end: "17:00",
         schedules: ["08:00", "17:00"].map((time, index) => ({
-          scheduledTime: "2040-01-01T" + time + ":00+07:00", status: "WAITING",
-          eventType: index ? "CHECK_OUT" : "CHECK_IN", event: null
+          scheduledTime: "2040-01-01T" + time + ":00+07:00", status: index ? "ON_TIME" : "LATE",
+          eventType: index ? "CHECK_OUT" : "CHECK_IN",
+          event: { time: "2040-01-01T" + (index ? "17:15" : "08:30") + ":00+07:00" }
         }))
       }}
     }
@@ -117,6 +118,24 @@
       if (active !== buttons()[0]) buttons()[0].click()
       await wait()
       const details = document.querySelector("aside")
+      const [entry, exit] = details.querySelectorAll("strong")
+      const probe = document.createElement("span")
+      details.append(probe)
+      const root = document.documentElement
+      const wasDark = root.classList.contains("dark")
+      try {
+        for (const dark of [false, true]) {
+          root.classList.toggle("dark", dark)
+          probe.style.color = dark ? "var(--color-green-400)" : "var(--color-green-700)"
+          const green = getComputedStyle(probe).color
+          if (exit.textContent !== "17:15" || getComputedStyle(exit).color !== green ||
+              getComputedStyle(exit.nextElementSibling).color !== green || getComputedStyle(entry).color === green)
+            throw Error("incorrect punch colors, dark=" + dark)
+        }
+      } finally {
+        root.classList.toggle("dark", wasDark)
+        probe.remove()
+      }
       if (dates.at(-1) !== months[0]+"-01" || !details?.innerText.includes("Example project")) throw Error("day details")
       const calendar = document.querySelector('[data-slot="calendar"]').getBoundingClientRect()
       const bounds = details.getBoundingClientRect()
@@ -139,8 +158,23 @@
       if (!chart || summaries[0] !== months[0] || !/NN|FLD/.test(chart.textContent))
         throw Error("summary date or mode")
       const bars = chart.querySelectorAll(".recharts-bar-rectangle path")
-      if (!bars.length || new Set([...bars].map(bar => getComputedStyle(bar).fill)).size < 5)
+      if (new Set([...bars].map(bar => getComputedStyle(bar).fill)).size !== 7)
         throw Error("missing chart segments or colors")
+      const lunchBar = chart.querySelector('path[fill="var(--color-breakHours)"]')
+      probe.style.color = "var(--color-amber-400)"
+      chart.append(probe)
+      if (!lunchBar || getComputedStyle(lunchBar).fill !== getComputedStyle(probe).color)
+        throw Error("missing lunch color")
+      probe.remove()
+      const earlyBar = chart.querySelector('path[fill="var(--color-earlyArrivalHours)"]')
+      const earlyMarker = chart.closest('[data-slot="card"]').querySelector("dt span")
+      probe.style.color = "var(--color-emerald-500)"
+      chart.append(probe)
+      const emerald = getComputedStyle(probe).color
+      probe.remove()
+      if (!earlyBar || getComputedStyle(earlyBar).fill !== emerald ||
+          getComputedStyle(earlyMarker).backgroundColor !== emerald)
+        throw Error("early arrival chart color")
       if (document.documentElement.scrollWidth > width) throw Error("chart overflow")
       chart.closest('[data-slot="card"]').querySelector('[data-slot="card-header"] button:last-of-type').click()
       await wait()

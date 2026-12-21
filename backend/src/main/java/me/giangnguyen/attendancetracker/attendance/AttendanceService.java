@@ -101,7 +101,13 @@ public class AttendanceService {
             int end = minute(date, last.getScheduledTime());
             if ("CHECK_IN".equals(first.getEventType()) && first.getEvent() != null) {
                 int arrival = minute(date, first.getEvent().getEventTime());
-                earlyArrival = interval(arrival, start);
+                if ("OFFICE".equals(mode)) {
+                    int opensAt = minute(date, first.getScheduledTime().minusMinutes(2L * punchWindowMinutes));
+                    int onTimeStart = minute(date, first.getScheduledTime().minusMinutes(punchWindowMinutes));
+                    earlyArrival = interval(Math.max(arrival, opensAt), onTimeStart);
+                } else {
+                    earlyArrival = interval(arrival, start);
+                }
                 lateArrival = interval(start, Math.min(arrival, end));
             }
             if ("CHECK_OUT".equals(last.getEventType()) && last.getEvent() != null) {
@@ -297,6 +303,11 @@ public class AttendanceService {
             throw new InvalidWorkScheduleException();
         }
 
+        var opensAt = schedules.getFirst().getScheduledTime().minusMinutes(2L * punchWindowMinutes);
+        if (now.isBefore(opensAt)) {
+            throw new InvalidWorkScheduleException();
+        }
+
         var checkOutSchedule = schedules.getLast();
         return now.isBefore(checkOutSchedule.getScheduledTime()) ? schedules.getFirst() : checkOutSchedule;
     }
@@ -314,21 +325,12 @@ public class AttendanceService {
 
     private String determineCheckInStatus(OffsetDateTime scheduledTime, OffsetDateTime punchTime) {
         var onTimeStart = scheduledTime.minusMinutes(punchWindowMinutes);
-        var lateDeadline = scheduledTime.plusMinutes(punchWindowMinutes);
 
         if (punchTime.isBefore(onTimeStart)) {
             return "EARLY";
         }
 
-        if (!punchTime.isAfter(scheduledTime)) {
-            return "ON_TIME";
-        }
-
-        if (!punchTime.isAfter(lateDeadline)) {
-            return "LATE";
-        }
-
-        return "MISSED";
+        return punchTime.isAfter(scheduledTime) ? "LATE" : "ON_TIME";
     }
 
     private String determineCheckOutStatus(OffsetDateTime scheduledTime, OffsetDateTime punchTime) {

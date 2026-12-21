@@ -20,6 +20,14 @@ const grades = {
   MISSED: "missed",
 } as const
 
+const gradeColors = {
+  WAITING: "text-muted-foreground",
+  ON_TIME: "text-green-700 dark:text-green-400",
+  EARLY: "text-muted-foreground",
+  LATE: "text-orange-700 dark:text-orange-400",
+  MISSED: "text-destructive",
+} satisfies Record<keyof typeof grades, string>
+
 type DayDetailsProps = {
   userId: string
   date: string
@@ -98,10 +106,12 @@ export function AttendanceDayDetails({
                   {t(slot.eventType === "CHECK_IN" ? "entry" : "leave")} ·{" "}
                   {clock.format(new Date(slot.scheduledTime))}
                 </span>
-                <strong className="text-xl tabular-nums">
-                  {slot.event ? clock.format(new Date(slot.event.time)) : "—"}
-                </strong>
-                <span>{t(grades[slot.status])}</span>
+                <div className={`grid gap-1 ${gradeColors[slot.status]}`}>
+                  <strong className="text-xl tabular-nums">
+                    {slot.event ? clock.format(new Date(slot.event.time)) : "—"}
+                  </strong>
+                  <span>{t(grades[slot.status])}</span>
+                </div>
               </div>
             ))}
           </div>
