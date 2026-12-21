@@ -1,4 +1,21 @@
 {
+  "summary": {
+    "title": "Daily time breakdown",
+    "previous": "Previous month",
+    "next": "Next month",
+    "worked": "Regular hours and overtime",
+    "earlyArrivalHours": "Early arrival",
+    "lateArrivalHours": "Late arrival",
+    "regularHours": "Regular hours",
+    "breakHours": "Lunch break",
+    "earlyDepartureHours": "Early departure",
+    "lateDepartureHours": "Late departure",
+    "overtimeHours": "Overtime",
+    "empty": "No recorded hours this month.",
+    "error": "Could not load the monthly summary.",
+    "note": "Bars include work, lunch and differences from scheduled times. Only regular hours and overtime count toward total hours worked.",
+    "noData": "No data"
+  },
   "calendar": {
     "shortMode": {
       "OFFICE": "OFF",

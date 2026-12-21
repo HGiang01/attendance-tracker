@@ -12,7 +12,20 @@
     createdAt: "2026-12-20T04:00:00Z"
   }
   const months = [], dates = []
+  const summaries = []
   api.defaults.adapter = async config => {
+    if (config.url.endsWith("/summary")) {
+      const month = config.url.split("/").at(-2)
+      summaries.push(month)
+      const [year, number] = month.split("-").map(Number)
+      const days = Array.from({length:new Date(year,number,0).getDate()}, (_, i) => ({
+        date: month+"-"+String(i+1).padStart(2,"0"), status:"COMPLETED",
+        workMode: i === 1 ? "FIELD" : "OFFICE",
+        regularHours: 7.5, breakHours: 1, earlyArrivalHours: 0.25, lateArrivalHours: 0,
+        earlyDepartureHours: 0.5, lateDepartureHours: 0, overtimeHours: 1
+      }))
+      return {status:200,config,headers:{},data:{days}}
+    }
     if (config.url.startsWith("/attendance/me/months/")) {
       const month = config.url.split("/").at(-1)
       months.push(month)
@@ -78,11 +91,9 @@
     const padding = matchMedia("(min-width: 40rem)").matches ? 24 : 12
     if (header.offsetWidth !== width - 2 * padding || document.documentElement.scrollWidth > width)
       throw Error("header or overflow")
-    if (user.isAttendanceRequired ? tabs.length !== 3 || !tabs[2].matches(':disabled, [aria-disabled="true"]') : tabs.length !== 1)
+    if (user.isAttendanceRequired ? tabs.length !== 3 : tabs.length !== 1)
       throw Error("tab visibility")
-    tabs[2]?.click()
-    await wait()
-    if (tabs[0].getAttribute("aria-selected") !== "true") throw Error("disabled tab opened")
+    if (summaries.length) throw Error("summary loaded outside its tab")
     if (![user.email, user.positionName, user.projectName, user.shiftName].every(value => document.body.innerText.includes(value)))
       throw Error("missing profile")
     if (document.body.innerText.includes(user.citizenId)) throw Error("unmasked")
@@ -122,6 +133,18 @@
       document.querySelector('[data-slot="calendar"] nav button:last-child').click()
       await wait()
       if (months.length !== 2 || months[0] === months[1]) throw Error("month navigation")
+      tabs[2].click()
+      for (let i=0; i<25 && !document.querySelector(".recharts-bar-rectangle"); i++) await wait()
+      const chart = document.querySelector('[data-slot="chart"]')
+      if (!chart || summaries[0] !== months[0] || !/NN|FLD/.test(chart.textContent))
+        throw Error("summary date or mode")
+      const bars = chart.querySelectorAll(".recharts-bar-rectangle path")
+      if (!bars.length || new Set([...bars].map(bar => getComputedStyle(bar).fill)).size < 5)
+        throw Error("missing chart segments or colors")
+      if (document.documentElement.scrollWidth > width) throw Error("chart overflow")
+      chart.closest('[data-slot="card"]').querySelector('[data-slot="card-header"] button:last-of-type').click()
+      await wait()
+      if (summaries.length !== 2 || summaries[1] !== months[1]) throw Error("summary navigation")
     }
     if (role === "MANAGER") {
       document.querySelector("header button[aria-haspopup]").click()

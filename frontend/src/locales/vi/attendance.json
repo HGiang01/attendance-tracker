@@ -1,4 +1,21 @@
 {
+  "summary": {
+    "title": "Thời gian theo ngày",
+    "previous": "Tháng trước",
+    "next": "Tháng sau",
+    "worked": "Giờ trong ca và tăng ca",
+    "earlyArrivalHours": "Đến sớm",
+    "lateArrivalHours": "Đi muộn",
+    "regularHours": "Trong ca",
+    "breakHours": "Nghỉ trưa",
+    "earlyDepartureHours": "Về sớm",
+    "lateDepartureHours": "Về trễ",
+    "overtimeHours": "Tăng ca",
+    "empty": "Tháng này chưa có giờ chấm công.",
+    "error": "Không tải được tổng kết tháng.",
+    "note": "Mỗi cột gồm cả giờ làm, nghỉ trưa và thời gian chênh lệch so với ca. Chỉ giờ trong ca và tăng ca được cộng vào tổng giờ làm.",
+    "noData": "Chưa có dữ liệu"
+  },
   "calendar": {
     "shortMode": {
       "OFFICE": "VP",

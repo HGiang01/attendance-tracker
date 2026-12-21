@@ -25,9 +25,11 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
 export function AccountProfile({
   user,
   schedule,
+  summary,
 }: {
   user: User
   schedule: ReactNode
+  summary: ReactNode
 }) {
   const { t, i18n } = useTranslation("common")
   const [showId, setShowId] = useState(false)
@@ -76,18 +78,10 @@ export function AccountProfile({
               {t("profile.daily")}
             </Tabs.Tab>
           )}
-          {schedule && (
-            <Tabs.Tab
-              value="attendance"
-              disabled
-              className={tabStyle}
-              title={t("comingSoon")}
-            >
+          {summary && (
+            <Tabs.Tab value="attendance" className={tabStyle}>
               <ChartColumn aria-hidden className="hidden size-4 sm:block" />
               {t("profile.attendance")}
-              <span className="hidden shrink-0 bg-muted px-1.5 py-1 text-xs font-medium md:inline">
-                {t("profile.soon")}
-              </span>
             </Tabs.Tab>
           )}
         </Tabs.List>
@@ -175,6 +169,11 @@ export function AccountProfile({
         {schedule && (
           <Tabs.Panel value="daily" className="mt-4">
             {schedule}
+          </Tabs.Panel>
+        )}
+        {summary && (
+          <Tabs.Panel value="attendance" className="mt-4 min-w-0">
+            {summary}
           </Tabs.Panel>
         )}
       </Tabs.Root>

@@ -10,6 +10,34 @@ export type DaySummary = {
   workMode: WorkMode | "OVERTIME" | null
 }
 
+export type SummaryDay = {
+  date: string
+  status: DayStatus | null
+  workMode: DaySummary["workMode"]
+  earlyArrivalHours: number
+  lateArrivalHours: number
+  regularHours: number
+  breakHours: number
+  earlyDepartureHours: number
+  lateDepartureHours: number
+  overtimeHours: number
+}
+
+export function useAttendanceMonthSummary(userId: string, month: string) {
+  return useQuery({
+    queryKey: ["attendance", userId, "summary", month],
+    queryFn: async ({ signal }) => {
+      const { data } = await api.get<{ days: SummaryDay[] }>(
+        `/attendance/me/months/${month}/summary`,
+        { signal }
+      )
+      return data.days
+    },
+    retry: false,
+    gcTime: 0,
+  })
+}
+
 export function useAttendanceMonth(userId: string, month: string) {
   return useQuery({
     queryKey: ["attendance", userId, "month", month],
