@@ -9,7 +9,7 @@ Write commit messages that are short and describe ONLY what the diff actually ch
 
 ## Before writing or reviewing a commit message
 
-1. Always read recent subjects with `git log -20 --format="%s"` and inspect related history with `git log -10 --format="%s" -- <paths>` for the affected files or directories.
+1. Always read recent subjects with `git log -50 --format="%s"` and inspect related history with `git log -10 --format="%s" -- <paths>` for the affected files or directories.
 2. Compare the diff with similar commits. Follow established type, scope and wording conventions. Use the rules below when there is no relevant precedent. Keep the same recommendation for the same diff unless new evidence warrants a change.
 3. Write the entire message in lowercase, including the type, scope, description, body, footer, product names and acronyms. Check the final message for uppercase letters.
 

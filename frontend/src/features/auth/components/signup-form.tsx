@@ -217,6 +217,7 @@ export function SignupForm() {
   const level = positions.find((item) => item.id === positionId)?.level
   const managerLevel = level === undefined || level === 2 ? null : level + 1
   const managers = allManagers.filter((item) => item.level === managerLevel)
+  const noManagerAvailable = managerLevel !== null && !managers.length
   const [managerId, setManagerId] = useState("")
   const manager = managers.find((item) => item.id === managerId)
   const assignmentStatus = assignments.isPending
@@ -298,11 +299,12 @@ export function SignupForm() {
           <legend className="mb-2 w-full text-sm font-medium text-muted-foreground">
             <span className="flex items-center justify-between gap-2">
               {t("assignment")}
-              {assignments.isError && (
+              {(assignments.isError || noManagerAvailable) && (
                 <Button
                   type="button"
                   variant="ghost"
                   className="text-foreground"
+                  disabled={assignments.isFetching}
                   onClick={() => void assignments.refetch()}
                 >
                   <RefreshCw aria-hidden />
@@ -315,11 +317,6 @@ export function SignupForm() {
             <Field className="min-w-0 gap-1.5">
               <FieldLabel htmlFor="position_id">
                 {t("position")} <RequiredMark />
-                {level !== undefined && (
-                  <span className="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
-                    {t("level", { level })}
-                  </span>
-                )}
               </FieldLabel>
               <NativeSelect
                 id="position_id"
@@ -337,32 +334,16 @@ export function SignupForm() {
                   {assignmentStatus ??
                     (positions.length ? t("choosePosition") : t("noPositions"))}
                 </NativeSelectOption>
-                {[0, 1, 2].map((level) => {
-                  const group = positions.filter((item) => item.level === level)
-                  if (!group.length) return null
-                  return (
-                    <optgroup key={level} label={t("level", { level })}>
-                      {group.map((position) => (
-                        <NativeSelectOption
-                          key={position.id}
-                          value={position.id}
-                        >
-                          {position.name}
-                        </NativeSelectOption>
-                      ))}
-                    </optgroup>
-                  )
-                })}
+                {positions.map((position) => (
+                  <NativeSelectOption key={position.id} value={position.id}>
+                    {position.name}
+                  </NativeSelectOption>
+                ))}
               </NativeSelect>
             </Field>
             <Field className="min-w-0 gap-1.5">
               <FieldLabel htmlFor="manager_id">
                 {t("manager")}
-                {managerLevel !== null && (
-                  <span className="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
-                    {t("level", { level: managerLevel })}
-                  </span>
-                )}
               </FieldLabel>
               <Select.Root
                 name="manager_id"
@@ -421,12 +402,12 @@ export function SignupForm() {
                 </Select.Portal>
               </Select.Root>
             </Field>
-            {managerLevel !== null && !managers.length && !assignmentStatus && (
+            {noManagerAvailable && !assignmentStatus && (
               <p
                 role="status"
                 className="col-span-2 text-sm text-muted-foreground"
               >
-                {t("noActiveManager", { level: managerLevel })}
+                {t("noActiveManager")}
               </p>
             )}
             <Field className="min-w-0 gap-1.5">

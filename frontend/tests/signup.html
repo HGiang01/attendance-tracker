@@ -46,7 +46,7 @@
       const position = get("#position_id")
       const manager = get("#manager_id")
       check(!position.checkValidity() && manager.checkValidity(), "required position and optional manager")
-      check(position.querySelectorAll("optgroup").length === 3 && manager.disabled, "three levels and no initial manager")
+      check(!position.querySelector("optgroup") && manager.disabled, "hidden levels and no initial manager")
       async function choosePosition(index) {
         position.selectedIndex = index
         position.dispatchEvent(new app.Event("change", { bubbles: true }))
@@ -178,9 +178,17 @@
         const hint = get("fieldset p[role=status]")
         check(get("#manager_id").disabled && (index === 3
           ? !hint && get("#manager_id").textContent.includes("Admin")
-          : hint?.textContent.includes(String(index)) && get('label[for="manager_id"]').textContent.includes(String(index))),
+          : hint?.textContent && !/(Cấp|Level) *[012]/i.test(field.closest("fieldset").textContent)),
           "no managers for position level " + (index - 1))
       }
+      app.noManagers = false
+      const employee = get("#position_id")
+      employee.selectedIndex = 1
+      employee.dispatchEvent(new app.Event("change", { bubbles: true }))
+      await wait()
+      employee.closest("fieldset").querySelector("legend button").click()
+      await wait()
+      check(!get("#manager_id").disabled && employee.selectedIndex === 1, "reload managers without losing position")
       const initial = doc.documentElement.lang
       const next = initial === "vi" ? "en" : "vi"
       async function switchTo(language) {
