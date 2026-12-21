@@ -1,6 +1,7 @@
 package me.giangnguyen.attendancetracker.attendance;
 
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -52,6 +53,19 @@ class AttendanceMonthTests {
                             1_000_000_000_000L)), position, supervisor ? "MANAGER" : "EMPLOYEE",
                     supervisor ? null : manager, project, shift);
         }
+    }
+
+    @Test
+    void changingManagerLevelOnlyChangesAttendanceRequirement() {
+        assertEquals(true, jdbc.queryForObject("select is_attendance_required from users where id = ?",
+                Boolean.class, manager));
+        UUID director = jdbc.queryForObject("insert into positions(name, level) values (?, 2) returning id",
+                UUID.class, "Director " + manager);
+        jdbc.update("update users set manager_id = null where id = ?", employee);
+        jdbc.update("update users set position_id = ? where id = ?", director, manager);
+        assertEquals(false, jdbc.queryForObject("select is_attendance_required from users where id = ?",
+                Boolean.class, manager));
+        assertEquals("MANAGER", jdbc.queryForObject("select role from users where id = ?", String.class, manager));
     }
 
     @Test
