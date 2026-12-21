@@ -6,9 +6,29 @@ test("only guests can open login and signup routes", () => {
   for (const path of ["/login", "/signup", "/signup/", "/SIGNUP"]) {
     assert.equal(portalRedirect(path), null)
     assert.equal(portalRedirect(path, "MANAGER"), "/manager")
+    assert.equal(portalRedirect(path, "MANAGER", true), "/")
     assert.equal(portalRedirect(path, "EMPLOYEE"), "/")
     assert.equal(portalRedirect(path, "FIELD_WORKER"), "/")
   }
+})
+
+test("account is available to all signed-in roles", () => {
+  assert.equal(portalRedirect("/account"), "/login")
+  for (const role of ["EMPLOYEE", "FIELD_WORKER", "MANAGER", "ADMIN"]) {
+    assert.equal(portalRedirect("/account", role), null)
+  }
+})
+
+test("personal attendance follows the attendance flag independently of role", () => {
+  assert.equal(portalRedirect("/attendance"), "/login")
+  for (const role of ["EMPLOYEE", "FIELD_WORKER", "MANAGER", "ADMIN"]) {
+    assert.equal(portalRedirect("/", role, true), null)
+    assert.equal(
+      portalRedirect("/", role, false),
+      role === "MANAGER" ? "/manager" : "/account"
+    )
+  }
+  assert.equal(portalRedirect("/manager", "MANAGER", true), null)
 })
 
 test("managers enter the portal without a redirect loop", () => {
@@ -20,7 +40,7 @@ test("guests and other roles cannot open the manager portal", () => {
   assert.equal(portalRedirect("/"), null)
   assert.equal(portalRedirect("/manager"), "/login")
   for (const role of ["EMPLOYEE", "FIELD_WORKER"]) {
-    assert.equal(portalRedirect("/", role), null)
+    assert.equal(portalRedirect("/", role, true), null)
     assert.equal(portalRedirect("/manager", role), "/")
   }
 })

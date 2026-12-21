@@ -1,10 +1,17 @@
-export function portalRedirect(pathname: string, role?: string) {
+export function portalRedirect(
+  pathname: string,
+  role?: string,
+  isAttendanceRequired = false
+) {
   if (/^\/(login|signup)\/*$/i.test(pathname)) {
     if (!role) return null
-    return role === "MANAGER" ? "/manager" : "/"
+    return role === "MANAGER" && !isAttendanceRequired ? "/manager" : "/"
   }
-  if (pathname === "/") return role === "MANAGER" ? "/manager" : null
+  if (pathname === "/") {
+    if (!role || isAttendanceRequired) return null
+    return role === "MANAGER" ? "/manager" : "/account"
+  }
   if (!role) return "/login"
-  if (pathname === "/account") return null
+  if (/^\/(account|attendance)\/*$/i.test(pathname)) return null
   return role === "MANAGER" ? null : "/"
 }

@@ -1,5 +1,7 @@
 import {
   CircleHelp,
+  Clock3,
+  LayoutGrid,
   Languages,
   Menu,
   Moon,
@@ -7,7 +9,7 @@ import {
   UserRound,
 } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { Link } from "react-router"
+import { Link, useLocation } from "react-router"
 import { Button } from "@/components/ui/button"
 import { useTheme } from "@/hooks/use-theme"
 import { useUserStore } from "@/features/auth"
@@ -32,6 +34,7 @@ export function SiteMenu() {
   const { t, i18n } = useTranslation("common")
   const { resolvedTheme, setTheme } = useTheme()
   const user = useUserStore((state) => state.user)
+  const { pathname } = useLocation()
 
   return (
     <DropdownMenu>
@@ -53,6 +56,26 @@ export function SiteMenu() {
             >
               <UserRound className="size-4.5" />
               {t("account")}
+            </DropdownMenuItem>
+          )}
+          {user?.isAttendanceRequired &&
+            pathname !== "/" &&
+            pathname !== "/attendance" && (
+              <DropdownMenuItem
+                className={menuItemClass}
+                render={<Link to="/" />}
+              >
+                <Clock3 className="size-4.5" />
+                {t("personalAttendance")}
+              </DropdownMenuItem>
+            )}
+          {user?.role === "MANAGER" && pathname !== "/manager" && (
+            <DropdownMenuItem
+              className={menuItemClass}
+              render={<Link to="/manager" />}
+            >
+              <LayoutGrid className="size-4.5" />
+              {t("manager.title")}
             </DropdownMenuItem>
           )}
           <DropdownMenuSub>

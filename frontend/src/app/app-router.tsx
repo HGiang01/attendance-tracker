@@ -33,9 +33,12 @@ function PortalLayout() {
     )
   }
 
-  if (pathname === "/" && user?.isAttendanceRequired && user.role !== "MANAGER")
-    return <AttendancePage userId={user.id} />
-  const redirect = portalRedirect(pathname, user?.role)
+  if (pathname === "/" && user?.isAttendanceRequired) return <AttendancePage />
+  const redirect = portalRedirect(
+    pathname,
+    user?.role,
+    user?.isAttendanceRequired
+  )
   return redirect ? <Navigate to={redirect} replace /> : <Outlet />
 }
 
@@ -46,6 +49,7 @@ export function AppRouter() {
         <Route element={<PortalLayout />}>
           <Route path="/" element={<IntroductionPage />} />
           <Route path="/account" element={<AccountPage />} />
+          <Route path="/attendance" element={<Navigate to="/" replace />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignupPage />} />
           <Route path="/manager" element={<ManagerPortalPage />} />

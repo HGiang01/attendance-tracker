@@ -132,14 +132,13 @@ public class UserService {
 
         Position position = positionRepository.findById(request.positionId())
                 .orElseThrow(InvalidSignupException::new);
-        boolean isManager = position.getLevel() >= 1;
+        short level = position.getLevel();
         boolean isFieldWorker = request.defaultWorkMode() == SignupRequest.WorkMode.FIELD;
-        if (isFieldWorker && position.getLevel() != 0) {
+        if (isFieldWorker && level != 0) {
             throw new InvalidSignupException();
         }
 
-        if (manager != null && (position.getLevel() == 2
-                || manager.getPosition().getLevel() != position.getLevel() + 1)) {
+        if (manager != null && (level == 2 || manager.getPosition().getLevel() != level + 1)) {
             throw new InvalidSignupException();
         }
 
@@ -154,12 +153,12 @@ public class UserService {
         user.setDefaultProject(project);
         user.setDefaultShift(shift);
         user.setDefaultWorkMode(request.defaultWorkMode().name());
-        if (isManager) {
+        if (level >= 1) {
             user.setRole("MANAGER");
         } else {
             user.setRole(isFieldWorker ? "FIELD_WORKER" : "EMPLOYEE");
         }
-        user.setIsAttendanceRequired(!isManager);
+        user.setIsAttendanceRequired(level != 2);
         user.setIsActive(false);
 
         userRepository.save(user);

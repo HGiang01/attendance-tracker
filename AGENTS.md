@@ -10,6 +10,8 @@ There are currently no build, test, or local startup commands. When adding tooli
 
 ## Coding Style and Naming
 
+- When routing after login, send users with required attendance to / regardless of role and use the day's work mode for punch behavior.
+
 - When routing login and signup, check the current session and redirect authenticated users to their portal before rendering either form.
 
 - When marking past schedules MISSED, include all work modes and punch types with pending, unrecorded punches instead of limiting the update to office checkout.
@@ -49,7 +51,7 @@ There are currently no build, test, or local startup commands. When adding tooli
 
 - When registering field workers, allow only level 0 positions and level 1 managers instead of offering every office position.
 
-- When creating users at position level 1 or 2, assign MANAGER and disable required attendance instead of deriving their role from work mode.
+- When assigning positions, require attendance for levels 0 and 1 and exempt only level 2. Keep the MANAGER signup role for levels 1 and 2 and gate personal attendance on isAttendanceRequired independently of role.
 
 - When showing signup options, filter managers by the required level internally and explain empty results without displaying position or manager levels.
 

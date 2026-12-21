@@ -39,7 +39,9 @@
   }
   const token = sessionStorage.getItem("access_token")
   sessionStorage.setItem("access_token", "test")
-  history.replaceState(null, "", "/account")
+  const fromAttendance = user.isAttendanceRequired
+  Object.defineProperty(navigator, "geolocation", { value: undefined })
+  history.replaceState(null, "", fromAttendance ? "/login" : "/account")
   try {
     await import("/src/main.tsx")
     const wait = () => new Promise(resolve => setTimeout(resolve, 100))
@@ -50,6 +52,14 @@
       if (content.width !== Math.min(header.width, maxWidth) ||
           Math.abs(content.left - header.left - (header.width - content.width) / 2) > 1)
         throw Error("unexpected content width or alignment on " + location.pathname)
+    }
+    if (fromAttendance) {
+      for (let i = 0; i < 30 && !document.querySelector("header"); i++) await wait()
+      const header = document.querySelector("header")
+      if (location.pathname !== "/" || !dates.length) throw Error("attendance landing page")
+      header.querySelector("button[aria-haspopup]").click()
+      await wait()
+      document.querySelector('a[href="/account"]').click()
     }
     for (let i = 0; i < 30 && !document.querySelector("dl"); i++) await wait()
     await document.fonts.ready
@@ -104,6 +114,24 @@
       document.querySelector('[data-slot="calendar"] nav button:last-child').click()
       await wait()
       if (months.length !== 2 || months[0] === months[1]) throw Error("month navigation")
+    }
+    if (role === "MANAGER") {
+      document.querySelector("header button[aria-haspopup]").click()
+      await wait()
+      const attendance = document.querySelector('[role="menuitem"][href="/"]')
+      if (!!attendance !== user.isAttendanceRequired) throw Error("attendance link")
+      if (!document.querySelector('a[href="/manager"]')) throw Error("manager portal link")
+      if (attendance) {
+        dates.length = 0
+        document.querySelector('a[href="/manager"]').click()
+        await wait()
+        if (location.pathname !== "/manager") throw Error("manager portal")
+        document.querySelector("header button[aria-haspopup]").click()
+        await wait()
+        document.querySelector('[role="menuitem"][href="/"]').click()
+        await wait()
+        if (location.pathname !== "/" || !dates.length) throw Error("manager attendance")
+      }
     }
     document.body.dataset.result = "PASS"
   } catch (error) {

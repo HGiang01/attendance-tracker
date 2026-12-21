@@ -101,7 +101,7 @@ class AuthServiceTests {
         position.setLevel((short) 1);
         service.signup(signup);
         verify(users).save(argThat(user -> user.getManager() == manager
-                && "MANAGER".equals(user.getRole()) && !user.getIsAttendanceRequired()));
+                && "MANAGER".equals(user.getRole()) && user.getIsAttendanceRequired()));
     }
 
     @Test
