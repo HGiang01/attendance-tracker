@@ -8,10 +8,12 @@ export function AttendancePage() {
   const userId = useUserStore((state) => state.user?.id)
   if (!userId) return null
   return (
-    <main className="mx-auto flex h-dvh max-w-3xl flex-col gap-3 p-3 sm:gap-4 sm:p-5">
+    <main className="site-page h-dvh">
       <title>{t("title")}</title>
       <SiteHeader subtitle={t("title")} />
-      <OfficeAttendance key={userId} userId={userId} />
+      <div className="employee-content flex min-h-0 flex-1 flex-col gap-4 lg:gap-5">
+        <OfficeAttendance key={userId} userId={userId} />
+      </div>
     </main>
   )
 }

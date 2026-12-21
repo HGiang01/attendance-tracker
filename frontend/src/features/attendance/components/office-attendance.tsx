@@ -46,8 +46,7 @@ const gradeColors: Record<Timing | "missed", string> = {
   missed: "bg-red-700 text-white",
   overdue: "bg-red-700 text-white",
 }
-const card =
-  "rounded-lg border bg-card p-3 text-card-foreground shadow-sm sm:p-5"
+const card = "border bg-card p-4 text-card-foreground sm:p-6"
 
 function coordinates(point: Point) {
   return point.latitude.toFixed(6) + ", " + point.longitude.toFixed(6)
@@ -173,7 +172,7 @@ export function OfficeAttendance({ userId }: { userId: string }) {
 
   return (
     <>
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto text-sm sm:gap-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto text-sm lg:gap-5">
         <section className={card}>
           <div className="flex items-center justify-between gap-2 border-b pb-2.5">
             <div className="flex min-w-0 items-center gap-1.5 text-xs font-semibold sm:text-sm">

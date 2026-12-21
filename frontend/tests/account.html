@@ -57,6 +57,10 @@
       for (let i = 0; i < 30 && !document.querySelector("header"); i++) await wait()
       const header = document.querySelector("header")
       if (location.pathname !== "/" || !dates.length) throw Error("attendance landing page")
+      const padding = matchMedia("(min-width: 40rem)").matches ? 24 : 12
+      if (header.offsetWidth !== document.documentElement.clientWidth - 2 * padding)
+        throw Error("attendance header")
+      checkContentWidth()
       header.querySelector("button[aria-haspopup]").click()
       await wait()
       document.querySelector('a[href="/account"]').click()
