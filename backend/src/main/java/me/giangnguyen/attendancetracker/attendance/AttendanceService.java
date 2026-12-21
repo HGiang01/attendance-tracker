@@ -4,11 +4,13 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
-import java.time.ZoneId;
 import java.time.YearMonth;
+import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -18,8 +20,9 @@ import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import me.giangnguyen.attendancetracker.attendance.day.WorkDay;
 import me.giangnguyen.attendancetracker.attendance.day.WorkDayRepository;
-import me.giangnguyen.attendancetracker.attendance.dto.AttendanceOfficeRequest;
 import me.giangnguyen.attendancetracker.attendance.dto.AttendanceMonthResponse;
+import me.giangnguyen.attendancetracker.attendance.dto.AttendanceMonthSummaryResponse;
+import me.giangnguyen.attendancetracker.attendance.dto.AttendanceOfficeRequest;
 import me.giangnguyen.attendancetracker.attendance.dto.AttendancePlan;
 import me.giangnguyen.attendancetracker.attendance.dto.AttendanceResponse;
 import me.giangnguyen.attendancetracker.attendance.exception.AttendanceDayNotFoundException;
@@ -51,6 +54,121 @@ public class AttendanceService {
         User user = userService.getActiveUser(userId);
         var days = workDayRepository.findAttendanceDays(user.getId(), month.atDay(1), month.atEndOfMonth());
         return new AttendanceMonthResponse(days);
+    }
+
+    @Transactional(readOnly = true)
+    @PreAuthorize("isAuthenticated() and #userId == principal")
+    public AttendanceMonthSummaryResponse getUserAttendanceSummaryByMonth(UUID userId, YearMonth month) {
+        requireAttendance(userService.getActiveUser(userId));
+        var start = month.atDay(1);
+        var end = month.atEndOfMonth();
+        var days = workDayRepository.findByUserIdAndWorkDateBetween(userId, start, end).stream()
+                .collect(Collectors.toMap(WorkDay::getWorkDate, day -> day));
+        var schedules = workScheduleRepository.findMonthlySchedules(userId, start, end).stream()
+                .collect(Collectors.groupingBy(slot -> slot.getWorkDay().getWorkDate()));
+
+        return new AttendanceMonthSummaryResponse(
+            // Ensure the days are in order and include all days of the month, even if there is no attendance data for that day.
+            start.datesUntil(end.plusDays(1))
+                .map(date -> summarizeDay(date, days.get(date), schedules.getOrDefault(date, List.of())))
+                .toList()
+            );
+    }
+
+    // Each bit represents one local minute. Remove overlaps before stacking the durations.
+    private AttendanceMonthSummaryResponse.Day summarizeDay(LocalDate date, WorkDay day, List<WorkSchedule> slots) {
+        if (day == null || "LEAVE".equals(day.getStatus())) {
+            return new AttendanceMonthSummaryResponse.Day(date, day == null ? null : day.getStatus(),
+                    null, 0, 0, 0, 0, 0, 0, 0);
+        }
+
+        var regular = slots.stream().filter(s -> !"OVERTIME".equals(s.getWorkMode())).toList();
+        var extra = slots.stream().filter(s -> "OVERTIME".equals(s.getWorkMode())).toList();
+        var overtime = recordedMinutes(date, extra);
+        var worked = recordedMinutes(date, regular);
+        var earlyArrival = new BitSet();
+        var lateArrival = new BitSet();
+        var earlyDeparture = new BitSet();
+        var lateDeparture = new BitSet();
+        var lunch = new BitSet();
+        String mode = extra.isEmpty() ? null : "OVERTIME";
+
+        if (!regular.isEmpty()) {
+            var first = regular.getFirst();
+            var last = regular.getLast();
+            mode = first.getWorkMode();
+            int start = minute(date, first.getScheduledTime());
+            int end = minute(date, last.getScheduledTime());
+            if ("CHECK_IN".equals(first.getEventType()) && first.getEvent() != null) {
+                int arrival = minute(date, first.getEvent().getEventTime());
+                earlyArrival = interval(arrival, start);
+                lateArrival = interval(start, Math.min(arrival, end));
+            }
+            if ("CHECK_OUT".equals(last.getEventType()) && last.getEvent() != null) {
+                int departure = minute(date, last.getEvent().getEventTime());
+                earlyDeparture = interval(Math.max(start, departure), end);
+                lateDeparture = interval(end, departure);
+            }
+            worked.and(interval(start, end));
+            var shift = day.getShift();
+            if (shift.getBreakStartTime() != null && shift.getBreakEndTime() != null) {
+                var plannedBreak = interval(shift.getBreakStartTime().toSecondOfDay() / 60,
+                        shift.getBreakEndTime().toSecondOfDay() / 60);
+                lateArrival.andNot(plannedBreak);
+                earlyDeparture.andNot(plannedBreak);
+                lunch.or(plannedBreak);
+                lunch.and(worked);
+            }
+            // Field staff punch out and back in for lunch.
+            if (regular.size() >= 3 && "CHECK_OUT".equals(regular.get(1).getEventType())
+                    && "CHECK_IN".equals(regular.get(2).getEventType())
+                    && regular.get(1).getEvent() != null && regular.get(2).getEvent() != null) {
+                lunch = interval(minute(date, regular.get(1).getEvent().getEventTime()),
+                        minute(date, regular.get(2).getEvent().getEventTime()));
+            }
+        }
+
+        boolean overlapsWork = worked.intersects(overtime);
+        for (var segment : List.of(earlyArrival, lateArrival, worked, lunch, earlyDeparture, lateDeparture)) {
+            segment.andNot(overtime);
+        }
+        worked.andNot(lunch);
+        int regularMinutes = worked.cardinality();
+        // Preserve the saved total for completed shifts, including rounding at punch time.
+        if (!overlapsWork && day.getWorkedMinutes() > 0 && "COMPLETED".equals(day.getStatus())) {
+            regularMinutes = day.getWorkedMinutes();
+        }
+        int overtimeMinutes = overtime.isEmpty() ? day.getOtMinutes() : overtime.cardinality();
+        return new AttendanceMonthSummaryResponse.Day(date, day.getStatus(), mode,
+                earlyArrival.cardinality() / 60d, lateArrival.cardinality() / 60d, regularMinutes / 60d,
+                lunch.cardinality() / 60d, earlyDeparture.cardinality() / 60d,
+                lateDeparture.cardinality() / 60d, overtimeMinutes / 60d);
+    }
+
+    // Pair adjacent planned punches only, so a missing checkout never spans the next shift.
+    private BitSet recordedMinutes(LocalDate date, List<WorkSchedule> slots) {
+        var minutes = new BitSet();
+        for (int i = 1; i < slots.size(); i++) {
+            var in = slots.get(i - 1);
+            var out = slots.get(i);
+            if ("CHECK_IN".equals(in.getEventType()) && "CHECK_OUT".equals(out.getEventType())
+                    && in.getEvent() != null && out.getEvent() != null) {
+                minutes.or(interval(minute(date, in.getEvent().getEventTime()),
+                        minute(date, out.getEvent().getEventTime())));
+            }
+        }
+        return minutes;
+    }
+
+    private int minute(LocalDate date, OffsetDateTime time) {
+        long elapsed = Duration.between(date.atStartOfDay(ZONE).toInstant(), time.toInstant()).toMinutes();
+        return (int) Math.clamp(elapsed, 0, 1440);
+    }
+
+    private BitSet interval(int start, int end) {
+        var minutes = new BitSet();
+        if (end > start) minutes.set(start, end);
+        return minutes;
     }
 
     @Transactional

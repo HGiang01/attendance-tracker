@@ -17,6 +17,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import me.giangnguyen.attendancetracker.attendance.dto.AttendanceOfficeRequest;
 import me.giangnguyen.attendancetracker.attendance.dto.AttendanceMonthResponse;
+import me.giangnguyen.attendancetracker.attendance.dto.AttendanceMonthSummaryResponse;
 import me.giangnguyen.attendancetracker.attendance.dto.AttendanceResponse;
 
 @RestController
@@ -31,6 +32,14 @@ public class AttendanceController {
             @PathVariable("month") YearMonth month
     ) {
         return ResponseEntity.ok(attendanceService.getUserAttendanceByMonth(userId, month));
+    }
+
+    @GetMapping("/me/months/{month}/summary")
+    public ResponseEntity<AttendanceMonthSummaryResponse> getUserAttendanceSummaryByMonth(
+            @AuthenticationPrincipal UUID userId,
+            @PathVariable("month") YearMonth month
+    ) {
+        return ResponseEntity.ok(attendanceService.getUserAttendanceSummaryByMonth(userId, month));
     }
 
     @GetMapping("/me/days/{date}")

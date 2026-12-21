@@ -1,6 +1,7 @@
 package me.giangnguyen.attendancetracker.attendance.day;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.NativeQuery;
 import org.springframework.data.repository.query.Param;
 
@@ -12,6 +13,9 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface WorkDayRepository extends JpaRepository<WorkDay, UUID> {
+    @EntityGraph(attributePaths = "shift")
+    List<WorkDay> findByUserIdAndWorkDateBetween(UUID userId, LocalDate start, LocalDate end);
+
     @NativeQuery("""
             select d.work_date as date, d.status, round(d.worked_minutes / 60.0, 2) as worked_hours,
                    case when d.status <> 'LEAVE' then (

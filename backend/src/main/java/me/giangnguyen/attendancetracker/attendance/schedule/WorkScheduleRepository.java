@@ -12,6 +12,16 @@ import java.util.List;
 import java.util.UUID;
 
 public interface WorkScheduleRepository extends JpaRepository<WorkSchedule, UUID> {
+    @Query("""
+            select s from WorkSchedule s
+            join fetch s.workDay d left join fetch s.event
+            where d.user.id = :userId and d.workDate between :start and :end
+              and s.status <> 'CANCELLED' and d.status <> 'LEAVE'
+            order by d.workDate, s.scheduledTime, s.id
+            """)
+    List<WorkSchedule> findMonthlySchedules(@Param("userId") UUID userId,
+            @Param("start") LocalDate start, @Param("end") LocalDate end);
+
     @EntityGraph(attributePaths = "event")
     List<WorkSchedule> findByWorkDayIdAndStatusNotOrderByScheduledTime(UUID dayId, String status);
 

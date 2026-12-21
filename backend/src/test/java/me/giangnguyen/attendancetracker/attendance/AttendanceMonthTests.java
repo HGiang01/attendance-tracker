@@ -55,6 +55,70 @@ class AttendanceMonthTests {
     }
 
     @Test
+    void splitsRecordedMinutesWithoutCountingLunchOrOvertimeTwice() throws Exception {
+        var day = jdbc.queryForObject("""
+                insert into work_days(user_id, work_date, project_id, shift_id, status)
+                select id, '2040-02-02', default_project_id, default_shift_id, 'COMPLETED'
+                from users where id = ? returning id
+                """, UUID.class, employee);
+        punch(day, "OFFICE", "CHECK_IN", "08:00", "07:45");
+        punch(day, "OFFICE", "CHECK_OUT", "17:00", "18:00");
+        punch(day, "OVERTIME", "CHECK_IN", "17:30", "17:30");
+        punch(day, "OVERTIME", "CHECK_OUT", "18:30", "18:30");
+        String summary = url + "/summary";
+        mvc.perform(get(summary)).andExpect(status().isUnauthorized());
+        mvc.perform(get(summary).header("Authorization", "Bearer " + tokens.generateToken(employee, "EMPLOYEE")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.days.length()").value(29))
+                .andExpect(jsonPath("$.days[0].regularHours").value(0))
+                .andExpect(jsonPath("$.days[1].workMode").value("OFFICE"))
+                .andExpect(jsonPath("$.days[1].earlyArrivalHours").value(0.25))
+                .andExpect(jsonPath("$.days[1].regularHours").value(8))
+                .andExpect(jsonPath("$.days[1].breakHours").value(1))
+                .andExpect(jsonPath("$.days[1].lateDepartureHours").value(0.5))
+                .andExpect(jsonPath("$.days[1].overtimeHours").value(1))
+                .andExpect(jsonPath("$.days[28].date").value("2040-02-29"));
+    }
+
+    @Test
+    void usesFieldLunchPunchesAndDoesNotInferWorkFromAnUnpairedPunch() throws Exception {
+        UUID day = jdbc.queryForObject("""
+                insert into work_days(user_id, work_date, project_id, shift_id, status)
+                select id, '2040-02-02', default_project_id, default_shift_id, 'IN_PROGRESS'
+                from users where id = ? returning id
+                """, UUID.class, employee);
+        punch(day, "FIELD", "CHECK_IN", "08:00", "08:30");
+        punch(day, "FIELD", "CHECK_OUT", "12:00", "11:45");
+        punch(day, "FIELD", "CHECK_IN", "13:00", "13:00");
+        String token = "Bearer " + tokens.generateToken(employee, "EMPLOYEE");
+        mvc.perform(get(url + "/summary").header("Authorization", token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.days[1].workMode").value("FIELD"))
+                .andExpect(jsonPath("$.days[1].regularHours").value(3.25))
+                .andExpect(jsonPath("$.days[1].earlyDepartureHours").value(0));
+
+        punch(day, "FIELD", "CHECK_OUT", "17:00", "16:00");
+        mvc.perform(get(url + "/summary").header("Authorization", token))
+                .andExpect(jsonPath("$.days[1].lateArrivalHours").value(0.5))
+                .andExpect(jsonPath("$.days[1].breakHours").value(1.25))
+                .andExpect(jsonPath("$.days[1].regularHours").value(6.25))
+                .andExpect(jsonPath("$.days[1].earlyDepartureHours").value(1));
+        mvc.perform(get(url + "/summary").header("Authorization", "Bearer " + tokens.generateToken(manager, "MANAGER")))
+                .andExpect(jsonPath("$.days[1].regularHours").value(0));
+    }
+
+    private void punch(UUID day, String mode, String type, String planned, String actual) {
+        jdbc.update("""
+                with slot as (
+                    insert into work_schedules(work_day_id, work_mode, event_type, scheduled_time, status)
+                    values (?, ?, ?, cast(? as timestamptz), 'ON_TIME') returning id
+                )
+                insert into attendance_events(work_schedule_id, event_time, latitude, longitude)
+                select id, cast(? as timestamptz), 10, 106 from slot
+                """, day, mode, type, "2040-02-02 " + planned + "+07", "2040-02-02 " + actual + "+07");
+    }
+
+    @Test
     void returnsOnlyPersonalDailySummaries() throws Exception {
         String token = "Bearer " + tokens.generateToken(employee, "EMPLOYEE");
         mvc.perform(get(url).header("Authorization", token))
