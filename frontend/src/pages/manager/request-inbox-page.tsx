@@ -11,7 +11,7 @@ export function RequestInboxPage() {
   const activation = params.get("category") === "activation"
   const title = t(activation ? "manager.inbox.activation" : "manager.requests")
   return (
-    <main className="site-page mx-auto max-w-screen-2xl pt-0 sm:pt-0">
+    <main className="site-page pt-0 sm:pt-0">
       <title>{title} | DiG Trần Vương</title>
       <ManagerPageHeader
         title={title}

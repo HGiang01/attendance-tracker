@@ -227,8 +227,20 @@
       "failed": "Could not confirm the result. Check the pending list again."
     },
     "inbox": {
-      "choose": "Choose a request type",
-      "total": "Total requests",
+      "attendance": "Attendance & working hours",
+      "assignments": "Business trips, field work & accounts",
+      "pending": "{{total}} pending",
+      "open": "Open list",
+      "empty": "No new requests",
+      "descriptions": {
+        "leave": "Annual, sick and personal leave",
+        "lateEarly": "Adjust shift arrival or departure times",
+        "correction": "Add missing clock-ins or clock-outs",
+        "overtime": "Confirm hours worked outside a shift",
+        "field": "Record attendance at job sites or client locations",
+        "travel": "Review itineraries for extended business trips",
+        "activation": "Review new employee registrations"
+      },
       "activation": "Account activation",
       "leave": "Leave requests",
       "lateEarly": "Late arrival or early departure",

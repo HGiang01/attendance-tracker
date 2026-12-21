@@ -88,17 +88,24 @@
   tools.style.removeProperty("width")
   document.documentElement.style.removeProperty("font-size")
   const wait = () => new Promise(resolve => setTimeout(resolve, 150))
+  function headerMargins() {
+    const {left, right} = document.querySelector("main > header").getBoundingClientRect()
+    return [left, document.documentElement.clientWidth - right].join(",")
+  }
+  const homeMargins = headerMargins()
   second.click()
   await wait()
   function inboxFits() {
     const tiles = [...document.querySelectorAll("main section button")]
-    const columns = desktop ? 2 : 1
+    const tablet = matchMedia("(min-width: 48rem)").matches
+    const columns = desktop ? 4 : tablet ? 2 : 1
     return tiles.length === 7 &&
+      headerMargins() === homeMargins &&
       tiles.filter(tile => tile.offsetTop === tiles[0].offsetTop).length === columns &&
-      tiles.every(tile => tile.offsetHeight === tiles[0].offsetHeight && tile.scrollWidth <= tile.clientWidth) &&
-      tiles.at(-1).offsetWidth === tiles[0].parentElement.clientWidth &&
-      tiles[0].querySelector(".tabular-nums").textContent === "—" &&
-      document.querySelector("#request-types").nextElementSibling.textContent.endsWith("—") &&
+      tiles.filter(tile => tile.offsetTop === tiles[4].offsetTop).length === (tablet ? 3 : 1) &&
+      tiles.every(tile => tile.scrollWidth <= tile.clientWidth) &&
+      tiles.at(-1).querySelector(".tabular-nums").textContent === "—" &&
+      document.querySelector("#assignments").nextElementSibling.textContent.includes("—") &&
       document.documentElement.scrollWidth <= innerWidth
   }
   const inbox = inboxFits()
@@ -118,7 +125,8 @@
     await wait()
   }
   checks.noPrefetch = pendingLoads === 0
-  await click("main section button")
+  await click('button[value="activation"]')
+  checks.activationWidth = headerMargins() === homeMargins
   checks.details = pendingLoads === 1 && ["Team Lead","Station","Hanoi","01/01/2026 – 31/12/2026","Morning","08:00 – 12:00","10:00 – 10:15",
     i18n.t("manager.review.level", {ns:"common", level:0})].every(text => document.querySelector("article")?.textContent.includes(text))
   checks.groups = document.querySelectorAll("article:first-child h3").length === 4 &&
@@ -142,7 +150,7 @@
   await click("article button:last-child")
   checks.reject = patches[1] === "/users/c/reject" && !!document.querySelector("main [role=status]")
   await click('header a[href="/manager/requests"]')
-  checks.updated = pendingLoads === 3 && document.querySelector("main section button .tabular-nums")?.textContent === "00"
+  checks.updated = pendingLoads === 3 && document.querySelector('button[value="activation"] .tabular-nums')?.textContent === "00"
   document.body.dataset.checks = JSON.stringify(checks)
   document.body.dataset.result = Object.values(checks).every(Boolean) ? "PASS" : "FAIL"
 </script>

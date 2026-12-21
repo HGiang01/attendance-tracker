@@ -226,8 +226,20 @@
       "failed": "Không thể xác nhận kết quả. Hãy kiểm tra lại danh sách."
     },
     "inbox": {
-      "choose": "Chọn loại đơn từ",
-      "total": "Tổng số đơn",
+      "attendance": "Chấm công & Thời gian làm việc",
+      "assignments": "Công tác, Ngoại nghiệp & Tài khoản",
+      "pending": "{{total}} đơn chờ",
+      "open": "Mở danh sách",
+      "empty": "Không có yêu cầu mới",
+      "descriptions": {
+        "leave": "Nghỉ phép năm, nghỉ ốm và việc riêng",
+        "lateEarly": "Điều chỉnh giờ vào hoặc ra theo ca",
+        "correction": "Bổ sung dữ liệu khi quên chấm công",
+        "overtime": "Xác nhận thời gian làm thêm ngoài ca",
+        "field": "Chấm công tại công trình hoặc địa điểm của khách hàng",
+        "travel": "Lịch trình công tác dài ngày ngoài tỉnh",
+        "activation": "Phê duyệt tài khoản nhân viên mới đăng ký"
+      },
       "activation": "Kích hoạt tài khoản",
       "leave": "Đơn xin nghỉ",
       "lateEarly": "Đăng ký đi muộn, về sớm",
