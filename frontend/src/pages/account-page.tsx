@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next"
 import { SiteHeader } from "@/components/shared/site-header"
 import { AccountProfile, useUserStore } from "@/features/auth"
+import { AttendanceCalendar } from "@/features/attendance"
 
 export function AccountPage() {
   const { t } = useTranslation("common")
@@ -10,7 +11,15 @@ export function AccountPage() {
     <main className="site-page">
       <title>{t("account")} | DiG Trần Vương</title>
       <SiteHeader />
-      {user && <AccountProfile key={user.id} user={user} />}
+      {user && (
+        <AccountProfile
+          key={user.id}
+          user={user}
+          schedule={
+            user.isAttendanceRequired && <AttendanceCalendar userId={user.id} />
+          }
+        />
+      )}
     </main>
   )
 }

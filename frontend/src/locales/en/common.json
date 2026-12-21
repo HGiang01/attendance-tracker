@@ -9,6 +9,9 @@
   "account": "Account",
   "profile": {
     "personal": "Personal information",
+    "daily": "Daily schedule",
+    "attendance": "Monthly summary",
+    "soon": "Soon",
     "identity": "Contact and identity",
     "work": "Work details",
     "fullName": "Full name",
@@ -119,6 +122,7 @@
       }
     },
     "title": "Manager portal",
+    "attendance": "Manage attendance",
     "requests": "Review requests",
     "workflow": {
       "scope": "Applies to",

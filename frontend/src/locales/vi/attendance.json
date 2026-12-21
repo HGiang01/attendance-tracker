@@ -1,4 +1,37 @@
 {
+  "calendar": {
+    "shortMode": {
+      "OFFICE": "VP",
+      "FIELD": "NN",
+      "BUSINESS_TRIP": "CT",
+      "OVERTIME": "TC"
+    },
+    "status": {
+      "SCHEDULED": "Đã lên lịch",
+      "IN_PROGRESS": "Đang thực hiện",
+      "COMPLETED": "Hoàn thành",
+      "LEAVE": "Nghỉ phép"
+    },
+    "mode": {
+      "OFFICE": "Văn phòng",
+      "FIELD": "Ngoại nghiệp",
+      "BUSINESS_TRIP": "Công tác xa",
+      "OVERTIME": "Tăng ca"
+    },
+    "loading": "Đang tải lịch tháng…",
+    "error": "Không tải được lịch tháng.",
+    "empty": "Tháng này chưa có lịch được lưu.",
+    "pick": "Chọn một ngày để xem chi tiết.",
+    "missing": "Chưa có lịch làm việc cho ngày này.",
+    "off": "Ngày nghỉ theo ca làm việc.",
+    "leave": "Bạn được nghỉ phép vào ngày này.",
+    "dayError": "Không tải được chi tiết ngày.",
+    "waiting": "Chờ chấm công",
+    "project": "Dự án",
+    "shift": "Ca làm việc",
+    "worked": "Thời gian đã làm",
+    "duration": "{{hours}} giờ {{minutes}} phút"
+  },
   "dayOff": "Hôm nay là ngày nghỉ theo ca của bạn. Bạn không cần chấm công.",
   "title": "Chấm công vị trí",
   "idle": "Chưa vào ca",

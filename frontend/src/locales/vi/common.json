@@ -9,6 +9,9 @@
   "account": "Tài khoản",
   "profile": {
     "personal": "Thông tin cá nhân",
+    "daily": "Lịch trình ngày",
+    "attendance": "Tổng kết tháng",
+    "soon": "Sắp có",
     "identity": "Thông tin liên hệ và định danh",
     "work": "Thông tin công việc",
     "fullName": "Họ và tên",
@@ -118,6 +121,7 @@
       }
     },
     "title": "Cổng quản lý",
+    "attendance": "Quản lý chấm công",
     "requests": "Tiếp nhận đơn từ",
     "workflow": {
       "scope": "Áp dụng cho",

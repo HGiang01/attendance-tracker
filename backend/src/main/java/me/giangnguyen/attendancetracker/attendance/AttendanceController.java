@@ -1,6 +1,7 @@
 package me.giangnguyen.attendancetracker.attendance;
 
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.UUID;
 
 import org.springframework.http.ResponseEntity;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import me.giangnguyen.attendancetracker.attendance.dto.AttendanceOfficeRequest;
+import me.giangnguyen.attendancetracker.attendance.dto.AttendanceMonthResponse;
 import me.giangnguyen.attendancetracker.attendance.dto.AttendanceResponse;
 
 @RestController
@@ -22,6 +24,14 @@ import me.giangnguyen.attendancetracker.attendance.dto.AttendanceResponse;
 @RequiredArgsConstructor
 public class AttendanceController {
     private final AttendanceService attendanceService;
+
+    @GetMapping("/me/months/{month}")
+    public ResponseEntity<AttendanceMonthResponse> getUserAttendanceByMonth(
+            @AuthenticationPrincipal UUID userId,
+            @PathVariable("month") YearMonth month
+    ) {
+        return ResponseEntity.ok(attendanceService.getUserAttendanceByMonth(userId, month));
+    }
 
     @GetMapping("/me/days/{date}")
     public ResponseEntity<AttendanceResponse> getUserAttendance(

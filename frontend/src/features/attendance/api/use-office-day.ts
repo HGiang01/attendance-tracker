@@ -1,10 +1,19 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query"
 import { api } from "@/lib/axios"
 import type { Point } from "../location"
 import type { ShiftTimes } from "../shift-phase"
 import type { Schedule, WorkMode } from "../office-status"
 
+export type DayStatus = "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "LEAVE"
+
 type Day = ShiftTimes & {
+  status: DayStatus
+  workedMinutes: number
   date: string
   workMode: WorkMode
   project: string
@@ -14,17 +23,22 @@ type Day = ShiftTimes & {
 }
 const path = "/attendance/me"
 
-export function useOfficeDay(userId: string, date: string) {
-  const client = useQueryClient()
-  const queryKey = ["attendance", userId, date]
-  const day = useQuery({
-    queryKey,
+export function attendanceDayOptions(userId: string, date: string) {
+  return queryOptions({
+    queryKey: ["attendance", userId, date],
     queryFn: async ({ signal }) =>
       (await api.get<Day>(`${path}/days/${date}`, { signal })).data,
     retry: false,
     refetchOnWindowFocus: false,
     gcTime: 0,
   })
+}
+
+export function useOfficeDay(userId: string, date: string) {
+  const client = useQueryClient()
+  const options = attendanceDayOptions(userId, date)
+  const { queryKey } = options
+  const day = useQuery(options)
   const recordAttendance = useMutation({
     mutationFn: async (body: Point) => (await api.post<Day>(path, body)).data,
     onMutate: () => client.cancelQueries({ queryKey }),

@@ -1,4 +1,37 @@
 {
+  "calendar": {
+    "shortMode": {
+      "OFFICE": "OFF",
+      "FIELD": "FLD",
+      "BUSINESS_TRIP": "TRP",
+      "OVERTIME": "OT"
+    },
+    "status": {
+      "SCHEDULED": "Scheduled",
+      "IN_PROGRESS": "In progress",
+      "COMPLETED": "Completed",
+      "LEAVE": "On leave"
+    },
+    "mode": {
+      "OFFICE": "Office",
+      "FIELD": "Field work",
+      "BUSINESS_TRIP": "Business trip",
+      "OVERTIME": "Overtime"
+    },
+    "loading": "Loading monthly schedule…",
+    "error": "Could not load the monthly schedule.",
+    "empty": "No saved schedules this month.",
+    "pick": "Select a date to see details.",
+    "missing": "No schedule saved for this date.",
+    "off": "Day off according to your shift.",
+    "leave": "You are on leave on this date.",
+    "dayError": "Could not load details for this date.",
+    "waiting": "Pending",
+    "project": "Project",
+    "shift": "Shift",
+    "worked": "Time worked",
+    "duration": "{{hours}} h {{minutes}} min"
+  },
   "dayOff": "Today is a day off for your shift. No attendance is required.",
   "title": "Location attendance",
   "idle": "Not clocked in",

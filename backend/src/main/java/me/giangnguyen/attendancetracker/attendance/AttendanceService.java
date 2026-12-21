@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -18,6 +19,7 @@ import lombok.RequiredArgsConstructor;
 import me.giangnguyen.attendancetracker.attendance.day.WorkDay;
 import me.giangnguyen.attendancetracker.attendance.day.WorkDayRepository;
 import me.giangnguyen.attendancetracker.attendance.dto.AttendanceOfficeRequest;
+import me.giangnguyen.attendancetracker.attendance.dto.AttendanceMonthResponse;
 import me.giangnguyen.attendancetracker.attendance.dto.AttendancePlan;
 import me.giangnguyen.attendancetracker.attendance.dto.AttendanceResponse;
 import me.giangnguyen.attendancetracker.attendance.exception.AttendanceDayNotFoundException;
@@ -42,6 +44,14 @@ public class AttendanceService {
 
     @Value("${app.attendance.punch-window-minutes}")
     private int punchWindowMinutes;
+
+    @Transactional(readOnly = true)
+    @PreAuthorize("isAuthenticated() and #userId == principal")
+    public AttendanceMonthResponse getUserAttendanceByMonth(UUID userId, YearMonth month) {
+        User user = userService.getActiveUser(userId);
+        var days = workDayRepository.findAttendanceDays(user.getId(), month.atDay(1), month.atEndOfMonth());
+        return new AttendanceMonthResponse(days);
+    }
 
     @Transactional
     @PreAuthorize("isAuthenticated()")

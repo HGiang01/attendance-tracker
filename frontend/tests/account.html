@@ -1,0 +1,115 @@
+<!doctype html>
+<meta charset="utf-8">
+<div id="root"></div>
+<script type="module">
+  import { api } from "/src/lib/axios"
+  const role = new URLSearchParams(location.search).get("role") || "EMPLOYEE"
+  const user = {
+    id: "test", fullName: "Nguyễn Hoàng Anh", role, positionName: "Kỹ thuật",
+    citizenId: "012345678910", email: "employee@example.com", phoneNumber: null,
+    projectName: "Site A", shiftName: "Morning", managerName: null,
+    defaultWorkMode: "OFFICE", isAttendanceRequired: new URLSearchParams(location.search).get("required") !== "false",
+    createdAt: "2026-12-20T04:00:00Z"
+  }
+  const months = [], dates = []
+  api.defaults.adapter = async config => {
+    if (config.url.startsWith("/attendance/me/months/")) {
+      const month = config.url.split("/").at(-1)
+      months.push(month)
+      return {status:200, config, headers:{}, data:{days:[
+        {date:month+"-01",status:"COMPLETED",workedHours:7.5,workMode:"OFFICE"},
+        {date:month+"-02",status:"LEAVE",workedHours:0,workMode:null}
+      ]}}
+    }
+    if (config.url.startsWith("/attendance/me/days/")) {
+      dates.push(config.url.split("/").at(-1))
+      if (dates.at(-1).endsWith("-03")) throw {isAxiosError:true,response:{status:404,data:{errorCode:"ATTENDANCE_DAY_NOT_FOUND"}}}
+      return {status: 200, config, headers: {}, data: {
+        project:"Example project",status:"COMPLETED",workedMinutes:450,
+        date: config.url.split("/").at(-1), workMode: "OFFICE", workingDays: [1,2,3,4,5],
+        shift: "Morning", start: "08:00", end: "17:00",
+        schedules: ["08:00", "17:00"].map((time, index) => ({
+          scheduledTime: "2040-01-01T" + time + ":00+07:00", status: "WAITING",
+          eventType: index ? "CHECK_OUT" : "CHECK_IN", event: null
+        }))
+      }}
+    }
+    if (config.url !== "/users/me") throw Error(config.url)
+    return {status: 200, data: user, config, headers: {}}
+  }
+  const token = sessionStorage.getItem("access_token")
+  sessionStorage.setItem("access_token", "test")
+  history.replaceState(null, "", "/account")
+  try {
+    await import("/src/main.tsx")
+    const wait = () => new Promise(resolve => setTimeout(resolve, 100))
+    function checkContentWidth() {
+      const header = document.querySelector("header").getBoundingClientRect()
+      const content = document.querySelector("main > .employee-content").getBoundingClientRect()
+      const maxWidth = 64 * parseFloat(getComputedStyle(document.documentElement).fontSize)
+      if (content.width !== Math.min(header.width, maxWidth) ||
+          Math.abs(content.left - header.left - (header.width - content.width) / 2) > 1)
+        throw Error("unexpected content width or alignment on " + location.pathname)
+    }
+    for (let i = 0; i < 30 && !document.querySelector("dl"); i++) await wait()
+    await document.fonts.ready
+    checkContentWidth()
+    const tabs = document.querySelectorAll('[role="tab"]')
+    const header = document.querySelector("header")
+    const width = document.documentElement.clientWidth
+    const padding = matchMedia("(min-width: 40rem)").matches ? 24 : 12
+    if (header.offsetWidth !== width - 2 * padding || document.documentElement.scrollWidth > width)
+      throw Error("header or overflow")
+    if (user.isAttendanceRequired ? tabs.length !== 3 || !tabs[2].matches(':disabled, [aria-disabled="true"]') : tabs.length !== 1)
+      throw Error("tab visibility")
+    tabs[2]?.click()
+    await wait()
+    if (tabs[0].getAttribute("aria-selected") !== "true") throw Error("disabled tab opened")
+    if (![user.email, user.positionName, user.projectName, user.shiftName].every(value => document.body.innerText.includes(value)))
+      throw Error("missing profile")
+    if (document.body.innerText.includes(user.citizenId)) throw Error("unmasked")
+    document.querySelector("dd button").click()
+    await wait()
+    if (!document.body.innerText.includes(user.citizenId)) throw Error("reveal")
+    document.querySelector("dd button").click()
+    await wait()
+    if (months.length) throw Error("unexpected monthly request")
+    if (user.isAttendanceRequired) {
+      dates.length = 0
+      tabs[1].click()
+      await wait()
+      const buttons = () => [...document.querySelectorAll('[data-slot="calendar"] button[data-day]')]
+      if (!buttons()[0]?.querySelector("i") || months.length !== 1) throw Error("month marker")
+      const today = new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Ho_Chi_Minh"}).format(new Date())
+      const active = buttons()[Number(today.slice(-2))-1]
+      if (active.dataset.selectedSingle !== "true" || !document.querySelector("aside")) throw Error("today not selected")
+      if (active !== buttons()[1] && dates[0] !== today) throw Error("today not loaded")
+      if (!/7[.,]5h(VP|OFF)/.test(buttons()[0].textContent)) throw Error("missing hours or mode")
+      if (active !== buttons()[0]) buttons()[0].click()
+      await wait()
+      const details = document.querySelector("aside")
+      if (dates.at(-1) !== months[0]+"-01" || !details?.innerText.includes("Example project")) throw Error("day details")
+      const calendar = document.querySelector('[data-slot="calendar"]').getBoundingClientRect()
+      const bounds = details.getBoundingClientRect()
+      if (matchMedia("(min-width: 48rem)").matches && (bounds.left < calendar.right || bounds.right > width))
+        throw Error("calendar overlaps details")
+      if (document.documentElement.scrollWidth > document.documentElement.clientWidth) throw Error("calendar overflow")
+      buttons()[1].click()
+      await wait()
+      if (!document.querySelector("aside p") || dates.at(-1) !== months[0]+"-01") throw Error("leave")
+      buttons()[2].click()
+      await wait()
+      if (!document.querySelector("aside [role=status]") || dates.at(-1) !== months[0]+"-03") throw Error("missing day")
+      if (document.querySelector("aside button[aria-label]")) throw Error("unexpected close button")
+      document.querySelector('[data-slot="calendar"] nav button:last-child').click()
+      await wait()
+      if (months.length !== 2 || months[0] === months[1]) throw Error("month navigation")
+    }
+    document.body.dataset.result = "PASS"
+  } catch (error) {
+    document.body.dataset.result = String(error)
+  } finally {
+    if (token === null) sessionStorage.removeItem("access_token")
+    else sessionStorage.setItem("access_token", token)
+  }
+</script>

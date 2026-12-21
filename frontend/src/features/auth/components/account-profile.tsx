@@ -1,6 +1,8 @@
 import { Tabs } from "@base-ui/react/tabs"
 import {
   BriefcaseBusiness,
+  ChartColumn,
+  CalendarDays,
   ContactRound,
   Eye,
   EyeOff,
@@ -20,7 +22,13 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-export function AccountProfile({ user }: { user: User }) {
+export function AccountProfile({
+  user,
+  schedule,
+}: {
+  user: User
+  schedule: ReactNode
+}) {
   const { t, i18n } = useTranslation("common")
   const [showId, setShowId] = useState(false)
   const initials = user.fullName
@@ -62,6 +70,26 @@ export function AccountProfile({ user }: { user: User }) {
             <UserRound aria-hidden className="hidden size-4 sm:block" />
             {t("profile.personal")}
           </Tabs.Tab>
+          {schedule && (
+            <Tabs.Tab value="daily" className={tabStyle}>
+              <CalendarDays aria-hidden className="hidden size-4 sm:block" />
+              {t("profile.daily")}
+            </Tabs.Tab>
+          )}
+          {schedule && (
+            <Tabs.Tab
+              value="attendance"
+              disabled
+              className={tabStyle}
+              title={t("comingSoon")}
+            >
+              <ChartColumn aria-hidden className="hidden size-4 sm:block" />
+              {t("profile.attendance")}
+              <span className="hidden shrink-0 bg-muted px-1.5 py-1 text-xs font-medium md:inline">
+                {t("profile.soon")}
+              </span>
+            </Tabs.Tab>
+          )}
         </Tabs.List>
         <Tabs.Panel
           value="personal"
@@ -144,6 +172,11 @@ export function AccountProfile({ user }: { user: User }) {
             </dl>
           </section>
         </Tabs.Panel>
+        {schedule && (
+          <Tabs.Panel value="daily" className="mt-4">
+            {schedule}
+          </Tabs.Panel>
+        )}
       </Tabs.Root>
     </div>
   )
