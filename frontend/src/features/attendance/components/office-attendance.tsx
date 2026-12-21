@@ -47,6 +47,7 @@ const gradeColors: Record<Timing | "missed", string> = {
   overdue: "bg-red-700 text-white",
 }
 const card = "border bg-card p-4 text-card-foreground sm:p-6"
+const detailIcon = "size-6 shrink-0 text-sidebar-primary"
 
 function coordinates(point: Point) {
   return point.latitude.toFixed(6) + ", " + point.longitude.toFixed(6)
@@ -175,8 +176,8 @@ export function OfficeAttendance({ userId }: { userId: string }) {
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto text-sm lg:gap-5">
         <section className={card}>
           <div className="flex items-center justify-between gap-2 border-b pb-2.5">
-            <div className="flex min-w-0 items-center gap-1.5 text-xs font-semibold sm:text-sm">
-              <BriefcaseBusiness className="size-4 shrink-0 text-sidebar-primary" />
+            <div className="flex min-w-0 items-center gap-3 text-xs font-semibold sm:text-sm">
+              <BriefcaseBusiness className={detailIcon} />
               <span className="wrap-anywhere">
                 {data.shift} ·{" "}
                 <span className="whitespace-nowrap tabular-nums">
@@ -205,7 +206,7 @@ export function OfficeAttendance({ userId }: { userId: string }) {
                 {phase.grade && " · " + t(phase.grade)}
               </span>
               <ChevronDown
-                className={"size-3 " + (showHistory ? "rotate-180" : "")}
+                className={"size-4 shrink-0 " + (showHistory ? "rotate-180" : "")}
               />
             </button>
           </div>
@@ -238,9 +239,9 @@ export function OfficeAttendance({ userId }: { userId: string }) {
           <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5">
             <span
               title={data.project}
-              className="flex items-center gap-1.5 rounded border bg-background px-2 py-1.5 text-xs font-semibold"
+              className="flex items-center gap-3 text-xs font-semibold sm:text-sm"
             >
-              <Building2 className="size-4 text-sidebar-primary" />
+              <Building2 className={detailIcon} />
               {t(mode)}
             </span>
             <ol aria-label={t("history")} className="flex gap-1.5 sm:gap-3">
@@ -281,7 +282,7 @@ export function OfficeAttendance({ userId }: { userId: string }) {
                       }
                     >
                       {punchTime ? (
-                        <Check className="size-4" />
+                        <Check className="size-5" />
                       ) : (
                         scheduleIndex + 1
                       )}
@@ -327,8 +328,8 @@ export function OfficeAttendance({ userId }: { userId: string }) {
             </div>
             {fix && current && (
               <>
-                <div className="flex items-start gap-1.5 font-medium">
-                  <MapPin className="mt-0.5 size-4 shrink-0 text-sidebar-primary" />
+                <div className="flex items-start gap-3 font-medium leading-6">
+                  <MapPin className={detailIcon} />
                   <p className="wrap-anywhere">
                     {location.address ||
                       t(location.loading ? "search" : "unknown")}
@@ -398,11 +399,11 @@ export function OfficeAttendance({ userId }: { userId: string }) {
         onClick={submit}
       >
         {recordAttendance.isPending ? (
-          <LoaderCircle className="animate-spin" />
+          <LoaderCircle className="size-6 animate-spin" />
         ) : punchTimes.every(Boolean) ? (
-          <Check />
+          <Check className="size-6" />
         ) : (
-          <MapPinCheck />
+          <MapPinCheck className="size-6" />
         )}
         {t("punch")}
       </Button>

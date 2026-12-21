@@ -61,6 +61,10 @@
       if (header.offsetWidth !== document.documentElement.clientWidth - 2 * padding)
         throw Error("attendance header")
       checkContentWidth()
+      const icons = [...document.querySelectorAll("main section:first-child > div > :first-child > svg.text-sidebar-primary")]
+        .map(icon => icon.getBoundingClientRect())
+      if (icons.length !== 2 || icons.some(icon => icon.width !== 24 || icon.height !== 24 || icon.left !== icons[0].left))
+        throw Error("attendance icon size or alignment")
       header.querySelector("button[aria-haspopup]").click()
       await wait()
       document.querySelector('a[href="/account"]').click()
