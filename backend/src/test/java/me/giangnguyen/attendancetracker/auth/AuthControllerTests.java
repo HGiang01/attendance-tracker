@@ -1,6 +1,7 @@
 package me.giangnguyen.attendancetracker.auth;
 
 import me.giangnguyen.attendancetracker.auth.dto.LoginRequest;
+import me.giangnguyen.attendancetracker.auth.token.TokenService;
 import me.giangnguyen.attendancetracker.auth.dto.LoginResponse;
 import me.giangnguyen.attendancetracker.auth.dto.SignupRequest;
 import me.giangnguyen.attendancetracker.auth.exception.InvalidCredentialsException;
@@ -18,7 +19,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class AuthControllerTests {
     private final AuthService service = mock(AuthService.class);
-    private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new AuthController(service))
+    private final TokenService tokens = mock(TokenService.class, CALLS_REAL_METHODS);
+    private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new AuthController(service, tokens))
             .setControllerAdvice(new GlobalExceptionHandler()).build();
 
     @Test
