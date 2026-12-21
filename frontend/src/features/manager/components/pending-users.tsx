@@ -149,6 +149,7 @@ export function PendingUsers({ managerId }: { managerId: string }) {
                 <Detail label={t("citizenId")}>{personal.citizenId}</Detail>
               </DetailGroup>
               <DetailGroup icon={BriefcaseBusiness} title={t("assignment")}>
+                <Detail label={t("position")}>{position.name}</Detail>
                 <Detail label={t("role")}>{t(`roles.${work.role}`)}</Detail>
                 <Detail label={t("workMode")}>
                   {t(work.mode === "FIELD" ? "field" : "office")}

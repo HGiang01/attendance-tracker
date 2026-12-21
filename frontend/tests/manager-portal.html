@@ -28,6 +28,8 @@
     shift: {id:"shift",name:"Morning",startTime:"08:00:00",endTime:"12:00:00",breakStartTime:"10:00:00",breakEndTime:"10:15:00"},
     createdAt: "2026-01-01T10:00:00Z"
   }))
+  pending[1].position.name = "Nhân viên kỹ thuật"
+  pending[1].work = {role:"EMPLOYEE", mode:"OFFICE", isAttendanceRequired:true}
   // Earlier pending responses contain IDs without related names or shift times.
   pending[2] = {
     id: "c", fullName: "Test c", email: "c@example.com", citizenId: "222",
@@ -126,6 +128,13 @@
   }
   checks.noPrefetch = pendingLoads === 0
   await click('button[value="activation"]')
+  const employee = document.querySelectorAll("article")[1]
+  const detail = key => [...employee.querySelectorAll("dt")].find(
+    term => term.textContent === i18n.t("manager.review." + key, {ns:"common"})
+  )?.nextElementSibling?.textContent
+  checks.employeePosition = detail("position") === "Nhân viên kỹ thuật" &&
+    detail("role") === (i18n.language.startsWith("vi") ? "Nhân viên" : "Employee") &&
+    detail("workMode") === i18n.t("manager.review.office", {ns:"common"})
   checks.activationWidth = headerMargins() === homeMargins
   checks.details = pendingLoads === 1 && ["Team Lead","Station","Hanoi","01/01/2026 – 31/12/2026","Morning","08:00 – 12:00","10:00 – 10:15",
     i18n.t("manager.review.level", {ns:"common", level:0})].every(text => document.querySelector("article")?.textContent.includes(text))
