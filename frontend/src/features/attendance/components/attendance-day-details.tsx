@@ -6,6 +6,7 @@ import { isAxiosError } from "@/lib/axios"
 import type { DaySummary } from "../api/use-attendance-month"
 import { attendanceDayOptions } from "../api/use-office-day"
 import { punchGrade } from "../attendance-colors"
+import { PunchPhoto } from "./attendance-photos"
 
 const clock = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Ho_Chi_Minh",
@@ -84,23 +85,37 @@ export function AttendanceDayDetails({
           <div className="grid grid-cols-2 gap-3">
             {data.schedules.map((slot, index) => {
               const grade = punchGrade(slot)
+              const action = t(
+                slot.eventType === "CHECK_IN" ? "entry" : "leave"
+              )
+              const time = slot.event
+                ? clock.format(new Date(slot.event.time))
+                : "—"
               return (
                 <div
                   key={slot.scheduledTime + index}
-                  className="grid gap-1 border p-3 text-sm"
+                  className="grid min-w-0 content-start gap-1 border p-3 text-sm"
                 >
                   <span className="text-muted-foreground">
-                    {t(slot.eventType === "CHECK_IN" ? "entry" : "leave")} ·{" "}
-                    {clock.format(new Date(slot.scheduledTime))}
+                    {action} · {clock.format(new Date(slot.scheduledTime))}
                   </span>
-                  <div className="grid gap-1" style={{ color: grade.color }}>
-                    <strong className="text-xl tabular-nums">
-                      {slot.event
-                        ? clock.format(new Date(slot.event.time))
-                        : "—"}
-                    </strong>
-                    <span>{t(grade.label)}</span>
-                  </div>
+                  <strong
+                    className="text-xl tabular-nums"
+                    style={{ color: grade.color }}
+                  >
+                    {time}
+                  </strong>
+                  {(mode === "FIELD" || mode === "BUSINESS_TRIP") && (
+                    <figure className="my-1 aspect-video w-full bg-muted/40">
+                      <PunchPhoto
+                        key={slot.event?.photoUrl}
+                        url={slot.event?.photoUrl}
+                        label={action + " · " + time}
+                        retry={() => refetch()}
+                      />
+                    </figure>
+                  )}
+                  <span style={{ color: grade.color }}>{t(grade.label)}</span>
                 </div>
               )
             })}

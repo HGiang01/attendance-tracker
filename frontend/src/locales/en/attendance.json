@@ -46,6 +46,9 @@
     "noData": "No data"
   },
   "calendar": {
+    "noPhoto": "No photo",
+    "reloadPhoto": "Reload photo",
+    "closePhoto": "Close photo",
     "shortMode": {
       "OFFICE": "OFF",
       "FIELD": "FLD",

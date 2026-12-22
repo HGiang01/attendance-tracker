@@ -12,7 +12,7 @@ export type Schedule = {
   scheduledTime: string
   eventType: "CHECK_IN" | "CHECK_OUT"
   status: "WAITING" | "DEDICATED" | "EARLY" | "LATE" | "MISSED"
-  event: { time: string } | null
+  event: { time: string; photoUrl?: string | null } | null
 }
 
 export function officeStatus(

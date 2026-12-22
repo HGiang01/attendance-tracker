@@ -1,0 +1,55 @@
+<!doctype html>
+<meta charset="utf-8" />
+<div id="root"></div>
+<script type="module">
+  import "/src/index.css"
+  import "/src/lib/i18n"
+  import { createElement as h } from "react"
+  import { createRoot } from "react-dom/client"
+  import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+  import { AttendanceDayDetails } from "/src/features/attendance/components/attendance-day-details"
+  import { api } from "/src/lib/axios"
+
+  const canvas = document.createElement("canvas")
+  canvas.width = 1080
+  canvas.height = 1920
+  const photoUrl = canvas.toDataURL("image/jpeg")
+  const root = createRoot(document.querySelector("#root"))
+  const client = new QueryClient()
+  const wait = () => new Promise(resolve => setTimeout(resolve, 100))
+  try {
+    for (const [workMode, count] of [["FIELD", 4], ["BUSINESS_TRIP", 2], ["OFFICE", 0]]) {
+      const date = "2026-12-2" + count
+      const schedules = (count === 4 ? ["08", "12", "13", "17"] : ["08", "17"]).map((hour, i) => {
+        const scheduledTime = date + "T" + hour + ":00:00+07:00"
+        return {
+          workMode, scheduledTime, eventType: i % 2 ? "CHECK_OUT" : "CHECK_IN",
+          status: i ? "WAITING" : "EARLY",
+          event: i ? null : { time: scheduledTime, photoUrl },
+        }
+      })
+      api.defaults.adapter = async config => ({config, status: 200, data: {
+        date, workMode, schedules, start: "08:00", end: "17:00", project: "Demo", shift: "A",
+      }})
+      root.render(h(QueryClientProvider, { client }, h(AttendanceDayDetails,
+        {key: date, userId: "test", date, loadingMonth: false})))
+      await wait()
+      if (!document.querySelector("dl") || document.querySelectorAll("figure").length !== count)
+        throw Error(workMode + " photo count")
+      if (!count) continue
+      if (document.querySelectorAll("aside strong + figure").length !== count)
+        throw Error("Each photo must follow its own punch time")
+      if (document.querySelectorAll("figure img").length !== 1 || document.documentElement.scrollWidth > innerWidth)
+        throw Error("missing photo or horizontal overflow")
+      document.querySelector("figure button").click()
+      await wait()
+      const dialog = document.querySelector("dialog[open]")
+      if (!dialog?.querySelector("img")?.naturalWidth) throw Error("preview")
+      dialog.querySelector("button").click()
+      if (dialog.open) throw Error("close")
+    }
+    document.body.dataset.result = "ok"
+  } catch (error) {
+    document.body.dataset.result = error.message
+  }
+</script>

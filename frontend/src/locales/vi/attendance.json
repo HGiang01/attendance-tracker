@@ -46,6 +46,9 @@
     "noData": "Chưa có dữ liệu"
   },
   "calendar": {
+    "noPhoto": "Chưa có ảnh",
+    "reloadPhoto": "Tải lại ảnh",
+    "closePhoto": "Đóng ảnh",
     "shortMode": {
       "OFFICE": "VP",
       "FIELD": "NN",
