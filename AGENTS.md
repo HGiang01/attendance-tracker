@@ -17,11 +17,18 @@ There are currently no build, test, or local startup commands. When adding tooli
 
 - When routing after login, send users with required attendance to / regardless of role and use the day's work mode for punch behavior.
 
+- When navigating the account calendar, select the last day when moving backward and the first day when moving forward.
 - When opening the account calendar, select today in Vietnam, show hours and work mode in each saved day and keep the layout free of transition effects.
 
 - When laying out pages, keep site and manager headers at the full page width with shared gutters and apply any maximum width only to the content below them.
 - When sizing attendance and account content, use the shared employee-content container instead of setting different page widths.
-- When coloring the monthly attendance chart, use green for early arrivals and keep overtime visually distinct instead of sharing the same color.
+- When displaying attendance, use cyan for early arrivals, pink for DEDICATED and emerald green for overtime across personal and manager views.
+- When charting early office arrivals, show the entire interval from the actual punch to shift start instead of clipping it or splitting out a waiting period.
+- When reporting a DEDICATED checkout at shift end, return and display its zero-second duration instead of omitting the category.
+- When exposing monthly attendance for managers, use /attendance/months/{month} instead of adding a staff path segment.
+- When laying out manager attendance on desktop, stack filters, totals and chart as three full-width sections with evenly spaced filter and summary columns.
+- When filtering manager attendance, omit people with zero regular and overtime hours instead of filtering by credited workdays.
+- When naming monthly attendance DTOs, use the AttendanceMonth prefix and describe the result instead of using a staff prefix.
 
 - When checking attendance ownership in Spring Security, reference named parameters such as #userId instead of positional aliases such as #p0.
 
@@ -54,8 +61,8 @@ There are currently no build, test, or local startup commands. When adding tooli
 - When opening attendance, request location immediately and offer a direct retry button instead of waiting for shift data or relying solely on automatic prompts.
 
 - When selecting or displaying office checkout, open it at the scheduled end time instead of subtracting the punch grading window.
-- When grading office checkout, use ON_TIME through the end of the punch window and LATE thereafter instead of marking an unrecorded checkout MISSED before the next Vietnam calendar day.
-- When grading office check-in, open two punch windows before shift start, count only the first window as EARLY in the monthly summary, then use ON_TIME through shift start and LATE until checkout opens.
+- When grading office checkout, use DEDICATED from shift end through one punch window and LATE afterward. Leave forgotten punches to the existing scheduler.
+- When grading office check-in, open one punch window before shift start, use EARLY through shift start and LATE through one window afterward, then block entry and display MISSED.
 - When displaying other attendance milestones, use VITE_PUNCH_WINDOW_MINUTES to match the backend window and preserve saved grades instead of hardcoding 30 minutes.
 - When checking attendance location, enforce GPS accuracy and the office radius in the frontend only instead of loading frontend configuration in the backend.
 - When implementing attendance, use AttendanceController, AttendanceService and request/response DTOs instead of splitting the feature by work mode.
