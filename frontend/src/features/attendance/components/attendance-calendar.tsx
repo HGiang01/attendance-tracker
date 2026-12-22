@@ -1,4 +1,4 @@
-import { format, isSameMonth, parseISO, startOfMonth } from "date-fns"
+import { format, lastDayOfMonth, parseISO, startOfMonth } from "date-fns"
 import { useState } from "react"
 import { enUS, vi } from "react-day-picker/locale"
 import { useTranslation } from "react-i18next"
@@ -57,7 +57,7 @@ export function AttendanceCalendar({ userId }: { userId: string }) {
           month={month}
           onMonthChange={(next) => {
             setMonth(next)
-            setSelected(isSameMonth(next, today) ? today : undefined)
+            setSelected(next < month ? lastDayOfMonth(next) : startOfMonth(next))
           }}
           selected={selected}
           onSelect={setSelected}

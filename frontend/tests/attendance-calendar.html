@@ -1,0 +1,37 @@
+<!doctype html>
+<meta charset="utf-8" />
+<div id="root"></div>
+<script type="module">
+  import "/src/lib/i18n"
+  import { createElement as h } from "react"
+  import { createRoot } from "react-dom/client"
+  import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+  import { AttendanceCalendar } from "/src/features/attendance/components/attendance-calendar"
+  import { api } from "/src/lib/axios"
+
+  window.Date = class extends Date {
+    constructor(...args) {
+      if (args.length) super(...args)
+      else super("2024-03-15T03:00:00Z")
+    }
+  }
+  api.defaults.adapter = async config => ({config, status:200, data:config.url.includes("/months/") ? {days:[]} : null})
+  const wait = () => new Promise(resolve => setTimeout(resolve, 100))
+  try {
+    createRoot(document.querySelector("#root")).render(h(QueryClientProvider,
+      {client:new QueryClient()}, h(AttendanceCalendar,{userId:"test"})))
+    await wait()
+    for (const [direction, expected] of [
+      [null,"15/03/2024"], ["previous","29/02/2024"], ["previous","31/01/2024"], ["previous","31/12/2023"],
+      ["next","01/01/2024"], ["next","01/02/2024"], ["next","01/03/2024"],
+    ]) {
+      if (direction) document.querySelector(".rdp-button_" + direction).click()
+      await wait()
+      const selected = document.querySelector('[data-selected-single="true"]')
+      if (Number(selected?.textContent) !== parseInt(expected) || !document.querySelector("aside")?.textContent.includes(expected)) throw Error("Expected day " + expected)
+    }
+    document.body.dataset.result = "ok"
+  } catch (error) {
+    document.body.dataset.result = error.message
+  }
+</script>
