@@ -25,10 +25,15 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import me.giangnguyen.attendancetracker.common.exception.InvalidImageException;
+import me.giangnguyen.attendancetracker.common.util.ImageStorageUtil;
 
 import me.giangnguyen.attendancetracker.attendance.day.WorkDay;
 import me.giangnguyen.attendancetracker.attendance.day.WorkDayRepository;
-import me.giangnguyen.attendancetracker.attendance.dto.AttendanceOfficeRequest;
+import me.giangnguyen.attendancetracker.attendance.dto.AttendanceRequest;
 import me.giangnguyen.attendancetracker.attendance.dto.AttendanceResponse;
 import me.giangnguyen.attendancetracker.attendance.exception.AttendanceDayNotFoundException;
 import me.giangnguyen.attendancetracker.attendance.exception.InvalidWorkScheduleException;
@@ -51,14 +56,57 @@ class AttendanceServiceTests {
     private final UUID id = UUID.randomUUID();
     private final LocalDate date = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
     private final User user = new User();
-    private final AttendanceOfficeRequest point = new AttendanceOfficeRequest(BigDecimal.TEN, BigDecimal.ONE);
+    private final AttendanceRequest point = new AttendanceRequest(BigDecimal.TEN, BigDecimal.ONE);
 
+    private final ImageStorageUtil storage = mock(ImageStorageUtil.class);
     private final AttendanceService service = new AttendanceService(
-            workDayRepository, workScheduleRepository, attendanceEventRepository, userService, requestService);
+            workDayRepository, workScheduleRepository, attendanceEventRepository, userService, requestService, storage);
 
     private AttendanceResponse punchAt(String time) {
         var now = date.atTime(LocalTime.parse(time)).atZone(ZoneId.of("Asia/Ho_Chi_Minh")).toOffsetDateTime();
-        return service.recordAttendanceAt(user, point, now);
+        return service.recordAttendanceAt(user, point, null, now);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"FIELD,07:30,0,EARLY", "FIELD,11:30,1,EARLY", "FIELD,12:30,2,EARLY",
+            "FIELD,17:00,3,DEDICATED", "BUSINESS_TRIP,08:30,0,LATE", "BUSINESS_TRIP,16:30,1,EARLY"})
+    void savesPhotoForCurrentScheduleOnly(String mode, String time, int index, String grade) throws Exception {
+        user.setDefaultWorkMode(mode);
+        var file = new MockMultipartFile("file", new byte[]{1});
+        var now = date.atTime(LocalTime.parse(time)).atZone(ZoneId.of("Asia/Ho_Chi_Minh")).toOffsetDateTime();
+        when(storage.uploadImage(file, "attendance")).thenReturn("photo.jpg");
+
+        when(storage.getUrl("photo.jpg")).thenReturn("https://example.com/signed");
+        var result = service.recordAttendanceAt(user, point, file, now);
+        var day = service.getUserAttendanceByDate(id, date);
+        assertEquals("https://example.com/signed", day.schedules().get(index).event().photoUrl());
+        assertEquals(grade, result.schedules().get(index).status());
+        assertEquals(point.latitude(), result.schedules().get(index).event().latitude());
+        verify(attendanceEventRepository).save(org.mockito.ArgumentMatchers.argThat(
+                event -> "photo.jpg".equals(event.getPhotoUrl())));
+        assertThrows(InvalidWorkScheduleException.class, () -> service.recordAttendanceAt(user, point, file, now));
+        verify(storage).uploadImage(file, "attendance");
+    }
+
+    @Test
+    void removesUploadedPhotoWhenPunchRollsBack() throws Exception {
+        user.setDefaultWorkMode("FIELD");
+        var file = new MockMultipartFile("file", new byte[]{1});
+        var now = date.atTime(8, 0).atZone(ZoneId.of("Asia/Ho_Chi_Minh")).toOffsetDateTime();
+        when(storage.uploadImage(file, "attendance")).thenReturn("photo.jpg");
+        when(attendanceEventRepository.save(any())).thenThrow(new IllegalStateException("save failed"));
+
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            assertThrows(IllegalStateException.class, () -> service.recordAttendanceAt(user, point, file, now));
+            verify(storage, never()).deleteImage(any());
+            for (var callback : TransactionSynchronizationManager.getSynchronizations()) {
+                callback.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK);
+            }
+            verify(storage).deleteImage("photo.jpg");
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
     }
 
     @BeforeEach
@@ -249,7 +297,8 @@ class AttendanceServiceTests {
         assertEquals("Site", result.project());
         assertEquals(mode, result.workMode());
         assertEquals(count, result.schedules().size());
-        assertThrows(InvalidWorkScheduleException.class, () -> punchAt("08:00"));
+        assertThrows(InvalidImageException.class, () -> punchAt("08:00"));
+        verifyNoInteractions(storage);
         verify(attendanceEventRepository, never()).save(any());
     }
 
@@ -260,7 +309,7 @@ class AttendanceServiceTests {
         when(requestService.findApprovedRequestForDate(id, date)).thenReturn(Optional.of(request));
         assertThrows(InvalidWorkScheduleException.class, () -> service.getUserAttendanceByDate(id, date));
         user.setIsAttendanceRequired(false);
-        assertThrows(InvalidWorkScheduleException.class, () -> service.recordAttendance(id, point));
+        assertThrows(InvalidWorkScheduleException.class, () -> service.recordAttendance(id, point, null));
         verify(workDayRepository, never()).save(any());
     }
 }

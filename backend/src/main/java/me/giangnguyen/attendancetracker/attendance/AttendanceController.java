@@ -11,14 +11,15 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import me.giangnguyen.attendancetracker.attendance.dto.AttendanceOfficeRequest;
+import me.giangnguyen.attendancetracker.attendance.dto.AttendanceRequest;
 import me.giangnguyen.attendancetracker.attendance.dto.AttendanceMonthResponse;
 import me.giangnguyen.attendancetracker.attendance.dto.AttendanceMonthSummaryResponse;
 import me.giangnguyen.attendancetracker.attendance.dto.AttendanceResponse;
@@ -70,8 +71,9 @@ public class AttendanceController {
     @PostMapping("/me")
     public ResponseEntity<AttendanceResponse> recordAttendance(
             @AuthenticationPrincipal UUID userId,
-            @Valid @RequestBody AttendanceOfficeRequest request
+            @Valid @ModelAttribute AttendanceRequest request,
+            @RequestParam(name = "file", required = false) MultipartFile file
     ) {
-        return ResponseEntity.ok(attendanceService.recordAttendance(userId, request));
+        return ResponseEntity.ok(attendanceService.recordAttendance(userId, request, file));
     }
 }

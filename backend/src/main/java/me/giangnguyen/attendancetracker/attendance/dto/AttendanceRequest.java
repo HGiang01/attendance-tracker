@@ -4,7 +4,7 @@ import jakarta.validation.constraints.NotNull;
 
 import java.math.BigDecimal;
 
-public record AttendanceOfficeRequest(
+public record AttendanceRequest(
         @NotNull BigDecimal latitude,
         @NotNull BigDecimal longitude
 ) {

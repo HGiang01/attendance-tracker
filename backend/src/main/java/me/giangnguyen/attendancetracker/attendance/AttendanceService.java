@@ -1,5 +1,7 @@
 package me.giangnguyen.attendancetracker.attendance;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
@@ -20,13 +22,16 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.web.multipart.MultipartFile;
 
 import lombok.RequiredArgsConstructor;
 import me.giangnguyen.attendancetracker.attendance.day.WorkDay;
 import me.giangnguyen.attendancetracker.attendance.day.WorkDayRepository;
 import me.giangnguyen.attendancetracker.attendance.dto.AttendanceMonthResponse;
 import me.giangnguyen.attendancetracker.attendance.dto.AttendanceMonthSummaryResponse;
-import me.giangnguyen.attendancetracker.attendance.dto.AttendanceOfficeRequest;
+import me.giangnguyen.attendancetracker.attendance.dto.AttendanceRequest;
 import me.giangnguyen.attendancetracker.attendance.dto.AttendancePlan;
 import me.giangnguyen.attendancetracker.attendance.dto.AttendanceResponse;
 import me.giangnguyen.attendancetracker.attendance.dto.AttendanceMonthTotalsResponse;
@@ -35,6 +40,8 @@ import me.giangnguyen.attendancetracker.attendance.exception.InvalidWorkSchedule
 import me.giangnguyen.attendancetracker.attendance.exception.NonWorkingDayException;
 import me.giangnguyen.attendancetracker.attendance.schedule.WorkSchedule;
 import me.giangnguyen.attendancetracker.attendance.schedule.WorkScheduleRepository;
+import me.giangnguyen.attendancetracker.common.exception.InvalidImageException;
+import me.giangnguyen.attendancetracker.common.util.ImageStorageUtil;
 import me.giangnguyen.attendancetracker.request.Request;
 import me.giangnguyen.attendancetracker.request.RequestService;
 import me.giangnguyen.attendancetracker.user.User;
@@ -49,6 +56,7 @@ public class AttendanceService {
     private final AttendanceEventRepository attendanceEventRepository;
     private final UserService userService;
     private final RequestService requestService;
+    private final ImageStorageUtil imageStorage;
 
     @Value("${app.attendance.punch-window-minutes}")
     private int punchWindowMinutes;
@@ -308,16 +316,27 @@ public class AttendanceService {
 
     @Transactional
     @PreAuthorize("isAuthenticated()")
-    public AttendanceResponse recordAttendance(UUID userId, AttendanceOfficeRequest request) {
+    public AttendanceResponse recordAttendance(UUID userId, AttendanceRequest request, MultipartFile file) {
         User user = userService.lockActiveUser(userId);
         requireAttendance(user);
-        return recordAttendanceAt(user, request, OffsetDateTime.now(ZONE));
+        return recordAttendanceAt(user, request, file, OffsetDateTime.now(ZONE));
     }
 
-    AttendanceResponse recordAttendanceAt(User user, AttendanceOfficeRequest request, OffsetDateTime punchTime) {
+    AttendanceResponse recordAttendanceAt(User user, AttendanceRequest request,
+            MultipartFile file, OffsetDateTime punchTime) {
         var plan = getOrCreateAttendancePlan(user, punchTime.toLocalDate());
         var regular = regularSchedules(plan);
-        var currentSchedule = resolveOfficeSchedule(regular, punchTime);
+        if (regular.isEmpty()) {
+            throw new InvalidWorkScheduleException();
+        }
+
+        // The saved plan includes approved changes to the user's default work mode.
+        var currentSchedule = switch (regular.getFirst().getWorkMode()) {
+            case "OFFICE" -> resolveOfficeSchedule(regular, punchTime);
+            case "FIELD" -> resolveFieldSchedule(regular, punchTime);
+            case "BUSINESS_TRIP" -> resolveBusinessTripSchedule(regular, punchTime);
+            default -> throw new InvalidWorkScheduleException();
+        };
         if (!"WAITING".equals(currentSchedule.getStatus()) || currentSchedule.getEvent() != null) {
             throw new InvalidWorkScheduleException();
         }
@@ -327,11 +346,40 @@ public class AttendanceService {
         event.setEventTime(punchTime);
         event.setLatitude(request.latitude());
         event.setLongitude(request.longitude());
+        if (!"OFFICE".equals(currentSchedule.getWorkMode())) {
+            event.setPhotoUrl(uploadPunchPhoto(file));
+        }
         currentSchedule.setEvent(attendanceEventRepository.save(event));
 
         currentSchedule.setStatus(determinePunchStatus(currentSchedule, punchTime));
         updateWorkDayAfterPunch(plan.workDay(), regular);
         return toAttendanceResponse(plan);
+    }
+
+    private String uploadPunchPhoto(MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw new InvalidImageException("A photo is required for this attendance mode.");
+        }
+
+        String key;
+        try {
+            key = imageStorage.uploadImage(file, "attendance");
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+
+        // Object storage does not participate in the database transaction.
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    if (status == STATUS_ROLLED_BACK) {
+                        imageStorage.deleteImage(key);
+                    }
+                }
+            });
+        }
+        return key;
     }
 
     private void requireAttendance(User user) {
@@ -428,9 +476,40 @@ public class AttendanceService {
         return checkIn;
     }
 
+    private WorkSchedule resolveFieldSchedule(List<WorkSchedule> schedules, OffsetDateTime now) {
+        if (schedules.size() != 4 || schedules.stream().anyMatch(slot -> !"FIELD".equals(slot.getWorkMode()))) {
+            throw new InvalidWorkScheduleException();
+        }
+
+        // Switch to the afternoon pair when its check-in window opens.
+        int offset = now.isBefore(schedules.get(2).getScheduledTime().minusMinutes(punchWindowMinutes)) ? 0 : 2;
+        return resolvePhotoSchedule(schedules.get(offset), schedules.get(offset + 1), now);
+    }
+
+    private WorkSchedule resolveBusinessTripSchedule(List<WorkSchedule> schedules, OffsetDateTime now) {
+        if (schedules.size() != 2 || schedules.stream().anyMatch(slot -> !"BUSINESS_TRIP".equals(slot.getWorkMode()))) {
+            throw new InvalidWorkScheduleException();
+        }
+        return resolvePhotoSchedule(schedules.getFirst(), schedules.getLast(), now);
+    }
+
+    private WorkSchedule resolvePhotoSchedule(WorkSchedule entry, WorkSchedule exit, OffsetDateTime now) {
+        if (!now.isBefore(exit.getScheduledTime().minusMinutes(punchWindowMinutes))) {
+            return exit;
+        }
+
+        var start = entry.getScheduledTime();
+        if (now.isBefore(start.minusMinutes(punchWindowMinutes))
+                || now.isAfter(start.plusMinutes(punchWindowMinutes))) {
+            throw new InvalidWorkScheduleException();
+        }
+        return entry;
+    }
+
     private String determinePunchStatus(WorkSchedule schedule, OffsetDateTime punchTime) {
         var scheduledTime = schedule.getScheduledTime();
         if ("CHECK_OUT".equals(schedule.getEventType())) {
+            if (punchTime.isBefore(scheduledTime)) return "EARLY";
             return punchTime.isAfter(scheduledTime.plusMinutes(punchWindowMinutes)) ? "LATE" : "DEDICATED";
         }
         return punchTime.isAfter(scheduledTime) ? "LATE" : "EARLY";
@@ -497,7 +576,8 @@ public class AttendanceService {
             var event = schedule.getEvent();
             var eventResponse = event == null ? null
                     : new AttendanceResponse.EventResponse(
-                            event.getEventTime(), event.getLatitude(), event.getLongitude());
+                            event.getEventTime(), event.getLatitude(), event.getLongitude(),
+                            attendancePhotoUrl(schedule));
             return new AttendanceResponse.ScheduleResponse(schedule.getWorkMode(), schedule.getEventType(),
                     schedule.getScheduledTime(), schedule.getStatus(), eventResponse);
         }).toList();
@@ -509,6 +589,14 @@ public class AttendanceService {
                 scheduleResponses.getLast().scheduledTime().atZoneSameInstant(ZONE).toLocalTime(),
                 shift.getBreakStartTime(), shift.getBreakEndTime(), workDay.getStatus(),
                 workDay.getWorkedMinutes(), scheduleResponses);
+    }
+
+    private String attendancePhotoUrl(WorkSchedule schedule) {
+        if (!"FIELD".equals(schedule.getWorkMode()) && !"BUSINESS_TRIP".equals(schedule.getWorkMode())) {
+            return null;
+        }
+        String key = schedule.getEvent().getPhotoUrl();
+        return key == null || key.isBlank() ? null : imageStorage.getUrl(key);
     }
 
     @Transactional(readOnly = true)

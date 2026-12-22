@@ -28,7 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.persistence.EntityManager;
 import me.giangnguyen.attendancetracker.attendance.AttendanceService;
-import me.giangnguyen.attendancetracker.attendance.dto.AttendanceOfficeRequest;
+import me.giangnguyen.attendancetracker.attendance.dto.AttendanceRequest;
 import me.giangnguyen.attendancetracker.project.dto.CreateProjectRequest;
 import me.giangnguyen.attendancetracker.project.dto.CreateShiftRequest;
 import me.giangnguyen.attendancetracker.project.dto.UpdateProjectRequest;
@@ -175,7 +175,7 @@ class ProjectServiceTests {
         assertEquals(4, fieldDay.schedules().size());
         assertEquals(officeDay.shift(), fieldDay.shift());
         assertFalse(attendance.hasAttendanceForProject(project.id()));
-        attendance.recordAttendance(office.getId(), new AttendanceOfficeRequest(BigDecimal.TEN, BigDecimal.ONE));
+        attendance.recordAttendance(office.getId(), new AttendanceRequest(BigDecimal.TEN, BigDecimal.ONE), null);
         entityManager.flush();
         entityManager.clear();
         assertEquals(1, attendance.getUserAttendanceByDate(office.getId(), officeDay.date()).schedules().stream()

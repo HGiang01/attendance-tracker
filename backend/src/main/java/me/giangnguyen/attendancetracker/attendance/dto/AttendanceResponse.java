@@ -24,6 +24,6 @@ public record AttendanceResponse(
                                String status, EventResponse event) {
     }
 
-    public record EventResponse(OffsetDateTime time, BigDecimal latitude, BigDecimal longitude) {
+    public record EventResponse(OffsetDateTime time, BigDecimal latitude, BigDecimal longitude, String photoUrl) {
     }
 }
