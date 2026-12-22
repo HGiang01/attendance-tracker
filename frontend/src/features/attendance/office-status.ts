@@ -23,24 +23,22 @@ export function officeStatus(
   const punchTimes = schedules.map(({ event }) =>
     event ? punchTime.format(new Date(event.time)) : null
   )
-  const lastScheduleIndex = schedules.length - 1
-  const isCheckOutTime =
-    lastScheduleIndex > 0 &&
-    now.getTime() >= Date.parse(schedules[lastScheduleIndex].scheduledTime)
-  const activeScheduleIndex =
-    schedules[0]?.workMode === "OFFICE"
-      ? isCheckOutTime
-        ? lastScheduleIndex
-        : 0
-      : schedules.findIndex((schedule) => schedule.status === "WAITING")
-  const start = Date.parse(schedules[0]?.scheduledTime)
-  const withinEntryWindow =
-    Math.abs(now.getTime() - start) <= windowMinutes * 60_000
+  const windowMs = windowMinutes * 60_000
+  const time = now.getTime()
+  // Match the server's latest open milestone, even if an earlier punch was missed.
+  let activeScheduleIndex = 0
+  for (let index = 1; index < schedules.length; index++) {
+    const slot = schedules[index]
+    const offset = slot.workMode === "OFFICE" ? 0 : windowMs
+    if (time >= Date.parse(slot.scheduledTime) - offset)
+      activeScheduleIndex = index
+  }
+
+  const active = schedules[activeScheduleIndex]
   const canRecord =
-    (schedules[0]?.workMode !== "OFFICE" ||
-      isCheckOutTime ||
-      withinEntryWindow) &&
-    schedules[activeScheduleIndex]?.status === "WAITING" &&
-    !schedules[activeScheduleIndex].event
+    active?.status === "WAITING" &&
+    !active.event &&
+    (active.eventType === "CHECK_OUT" ||
+      Math.abs(time - Date.parse(active.scheduledTime)) <= windowMs)
   return { punchTimes, activeScheduleIndex, canRecord }
 }

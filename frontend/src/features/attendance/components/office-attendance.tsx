@@ -13,6 +13,7 @@ import {
 import { officeStatus } from "../office-status"
 import { attendanceColors, timingGrade } from "../attendance-colors"
 import { shiftPhase } from "../shift-phase"
+import { PhotoAttendance } from "./photo-attendance"
 import { OfficeBuilding } from "./office-building"
 import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/sonner"
@@ -155,14 +156,11 @@ export function OfficeAttendance({ userId }: { userId: string }) {
   const inside = current && locationAllowed(data.workMode, fix, office)
   const accurate = fix && accuracyAllowed(fix.accuracy, accuracyLimit)
   const canPunch =
-    mode === "office" &&
-    inside &&
-    accurate &&
-    canRecord &&
-    !recordAttendance.isPending
-  function submit() {
+    inside && accurate && canRecord && !recordAttendance.isPending
+  function submit(photo?: Blob) {
     const submittedAt = new Date()
     if (
+      (mode !== "office" && !photo) ||
       !canRecord ||
       !canPunch ||
       !fix ||
@@ -174,103 +172,193 @@ export function OfficeAttendance({ userId }: { userId: string }) {
       {
         latitude: fix.latitude,
         longitude: fix.longitude,
+        photo,
       },
       {
+        onSuccess: () => {
+          recordAttendance.reset()
+          if (photo) toast.success(t("photoSaved"))
+        },
         onError: () => toast.error(t("failed")),
       }
+    )
+  }
+
+  const header = (
+    <section className={card}>
+      <div className="flex items-center justify-between gap-2 border-b pb-2.5">
+        <div className="flex min-w-0 items-center gap-3 text-xs font-semibold sm:text-sm">
+          <BriefcaseBusiness className={detailIcon} />
+          <span className="wrap-anywhere">
+            {data.shift} ·{" "}
+            <span className="whitespace-nowrap tabular-nums">
+              {data.start.slice(0, 5)}–{data.end.slice(0, 5)}
+            </span>
+            <span className="block text-xs font-normal text-muted-foreground">
+              {formatDays(data.workingDays)}
+            </span>
+          </span>
+        </div>
+        <span
+          role="status"
+          style={{ backgroundColor: badgeColor }}
+          className={
+            "max-w-[54%] rounded px-2 py-1.5 text-center text-xs font-semibold " +
+            (badgeColor ? "text-black" : "bg-muted text-muted-foreground")
+          }
+        >
+          {t(phase.label)}
+        </span>
+      </div>
+      {day.isError && <p role="alert">{t("loadError")}</p>}
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5">
+        <span
+          title={data.project}
+          className="flex items-center gap-3 text-xs font-semibold sm:text-sm"
+        >
+          <Building2 className={detailIcon} />
+          {t(mode)}
+        </span>
+        <ol aria-label={t("history")} className="flex gap-1.5 sm:gap-3">
+          {punchTimes.map((punchTime, scheduleIndex) => {
+            const grade = grades[scheduleIndex]
+            return (
+              <li
+                key={scheduleIndex}
+                aria-label={
+                  t(
+                    data.schedules[scheduleIndex].eventType === "CHECK_IN"
+                      ? "entry"
+                      : "leave"
+                  ) + (grade ? " · " + t(grade.label) : "")
+                }
+                aria-current={
+                  activeScheduleIndex === scheduleIndex ? "step" : undefined
+                }
+                className="flex flex-col items-center gap-1 font-mono text-[11px] sm:text-xs"
+              >
+                <span
+                  className={
+                    "grid h-6 w-8 place-items-center rounded-sm border font-bold sm:h-7 sm:w-10 " +
+                    (punchTime
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "bg-transparent text-muted-foreground")
+                  }
+                >
+                  {punchTime ? <Check className="size-5" /> : scheduleIndex + 1}
+                </span>
+                <span className="text-muted-foreground">
+                  {punchTime?.slice(0, 5) ?? "--:--"}
+                </span>
+              </li>
+            )
+          })}
+        </ol>
+      </div>
+    </section>
+  )
+  const details = (
+    <div
+      className={
+        mode === "office"
+          ? "flex flex-col gap-2 border-t pt-3"
+          : "flex flex-col gap-2"
+      }
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-1">
+        <time className="font-mono text-2xl leading-none font-bold tabular-nums sm:text-4xl">
+          {clock.format(now)}
+        </time>
+        <span className="text-xs text-muted-foreground first-letter:uppercase sm:text-sm">
+          {now.toLocaleDateString(i18n.resolvedLanguage, {
+            weekday: "long",
+            day: "2-digit",
+            month: "2-digit",
+            year: "numeric",
+            timeZone,
+          })}
+        </span>
+      </div>
+      {fix && current && (
+        <>
+          <div className="flex items-start gap-3 leading-6 font-medium">
+            <MapPin className={detailIcon} />
+            <p className="line-clamp-2 wrap-anywhere">
+              {location.address || t(location.loading ? "search" : "unknown")}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-1 font-mono text-[11px] sm:text-xs">
+            <span className="text-muted-foreground">{coordinates(fix)}</span>
+            <span
+              className="flex items-center gap-1.5 font-semibold"
+              title={
+                office && distance !== null
+                  ? Math.round(distance) + " m / " + office.radius + " m"
+                  : undefined
+              }
+            >
+              <span
+                className={
+                  "size-2 rounded-full " +
+                  (inside && accurate ? "bg-green-600" : "bg-orange-500")
+                }
+              />
+              {t(
+                mode !== "office" ? "gpsReady" : inside ? "inside" : "outside"
+              )}{" "}
+              • ±{Number(fix.accuracy.toFixed(2))} m
+            </span>
+          </div>
+          <div className="flex flex-wrap justify-between gap-1 text-[11px] text-muted-foreground">
+            {office && distance !== null && (
+              <span>
+                {Math.round(distance)} m / {office.radius} m
+              </span>
+            )}
+            <a
+              className="underline"
+              href="https://www.openstreetmap.org/copyright"
+              target="_blank"
+              rel="noreferrer"
+            >
+              © OpenStreetMap contributors
+            </a>
+          </div>
+          {!accurate && (
+            <p
+              role="status"
+              className="text-xs font-medium text-orange-600 dark:text-orange-400"
+            >
+              {Number.isFinite(accuracyLimit) && accuracyLimit > 0
+                ? t("weakGps", { limit: accuracyLimit })
+                : t("accuracyConfig")}
+            </p>
+          )}
+        </>
+      )}
+    </div>
+  )
+
+  if (mode !== "office") {
+    return (
+      <PhotoAttendance
+        key={date + mode}
+        header={header}
+        details={details}
+        permission={!current && permission}
+        enabled={!!canPunch}
+        pending={recordAttendance.isPending}
+        finished={!!punchTimes.at(-1)}
+        index={activeScheduleIndex}
+        submit={submit}
+      />
     )
   }
 
   return (
     <>
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto text-sm lg:gap-5">
-        <section className={card}>
-          <div className="flex items-center justify-between gap-2 border-b pb-2.5">
-            <div className="flex min-w-0 items-center gap-3 text-xs font-semibold sm:text-sm">
-              <BriefcaseBusiness className={detailIcon} />
-              <span className="wrap-anywhere">
-                {data.shift} ·{" "}
-                <span className="whitespace-nowrap tabular-nums">
-                  {data.start.slice(0, 5)}–{data.end.slice(0, 5)}
-                </span>
-                <span className="block text-xs font-normal text-muted-foreground">
-                  {formatDays(data.workingDays)}
-                </span>
-              </span>
-            </div>
-            <span
-              role="status"
-              style={{ backgroundColor: badgeColor }}
-              className={
-                "max-w-[54%] rounded px-2 py-1.5 text-center text-xs font-semibold " +
-                (badgeColor ? "text-black" : "bg-muted text-muted-foreground")
-              }
-            >
-              {t(phase.label)}
-            </span>
-          </div>
-          {day.isError && <p role="alert">{t("loadError")}</p>}
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5">
-            <span
-              title={data.project}
-              className="flex items-center gap-3 text-xs font-semibold sm:text-sm"
-            >
-              <Building2 className={detailIcon} />
-              {t(mode)}
-            </span>
-            <ol aria-label={t("history")} className="flex gap-1.5 sm:gap-3">
-              {punchTimes.map((punchTime, scheduleIndex) => {
-                const grade = grades[scheduleIndex]
-                return (
-                  <li
-                    key={scheduleIndex}
-                    aria-label={
-                      t(
-                        data.schedules[scheduleIndex].eventType === "CHECK_IN"
-                          ? "entry"
-                          : "leave"
-                      ) + (grade ? " · " + t(grade.label) : "")
-                    }
-                    aria-current={
-                      activeScheduleIndex === scheduleIndex ? "step" : undefined
-                    }
-                    className={
-                      "flex flex-col items-center gap-1 font-mono text-[11px] sm:text-xs " +
-                      (!punchTime &&
-                      !grade &&
-                      activeScheduleIndex !== scheduleIndex
-                        ? "opacity-40"
-                        : "")
-                    }
-                  >
-                    <span
-                      style={{ backgroundColor: grade?.color }}
-                      className={
-                        "grid h-6 w-8 place-items-center rounded-sm border font-bold sm:h-7 sm:w-10 " +
-                        (grade
-                          ? "border-transparent text-black"
-                          : punchTime
-                            ? "bg-muted text-foreground"
-                            : activeScheduleIndex === scheduleIndex
-                              ? "bg-foreground text-background"
-                              : "bg-background text-muted-foreground")
-                      }
-                    >
-                      {punchTime ? (
-                        <Check className="size-5" />
-                      ) : (
-                        scheduleIndex + 1
-                      )}
-                    </span>
-                    <span className="text-muted-foreground">
-                      {punchTime?.slice(0, 5) ?? "--:--"}
-                    </span>
-                  </li>
-                )
-              })}
-            </ol>
-          </div>
-        </section>
+        {header}
         <section className={card + " flex flex-1 flex-col"}>
           <div className="flex min-h-36 flex-1 flex-col items-center justify-center gap-3 py-3">
             <div className="flex h-[clamp(5rem,17dvh,9rem)] justify-center">
@@ -286,92 +374,13 @@ export function OfficeAttendance({ userId }: { userId: string }) {
               permission
             )}
           </div>
-          <div className="space-y-2 border-t pt-3">
-            <div className="flex flex-wrap items-baseline justify-between gap-1">
-              <time className="font-mono text-2xl leading-none font-bold tabular-nums sm:text-4xl">
-                {clock.format(now)}
-              </time>
-              <span className="text-xs text-muted-foreground first-letter:uppercase sm:text-sm">
-                {now.toLocaleDateString(i18n.resolvedLanguage, {
-                  weekday: "long",
-                  day: "2-digit",
-                  month: "2-digit",
-                  year: "numeric",
-                  timeZone,
-                })}
-              </span>
-            </div>
-            {fix && current && (
-              <>
-                <div className="flex items-start gap-3 leading-6 font-medium">
-                  <MapPin className={detailIcon} />
-                  <p className="wrap-anywhere">
-                    {location.address ||
-                      t(location.loading ? "search" : "unknown")}
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center justify-between gap-1 font-mono text-[11px] sm:text-xs">
-                  <span className="text-muted-foreground">
-                    {coordinates(fix)}
-                  </span>
-                  <span
-                    className="flex items-center gap-1.5 font-semibold"
-                    title={
-                      office && distance !== null
-                        ? Math.round(distance) + " m / " + office.radius + " m"
-                        : undefined
-                    }
-                  >
-                    <span
-                      className={
-                        "size-2 rounded-full " +
-                        (inside && accurate ? "bg-green-600" : "bg-orange-500")
-                      }
-                    />
-                    {t(
-                      mode !== "office"
-                        ? "gpsReady"
-                        : inside
-                          ? "inside"
-                          : "outside"
-                    )}{" "}
-                    • ±{Number(fix.accuracy.toFixed(2))} m
-                  </span>
-                </div>
-                <div className="flex flex-wrap justify-between gap-1 text-[11px] text-muted-foreground">
-                  {office && distance !== null && (
-                    <span>
-                      {Math.round(distance)} m / {office.radius} m
-                    </span>
-                  )}
-                  <a
-                    className="underline"
-                    href="https://www.openstreetmap.org/copyright"
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    © OpenStreetMap contributors
-                  </a>
-                </div>
-                {!accurate && (
-                  <p
-                    role="status"
-                    className="text-xs font-medium text-orange-600 dark:text-orange-400"
-                  >
-                    {Number.isFinite(accuracyLimit) && accuracyLimit > 0
-                      ? t("weakGps", { limit: accuracyLimit })
-                      : t("accuracyConfig")}
-                  </p>
-                )}
-              </>
-            )}
-          </div>
+          {details}
         </section>
       </div>
       <Button
         className="h-12 w-full shrink-0 text-base font-semibold"
         disabled={!canPunch}
-        onClick={submit}
+        onClick={() => submit()}
       >
         {recordAttendance.isPending ? (
           <LoaderCircle className="size-6 animate-spin" />

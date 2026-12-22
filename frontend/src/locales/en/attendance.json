@@ -1,4 +1,11 @@
 {
+  "frontCamera": "Front camera",
+  "rearCamera": "Rear camera",
+  "switchCamera": "Switch",
+  "photoPunch": "Capture punch {{number}}",
+  "photoSaved": "Punch recorded",
+  "photoDone": "Checked out",
+  "cameraError": "Cannot open the camera. Check camera permissions and use HTTPS.",
   "overview": {
     "filters": "Filters",
     "summary": "Summary",

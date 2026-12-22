@@ -37,6 +37,17 @@ test("office changes to checkout at shift end even without an entry", () => {
   })
 })
 
+test("a missed entry stays empty when only checkout was recorded", () => {
+  const plan = [
+    { ...entry, status: "MISSED" },
+    { ...exit, status: "LATE", event: { time: time("21:28") } },
+  ]
+  assert.deepEqual(officeStatus(plan, new Date(time("21:29"))).punchTimes, [
+    null,
+    "21:28:00",
+  ])
+})
+
 test("a saved entry cannot be punched twice before checkout", () => {
   const plan = [
     { ...entry, status: "EARLY", event: { time: "2026-12-18T01:00:00Z" } },
@@ -47,6 +58,33 @@ test("a saved entry cannot be punched twice before checkout", () => {
   assert.deepEqual(morning.punchTimes, ["08:00:00", null])
   assert.equal(officeStatus(plan, new Date(time("16:59:59"))).canRecord, false)
   assert.equal(officeStatus(plan, new Date(time("17:00"))).canRecord, true)
+})
+
+test("field selects the current photo slot even after missed punches", () => {
+  const plan = [
+    entry,
+    { ...exit, scheduledTime: time("12:00") },
+    { ...entry, scheduledTime: time("13:00") },
+    exit,
+  ].map((slot) => ({ ...slot, workMode: "FIELD" }))
+  const at = (clock) => officeStatus(plan, new Date(time(clock)), 15)
+  assert.equal(at("08:15:01").canRecord, false)
+  assert.equal(at("11:45").activeScheduleIndex, 1)
+  assert.equal(at("12:45").activeScheduleIndex, 2)
+  assert.equal(at("13:15:01").canRecord, false)
+  assert.equal(at("16:45").activeScheduleIndex, 3)
+})
+
+test("trip checkout opens one window before shift end and cannot repeat", () => {
+  const plan = [entry, exit].map((slot) => ({
+    ...slot,
+    workMode: "BUSINESS_TRIP",
+  }))
+  const at = (clock) => officeStatus(plan, new Date(time(clock)), 10)
+  assert.equal(at("16:49").canRecord, false)
+  assert.equal(at("16:50").canRecord, true)
+  plan[1].event = { time: time("16:50") }
+  assert.equal(at("16:51").canRecord, false)
 })
 
 test("field keeps four scheduled punches and business trips keep two", () => {

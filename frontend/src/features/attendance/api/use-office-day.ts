@@ -10,11 +10,7 @@ import type { ShiftTimes } from "../shift-phase"
 import type { Schedule, WorkMode } from "../office-status"
 
 export type DayStatus =
-  | "PENDING"
-  | "IN_PROGRESS"
-  | "INCOMPLETE"
-  | "COMPLETED"
-  | "LEAVE"
+  "PENDING" | "IN_PROGRESS" | "INCOMPLETE" | "COMPLETED" | "LEAVE"
 
 type Day = ShiftTimes & {
   status: DayStatus
@@ -45,7 +41,18 @@ export function useOfficeDay(userId: string, date: string) {
   const { queryKey } = options
   const day = useQuery(options)
   const recordAttendance = useMutation({
-    mutationFn: async (body: Point) => (await api.post<Day>(path, body)).data,
+    gcTime: 0,
+    mutationFn: async ({
+      latitude,
+      longitude,
+      photo,
+    }: Point & { photo?: Blob }) => {
+      const body = new FormData()
+      body.set("latitude", String(latitude))
+      body.set("longitude", String(longitude))
+      if (photo) body.set("file", photo, "attendance.jpg")
+      return (await api.post<Day>(path, body)).data
+    },
     onMutate: () => client.cancelQueries({ queryKey }),
     onSuccess: async (data) => {
       await client.cancelQueries({ queryKey })

@@ -1,4 +1,11 @@
 {
+  "frontCamera": "Camera trước",
+  "rearCamera": "Camera sau",
+  "switchCamera": "Đổi góc",
+  "photoPunch": "Chụp ảnh lần {{number}}",
+  "photoSaved": "Đã ghi nhận chấm công",
+  "photoDone": "Đã chấm công ra ca",
+  "cameraError": "Không mở được camera. Hãy kiểm tra quyền camera và kết nối HTTPS.",
   "overview": {
     "filters": "Bộ lọc",
     "summary": "Tổng kết",
