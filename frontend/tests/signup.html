@@ -20,7 +20,8 @@
         await new Promise(resolve => setTimeout(resolve, 50))
       check(doc.querySelectorAll("legend button").length === 1 &&
         doc.documentElement.scrollWidth <= width, "one inline retry action")
-      check(app.requests.every(url => url === "/auth/signup-options"), "no direct project request")
+      check(app.requests.every(url => ["/auth/refresh", "/auth/signup-options"].includes(url)),
+        "only session and signup requests: " + app.requests.join())
       app.failedRequests.clear()
       app.requests.length = 0
       get("legend button").click()
@@ -207,6 +208,7 @@
       await switchTo(next)
       check(doc.documentElement.lang === next && doc.title.startsWith(next === "en" ? "Sign up" : "Đăng ký"), "translated title")
       check(get("#fullName").value === "Test" && doc.documentElement.scrollWidth <= width, "form preserved and fits")
+      check(get('form a[href="/login"]')?.textContent === (next === "en" ? "Sign in" : "Đăng nhập"), "translated login link")
       check(localStorage.getItem("i18nextLng") === next, "language saved")
       await switchTo(initial)
       check(doc.documentElement.lang === initial, "original language restored")
@@ -216,6 +218,9 @@
       get("header nav button:last-child").click()
       await wait()
       check(doc.location.pathname === "/signup", "forward to signup")
+      get('form a[href="/login"]').click()
+      await wait()
+      check(doc.location.pathname === "/login", "sign in from signup form")
       resolve()
     }
     document.body.append(frame)

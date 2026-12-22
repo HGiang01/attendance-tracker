@@ -29,6 +29,7 @@ import { Separator } from "@/components/ui/separator"
 import { apiErrorToast } from "@/lib/api-error"
 
 import { signup, signupErrorKey, useSignupOptions } from "../api/signup"
+import { AuthFormLink } from "./auth-form-link"
 
 function RequiredMark() {
   return (
@@ -472,6 +473,7 @@ export function SignupForm() {
       >
         {pending ? t("pending") : t("submit")}
       </Button>
+      <AuthFormLink to="/login" disabled={pending} />
     </form>
   )
 }

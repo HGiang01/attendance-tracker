@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
-import { Link, useNavigate } from "react-router"
+import { useNavigate } from "react-router"
 import { toast } from "@/components/ui/sonner"
 import { Eye, EyeOff, Lock, UserRound } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -12,6 +12,7 @@ import {
   InputGroupInput,
 } from "@/components/ui/input-group"
 import { login, loginErrorKey } from "../api/login"
+import { AuthFormLink } from "./auth-form-link"
 
 export function LoginForm() {
   const { t } = useTranslation("auth")
@@ -112,18 +113,7 @@ export function LoginForm() {
           )}
         </div>
       </div>
-      <p
-        inert={pending || success}
-        className="text-center text-sm text-muted-foreground inert:invisible"
-      >
-        {t("login.noAccount")}{" "}
-        <Link
-          to="/signup"
-          className="font-semibold text-primary hover:opacity-80 dark:text-[color-mix(in_oklch,var(--primary),var(--foreground)_55%)]"
-        >
-          {t("signup.title")}
-        </Link>
-      </p>
+      <AuthFormLink to="/signup" disabled={pending || success} />
     </form>
   )
 }
