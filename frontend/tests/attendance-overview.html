@@ -1,0 +1,72 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<div id="root" class="site-page"></div>
+<script type="module">
+  import "/src/index.css"
+  import "/src/lib/i18n"
+  import { createElement as h } from "react"
+  import { createRoot } from "react-dom/client"
+  import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+  import { AttendanceMonthOverview } from "/src/features/attendance/components/attendance-month-overview"
+  import { api } from "/src/lib/axios"
+
+  const calls = []
+  api.defaults.adapter = async config => {
+    if (!config.url.startsWith("/attendance/months/")) throw Error(config.url)
+    calls.push(config.params)
+    return {config, status:200, data:{
+      projects:[{id:"p",name:"Long project name for mobile layout testing"}],
+      users:[{id:"first",fullName:"Alex"},{id:"second",fullName:"Alex"}],
+      totals:[{userId:"second",workDays:3,overtimeHours:2.5}]
+    }}
+  }
+  const wait = () => new Promise(resolve => setTimeout(resolve,100))
+  const check = (condition,message) => { if (!condition) throw Error(message) }
+  const select = async (element,value) => {
+    element.value = value
+    element.dispatchEvent(new Event("change",{bubbles:true}))
+    await wait()
+  }
+  const click = async element => { element.click(); await wait() }
+  const day = n => [...document.querySelectorAll("button[data-day]")].find(b => +b.textContent === n)
+  const apply = () => document.querySelector('[data-slot="popover-content"] div:last-child > button:last-child')
+  try {
+    createRoot(document.querySelector("#root")).render(h(QueryClientProvider,{client:new QueryClient()},
+      h(AttendanceMonthOverview,{managerId:"manager"})))
+    for (let i=0; i<30 && !document.querySelector("select option[value=p]"); i++) await wait()
+    const [project,user] = document.querySelectorAll("select")
+    const calendar = document.querySelector('[data-slot="card-content"] button')
+    const top = el => Math.round(el.getBoundingClientRect().top)
+    const cards = document.querySelectorAll('[data-slot="card"]')
+    check(cards.length === 3, "three panels")
+    check(top(cards[0]) < top(cards[1]) && top(cards[1]) < top(cards[2]), "stacked panels")
+    check([...cards].every(card => card.offsetWidth >= innerWidth - 80), "full width")
+    const metrics = cards[1].querySelectorAll("dl > div")
+    check(metrics.length===3 && [...metrics].every(m => top(m)===top(metrics[0]) && m.offsetWidth===metrics[0].offsetWidth), "equal summary columns")
+    check(top(project) === top(user), "dropdown alignment")
+    check(innerWidth < 768 ? top(calendar) < top(user) : top(calendar) === top(user), "calendar alignment")
+    check(user.options[1].label !== user.options[2].label,"duplicate names")
+    await select(project,"p")
+    await select(user,"second")
+    await click(calendar)
+    await click(day(3))
+    await click(day(9))
+    await click(apply())
+    const params = calls.at(-1)
+    check(params.get("projectId")==="p" && params.get("userId")==="second" && params.getAll("dates").length===2,"combined days")
+    await click(calendar)
+    await click(document.querySelectorAll("button[aria-pressed]")[1])
+    await click(day(5))
+    await click(day(12))
+    await click(apply())
+    const range = calls.at(-1)
+    check(!range.has("dates") && range.get("from")?.endsWith("-05") && range.get("to")?.endsWith("-12") && range.get("userId")==="second","combined range")
+    check(document.documentElement.scrollWidth <= innerWidth, "overflow")
+    await click(cards[0].querySelector('[data-slot="card-header"] button'))
+    check(calls.at(-1).size===0, "reset")
+    document.body.dataset.result = "ok " + innerWidth
+  } catch (error) {
+    document.body.dataset.result = error.message + " " + error.stack
+  }
+</script>

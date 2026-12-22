@@ -8,6 +8,7 @@ import {
 } from "react-router"
 import { LoaderCircle } from "lucide-react"
 import { useCurrentUser } from "@/features/auth"
+import { ManagerAttendancePage } from "@/pages/manager/manager-attendance-page"
 import { ManagerPortalPage } from "@/pages/manager/manager-portal-page"
 import { RequestInboxPage } from "@/pages/manager/request-inbox-page"
 import { WorkflowPage } from "@/pages/manager/workflow-page"
@@ -53,6 +54,10 @@ export function AppRouter() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignupPage />} />
           <Route path="/manager" element={<ManagerPortalPage />} />
+          <Route
+            path="/manager/attendance"
+            element={<ManagerAttendancePage />}
+          />
           <Route path="/manager/requests" element={<RequestInboxPage />} />
           <Route path="/manager/workflows" element={<WorkflowPage />} />
           <Route path="/manager/projects" element={<ProjectListPage />} />

@@ -3,6 +3,62 @@ import { api } from "@/lib/axios"
 import type { DayStatus } from "./use-office-day"
 import type { Schedule, WorkMode } from "../office-status"
 
+export type AttendanceMonthTotals = {
+  id: string
+  fullName: string
+  workDays: number
+  overtimeHours: number
+}
+
+export type AttendanceFilters = {
+  projectId?: string
+  userId?: string
+  dates?: string[]
+  from?: string
+  to?: string
+}
+
+type AttendanceOverview = {
+  projects: { id: string; name: string }[]
+  users: { id: string; fullName: string }[]
+  totals: { userId: string; workDays: number; overtimeHours: number }[]
+}
+
+export function useAttendanceMonthTotals(
+  managerId: string,
+  month: string,
+  filters: AttendanceFilters
+) {
+  return useQuery({
+    queryKey: ["attendance", managerId, "overview", month, filters],
+    queryFn: async ({ signal }) => {
+      const params = new URLSearchParams()
+      for (const date of filters.dates ?? []) params.append("dates", date)
+      for (const key of ["from", "to", "projectId", "userId"] as const) {
+        if (filters[key]) params.set(key, filters[key])
+      }
+      const { data } = await api.get<AttendanceOverview>(
+        `/attendance/months/${month}`,
+        { signal, params }
+      )
+      const names = new Map(data.users.map((user) => [user.id, user.fullName]))
+      return {
+        projects: data.projects,
+        users: data.users,
+        totals: data.totals.map(({ userId, workDays, overtimeHours }) => ({
+          id: userId,
+          fullName: names.get(userId) ?? userId,
+          workDays,
+          overtimeHours,
+        })),
+      }
+    },
+    placeholderData: (previous) => previous,
+    retry: false,
+    gcTime: 0,
+  })
+}
+
 export type DaySummary = {
   date: string
   status: DayStatus

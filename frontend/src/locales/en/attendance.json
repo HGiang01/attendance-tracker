@@ -1,4 +1,23 @@
 {
+  "overview": {
+    "filters": "Filters",
+    "summary": "Summary",
+    "dates": "Work dates",
+    "fullMonth": "Full month",
+    "individual": "Select days",
+    "range": "Date range",
+    "apply": "Apply",
+    "allProjects": "All projects",
+    "allUsers": "All employees",
+    "reset": "Clear filters",
+    "noResults": "No attendance records match these filters.",
+    "title": "Workdays by employee",
+    "total": "Total workdays",
+    "workDays": "Workdays",
+    "people": "Employees",
+    "empty": "No regular hours or overtime recorded this month.",
+    "hint": "Bar height shows workdays. Overtime hours appear in green (+). Hover over or tap a column to see the employee ID."
+  },
   "summary": {
     "title": "Daily time breakdown",
     "previous": "Previous month",
