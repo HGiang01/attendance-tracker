@@ -22,20 +22,23 @@ export type WorkflowType = (typeof workflowTypes)[number]
 export type WorkflowStep = {
   operator: keyof typeof operators
   value: string
-  forward: boolean
+  ruleType: "time" | "count"
   approver: (typeof approvers)[number]
 }
 
-export function defaultStep(): WorkflowStep {
-  return { operator: "lte", value: "1", forward: false, approver: "manager" }
+export function defaultStep(
+  ruleType: WorkflowStep["ruleType"] = "time"
+): WorkflowStep {
+  return { operator: "lte", value: "1", ruleType, approver: "manager" }
 }
 
 function sampleSteps(reason: string): WorkflowStep[] {
-  const first = defaultStep()
+  const first = defaultStep(
+    ["late", "early", "outside"].includes(reason) ? "count" : "time"
+  )
   const next: WorkflowStep = {
     ...first,
     operator: "gt",
-    forward: true,
     approver: "chairman",
   }
   switch (reason) {
@@ -50,19 +53,19 @@ function sampleSteps(reason: string): WorkflowStep[] {
       return [{ ...first, value: "3" }]
     case "checkIn":
       return [
-        { ...first, operator: "gte", forward: true },
-        { ...next, value: "2" },
+        { ...first, operator: "gte" },
+        { ...next, ruleType: "count", value: "2" },
       ]
     case "sameDay":
       return [
-        { ...first, value: "3", forward: true },
+        { ...first, value: "3" },
         { ...next, value: "3" },
       ]
     case "survey":
       return [{ ...first, value: "5" }]
     case "weekday":
       return [
-        { ...first, value: "4", forward: true },
+        { ...first, value: "4" },
         { ...next, value: "4" },
       ]
     default:
@@ -73,9 +76,25 @@ function sampleSteps(reason: string): WorkflowStep[] {
 export function loadPreview(reason: string): WorkflowStep[] {
   try {
     const saved = sessionStorage.getItem("workflow-preview:" + reason)
-    if (saved) return JSON.parse(saved)
+    if (saved) {
+      const steps: WorkflowStep[] = JSON.parse(saved)
+      // Older local drafts used a forwarding toggle instead of a rule type.
+      const fallback = sampleSteps(reason)[0].ruleType
+      if (steps.length)
+        return steps.map(({ operator, value, approver, ruleType }) => ({
+          operator,
+          value,
+          approver,
+          ruleType: ruleType ?? fallback,
+        }))
+    }
   } catch {
     // Keep the editor usable when browser storage is unavailable.
   }
   return sampleSteps(reason)
+}
+
+export function ruleUnit(type: WorkflowType, step: WorkflowStep) {
+  if (step.ruleType === "count") return "times"
+  return type.key === "lateEarly" ? "minutes" : type.unit
 }

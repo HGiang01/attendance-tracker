@@ -43,18 +43,18 @@
     const fits = () => document.documentElement.scrollWidth <= innerWidth &&
       get("footer button").getBoundingClientRect().bottom <= innerHeight
     checks.initial = type.options.length === 6 && steps().length === 2 && fits()
-    await click(get("article [aria-pressed=false]"))
+    await select(all("article select")[1], "hr")
     checks.approver = all("article select").length === 4
     await select(type,"overtime")
     checks.type = reason.value === "weekday" && get("article input").value === "4"
     await select(reason,"holiday")
     checks.minimum = remove().disabled
-    await click(get("form > section > button"))
-    checks.add = steps().length === 2 && fits()
+    await click(get("form > section > div > button:last-child"))
+    checks.add = steps().length === 2 && fits() && steps()[1].querySelector("input").step === "1"
     await click(remove())
     checks.remove = steps().length === 1 && remove().disabled
     await select(type,"leave")
-    checks.draft = all("article select").length === 4
+    checks.draft = all("article select").length === 4 && all("article select")[1].value === "hr"
     await click(get("aside button"))
     await click(get("dialog button:last-child"))
     checks.fresh = steps().length === 1 && !get("dialog").open
@@ -63,7 +63,11 @@
     await click(get("header a"))
     await click(all("main > section:first-of-type button")[2])
     checks.restored = steps().length === 1
-    await click(get("form > section > button"))
+    await click(get("form > section > div > button:last-child"))
+    await click(get("form > section > div > button:first-child"))
+    checks.mixed = steps().length === 3 && steps()[2].querySelector("input").step === "any"
+    await click(get("footer button"))
+    checks.rules = JSON.parse(sessionStorage.getItem(storageKey)).map(s => s.ruleType).join() === "time,count,time"
     const lang = i18n.language
     await i18n.changeLanguage(lang === "vi" ? "en" : "vi")
     await wait()
@@ -74,6 +78,7 @@
     document.body.dataset.result = Object.values(checks).every(Boolean) ? "PASS" : "FAIL"
   } catch (error) {
     document.body.dataset.error = error.message
+    document.body.dataset.result = "ERROR"
   } finally {
     if (previous === null) sessionStorage.removeItem(storageKey)
     else sessionStorage.setItem(storageKey,previous)

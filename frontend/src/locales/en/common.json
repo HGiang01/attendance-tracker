@@ -129,7 +129,7 @@
     "attendance": "Manage attendance",
     "requests": "Review requests",
     "workflow": {
-      "scope": "Applies to",
+      "scope": "Request approval workflow",
       "new": "New workflow",
       "type": "Request type",
       "reason": "Category",
@@ -138,11 +138,7 @@
       "step": "Step {{number}}",
       "remove": "Remove step {{number}}",
       "operator": "Comparison",
-      "action": "Then",
-      "complete": "Complete",
-      "forward": "Forward",
-      "approver": "Next approver",
-      "add": "Add step",
+      "approver": "Approver",
       "save": "Save workflow",
       "saved": "Draft saved in this tab.",
       "failed": "Unable to save the draft in this browser.",
@@ -158,7 +154,8 @@
         "correction": "If days to correct",
         "travel": "If business travel days",
         "field": "If fieldwork days",
-        "overtime": "If overtime hours"
+        "overtime": "If overtime hours",
+        "minutes": "If minutes late or leaving early"
       },
       "operators": {
         "lte": "At most",
@@ -192,7 +189,14 @@
         "weekday": "Weekday overtime",
         "weekend": "Weekend overtime",
         "holiday": "Holiday overtime"
-      }
+      },
+      "editing_one": "Editing · {{count}} approval step",
+      "editing": "Editing · {{count}} approval steps",
+      "countLabel_one": "{{number}} step",
+      "countLabel": "{{number}} steps",
+      "time": "Time rule",
+      "count": "Count rule",
+      "minutes": "min"
     },
     "review": {
       "registered": "Registered",

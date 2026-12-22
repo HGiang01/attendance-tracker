@@ -128,20 +128,16 @@
     "attendance": "Quản lý chấm công",
     "requests": "Tiếp nhận đơn từ",
     "workflow": {
-      "scope": "Áp dụng cho",
+      "scope": "Quy trình duyệt đơn từ",
       "new": "Quy trình mới",
-      "type": "Loại đơn từ",
-      "reason": "Phân loại",
+      "type": "Loại đơn từ áp dụng",
+      "reason": "Phân loại con",
       "summary": "Tóm tắt quy trình",
-      "steps": "Các bước xét duyệt",
+      "steps": "Các bước thực hiện",
       "step": "Bước {{number}}",
       "remove": "Xóa bước {{number}}",
       "operator": "Phép so sánh",
-      "action": "Thì thực hiện",
-      "complete": "Hoàn thành",
-      "forward": "Chuyển bước",
-      "approver": "Người xét duyệt tiếp theo",
-      "add": "Thêm bước mới",
+      "approver": "Người quản lý xét duyệt",
       "save": "Lưu cấu hình quy trình",
       "saved": "Đã lưu bản nháp trong tab này.",
       "failed": "Không thể lưu bản nháp trong trình duyệt.",
@@ -157,7 +153,8 @@
         "correction": "Nếu số ngày bổ sung",
         "travel": "Nếu số ngày công tác",
         "field": "Nếu số ngày ngoại nghiệp",
-        "overtime": "Nếu số giờ làm thêm"
+        "overtime": "Nếu số giờ làm thêm",
+        "minutes": "Nếu số phút đi muộn / về sớm"
       },
       "operators": {
         "lte": "Tối đa",
@@ -167,7 +164,7 @@
         "gte": "Tối thiểu"
       },
       "roles": {
-        "manager": "Quản lý trực tiếp",
+        "manager": "Quản lý trực tiếp (TP/GĐ/PGĐ)",
         "hr": "Trưởng phòng Hành chính",
         "deputy": "Phó Giám đốc",
         "chairman": "Chủ tịch"
@@ -191,7 +188,12 @@
         "weekday": "Làm thêm ngày thường",
         "weekend": "Làm thêm cuối tuần",
         "holiday": "Làm thêm ngày lễ"
-      }
+      },
+      "editing": "Đang cấu hình · {{count}} bước xét duyệt",
+      "countLabel": "{{number}} bước",
+      "time": "Quy định thời gian",
+      "count": "Quy định số lần",
+      "minutes": "phút"
     },
     "review": {
       "registered": "Đăng ký lúc",

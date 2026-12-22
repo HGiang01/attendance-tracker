@@ -1,5 +1,5 @@
 import { useRef, useState } from "react"
-import { CirclePlus, GitBranch, Plus, Save } from "lucide-react"
+import { Clock3, Hash, Plus, Save } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
@@ -8,6 +8,7 @@ import {
   defaultStep,
   loadPreview,
   operators,
+  ruleUnit,
   workflowTypes,
   type WorkflowStep,
   type WorkflowType,
@@ -37,16 +38,12 @@ export function WorkflowEditor() {
     setDrafts({ ...drafts, [reason]: next })
   }
 
-  function addStep() {
-    update([
-      ...steps,
-      {
-        ...defaultStep(),
-        operator: "gt",
-        value: steps[steps.length - 1].value,
-        forward: true,
-      },
-    ])
+  function addStep(ruleType: WorkflowStep["ruleType"]) {
+    const next: WorkflowStep =
+      ruleType === "time"
+        ? { ruleType, operator: "gt", value: "2", approver: "deputy" }
+        : { ruleType, operator: "gt", value: "3", approver: "chairman" }
+    update([...steps, next])
     requestAnimationFrame(() =>
       list.current?.lastElementChild?.scrollIntoView({ block: "center" })
     )
@@ -54,7 +51,7 @@ export function WorkflowEditor() {
 
   return (
     <form
-      className="grid min-w-0 gap-4 lg:grid-cols-[minmax(20rem,2fr)_3fr] lg:items-start lg:gap-6"
+      className="mx-auto grid w-full max-w-6xl min-w-0 gap-4 lg:grid-cols-[minmax(20rem,2fr)_3fr] lg:items-start lg:gap-6"
       onSubmit={(event) => {
         event.preventDefault()
         try {
@@ -70,18 +67,17 @@ export function WorkflowEditor() {
     >
       <aside className="grid min-w-0 gap-4 lg:sticky lg:top-20">
         <section className="grid min-w-0 gap-3 border bg-card p-3 text-sm text-card-foreground sm:gap-4 sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
-            <h2 className="flex items-center gap-2 text-base font-semibold">
-              <GitBranch
-                className="hidden size-5 text-primary min-[360px]:block"
-                aria-hidden
-              />
-              {w("scope")}
-            </h2>
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 className="text-base font-bold">{w("scope")}</h2>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {w("editing", { count: steps.length })}
+              </p>
+            </div>
             <Button
               type="button"
               variant="outline"
-              size="lg"
+              size="sm"
               onClick={() => dialog.current?.showModal()}
             >
               <Plus aria-hidden />
@@ -91,7 +87,7 @@ export function WorkflowEditor() {
           <label className="grid min-w-0 gap-1.5 font-medium">
             {w("type")}
             <NativeSelect
-              className="w-full min-w-0 [&_select]:h-11 [&_select]:truncate"
+              className="w-full min-w-0 [&_select]:h-10 [&_select]:truncate [&_select]:bg-muted"
               value={type.key}
               onChange={(event) => {
                 const next = workflowTypes.find(
@@ -113,7 +109,7 @@ export function WorkflowEditor() {
           <label className="grid min-w-0 gap-1.5 font-medium">
             {w("reason")}
             <NativeSelect
-              className="w-full min-w-0 [&_select]:h-11 [&_select]:truncate"
+              className="w-full min-w-0 [&_select]:h-10 [&_select]:truncate [&_select]:bg-muted"
               value={reason}
               onChange={(event) => selectReason(event.target.value as Reason)}
             >
@@ -134,10 +130,11 @@ export function WorkflowEditor() {
                 className="flex items-center justify-between gap-2 py-3"
               >
                 <span className="shrink-0 text-muted-foreground tabular-nums">
-                  {operators[step.operator]} {step.value || "…"} {w(type.unit)}
+                  {operators[step.operator]} {step.value || "…"}{" "}
+                  {w(ruleUnit(type, step))}
                 </span>
                 <span className="text-right font-medium">
-                  {step.forward ? w(`roles.${step.approver}`) : w("complete")}
+                  {w(`roles.${step.approver}`)}
                 </span>
               </li>
             ))}
@@ -148,7 +145,10 @@ export function WorkflowEditor() {
         <div className="flex items-center justify-between">
           <h2 className="font-semibold">{w("steps")}</h2>
           <span className="bg-muted px-2 py-1 font-mono text-sm font-semibold">
-            {String(steps.length).padStart(2, "0")}
+            {w("countLabel", {
+              number: String(steps.length).padStart(2, "0"),
+              count: steps.length,
+            })}
           </span>
         </div>
         <div ref={list} className="grid min-w-0 gap-3 sm:gap-4">
@@ -169,15 +169,23 @@ export function WorkflowEditor() {
             />
           ))}
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          className="h-12 border-dashed"
-          onClick={addStep}
-        >
-          <CirclePlus aria-hidden />
-          {w("add")}
-        </Button>
+        <div className="grid grid-cols-2 gap-2 sm:gap-3">
+          {(["time", "count"] as const).map((rule) => {
+            const Icon = rule === "time" ? Clock3 : Hash
+            return (
+              <Button
+                key={rule}
+                type="button"
+                variant="outline"
+                className="h-auto min-h-11 gap-1.5 border-dashed px-1 text-xs whitespace-normal sm:text-sm"
+                onClick={() => addStep(rule)}
+              >
+                <Icon className="text-sidebar-primary" aria-hidden />
+                {w(rule)}
+              </Button>
+            )
+          })}
+        </div>
         <footer className="sticky bottom-0 z-10 border-t bg-background pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <Button className="h-12 w-full text-base font-semibold" type="submit">
             <Save aria-hidden />
@@ -209,7 +217,7 @@ export function WorkflowEditor() {
             type="button"
             className="h-10"
             onClick={() => {
-              update([defaultStep()])
+              update([defaultStep(type.unit === "times" ? "count" : "time")])
               dialog.current?.close()
             }}
           >
