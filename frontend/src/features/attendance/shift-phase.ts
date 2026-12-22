@@ -83,28 +83,29 @@ export function shiftPhase(
     return delta <= windowSeconds ? "dedicated" : "late"
   })
 
-  const activeMilestone = milestones.findLast((item) => now >= opensAt(item))
-  if (!activeMilestone)
-    return {
-      label: "beforeShift" as const,
-      grade: mode === "OFFICE" ? grades[0] : null,
-      grades,
-    } as const
-  if (activeMilestone.scheduleIndex === null) {
-    const before = now < activeMilestone.at
-    const label =
-      activeMilestone.label === "lunchStart"
-        ? before
-          ? "breakSoon"
-          : "onBreak"
-        : before
-          ? "resumeSoon"
-          : "working"
-    return { label, grade: null, grades } as const
-  }
   return {
-    label: activeMilestone.label,
-    grade: grades[activeMilestone.scheduleIndex],
+    label: currentShiftLabel(shift, now, windowSeconds),
     grades,
   } as const
+}
+
+function currentShiftLabel(
+  shift: ShiftTimes,
+  now: number,
+  windowSeconds: number
+) {
+  const start = seconds(shift.start)
+  const end = seconds(shift.end)
+  if (now < start - windowSeconds) return "beforeShift"
+  if (now < start) return "earlyCheckIn"
+  if (now > end + windowSeconds) return "afterShift"
+  if (now >= end) return "checkOutWindow"
+  if (shift.breakStartTime && shift.breakEndTime) {
+    const lunch = seconds(shift.breakStartTime)
+    const resume = seconds(shift.breakEndTime)
+    if (now >= lunch && now < resume) return "onBreak"
+  }
+  if (now <= start + windowSeconds) return "checkInWindow"
+  if (now >= end - windowSeconds) return "endingSoon"
+  return "working"
 }

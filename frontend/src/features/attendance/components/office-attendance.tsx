@@ -6,7 +6,6 @@ import {
   BriefcaseBusiness,
   Building2,
   Check,
-  ChevronDown,
   MapPin,
   MapPinCheck,
   LoaderCircle,
@@ -53,7 +52,6 @@ function coordinates(point: Point) {
 export function OfficeAttendance({ userId }: { userId: string }) {
   const { t, i18n } = useTranslation("attendance")
   const { formatDays } = useWorkingDays()
-  const [showHistory, setShowHistory] = useState(false)
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 1000)
@@ -133,15 +131,16 @@ export function OfficeAttendance({ userId }: { userId: string }) {
   const grades = data.schedules.map((slot, index) =>
     timingGrade(slot.eventType, phase.grades[index])
   )
-  const activeGrade = timingGrade(
-    phase.label === "shiftEnd" || phase.label === "lunchStart"
-      ? "CHECK_OUT"
-      : "CHECK_IN",
-    phase.grade
-  )
-  const badgeColor =
-    activeGrade?.color ??
-    (phase.label === "onBreak" ? attendanceColors.breakHours : undefined)
+  const badgeColor = {
+    beforeShift: undefined,
+    earlyCheckIn: attendanceColors.earlyArrivalHours,
+    checkInWindow: attendanceColors.regularHours,
+    working: attendanceColors.regularHours,
+    onBreak: attendanceColors.breakHours,
+    endingSoon: attendanceColors.earlyDepartureHours,
+    checkOutWindow: attendanceColors.regularHours,
+    afterShift: undefined,
+  }[phase.label]
   const mode =
     data.workMode === "FIELD"
       ? "field"
@@ -199,63 +198,18 @@ export function OfficeAttendance({ userId }: { userId: string }) {
                 </span>
               </span>
             </div>
-            <button
-              type="button"
-              aria-expanded={showHistory}
-              aria-controls="attendance-history"
-              title={t("history")}
+            <span
+              role="status"
               style={{ backgroundColor: badgeColor }}
-              onClick={() => setShowHistory(!showHistory)}
               className={
-                "flex max-w-[54%] cursor-pointer items-center gap-1 rounded px-2 py-1.5 text-xs font-semibold " +
+                "max-w-[54%] rounded px-2 py-1.5 text-center text-xs font-semibold " +
                 (badgeColor ? "text-black" : "bg-muted text-muted-foreground")
               }
             >
-              <span role="status" aria-live="polite">
-                {t(phase.label)}
-                {activeGrade && " · " + t(activeGrade.label)}
-              </span>
-              <ChevronDown
-                className={
-                  "size-4 shrink-0 " + (showHistory ? "rotate-180" : "")
-                }
-              />
-            </button>
+              {t(phase.label)}
+            </span>
           </div>
-          <div
-            id="attendance-history"
-            hidden={!showHistory}
-            className="border-b py-2 text-xs"
-          >
-            <strong>{t("history")}</strong>
-            {day.isError && <p role="alert">{t("loadError")}</p>}
-            {!punchTimes.some(Boolean) && (
-              <p className="mt-1 text-muted-foreground">{t("empty")}</p>
-            )}
-            {data.schedules.map(
-              ({ event, eventType }, index) =>
-                event && (
-                  <div key={index} className="mt-1 flex justify-between">
-                    <span>
-                      {index + 1}.{" "}
-                      {t(eventType === "CHECK_IN" ? "entry" : "leave")}
-                      {grades[index] && (
-                        <span style={{ color: grades[index].color }}>
-                          {" "}
-                          · {t(grades[index].label)}
-                        </span>
-                      )}
-                    </span>
-                    <time
-                      className="font-mono"
-                      style={{ color: grades[index]?.color }}
-                    >
-                      {clock.format(new Date(event.time))}
-                    </time>
-                  </div>
-                )
-            )}
-          </div>
+          {day.isError && <p role="alert">{t("loadError")}</p>}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5">
             <span
               title={data.project}
