@@ -1,6 +1,7 @@
 # Repository Guidelines
 
-- When showing attendance on the main, daily and monthly views, share punch labels and colors. Use orange for late arrivals, yellow for early departures, gray for lunch and reserve red for MISSED.
+- When showing punch markers on the main attendance page, use the theme primary fill only for recorded punches and leave unrecorded markers transparent instead of coloring them by grade.
+- When showing attendance details on daily and monthly views, share punch labels and colors. Use orange for late arrivals, yellow for early departures, gray for lunch and reserve red for MISSED.
 - When returning monthly attendance summaries, calculate durations in the backend and return each interval once instead of duplicating it in per-category hour fields.
 ## Project Structure
 
@@ -11,6 +12,10 @@ The root `README.md` identifies the attendance-tracker project. The repository i
 There are currently no build, test, or local startup commands. When adding tooling, update `README.md` with the prerequisites, dependency installation steps, and exact commands contributors should run from the repository root. Explain what each command does and list any required environment variables by name, using placeholders for secrets.
 
 ## Coding Style and Naming
+
+- When showing field or business trip photos in account day details, place each photo directly below its punch time inside the existing card instead of using a separate gallery.
+
+- When adding a temporary attendance image upload endpoint, call ImageStorageUtil directly from AttendanceController instead of adding a pass-through method to AttendanceService.
 
 - When writing controllers, keep only mapped endpoint methods and place helper methods outside the controller.
 - When creating or clearing refresh cookies, keep the methods in TokenService instead of introducing a separate cookie helper class.
@@ -47,7 +52,7 @@ There are currently no build, test, or local startup commands. When adding tooli
 - When explaining attendance statuses, verify their exact names and defaults against the migrations and service code instead of inferring them from labels.
 
 - When defining Spring Data repositories, extend JpaRepository and reuse inherited CRUD methods instead of redeclaring them on Repository.
-- When recording office attendance, accept only latitude and longitude in AttendanceOfficeRequest instead of asking the client to supply the work date and sequence.
+- When recording attendance across all three work modes, use AttendanceRequest for latitude and longitude and derive the work date and slot on the server instead of using an office-specific DTO or asking the client for the date and sequence.
 
 - When adapting a page to a reference, keep the shared SiteHeader instead of replacing it or changing it without an explicit request.
 

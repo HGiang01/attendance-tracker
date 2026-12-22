@@ -27,6 +27,7 @@ backend/src/main/java/<base package>/
 - Config via `application.yml` + env vars. No hardcoded secrets.
 
 ## Lessons
+- When processing images, isolate format-specific logic in helper methods and release temporary caches and resources on both success and failure instead of relying on garbage collection for cleanup.
 - When running a job at startup and on a schedule, enable scheduling in application configuration and use separate handlers calling a transactional service or repository instead of combining triggers and transactions on one method.
 - When defining records or DTOs used by a service, place them in separate feature files instead of declaring them inside the service.
 - When testing time-dependent calculations, pass the timestamp to the calculation instead of adding a feature-specific Spring configuration solely for tests.
