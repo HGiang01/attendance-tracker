@@ -75,17 +75,18 @@ public class AttendanceService {
             );
     }
 
-    // Each bit represents one local minute. Remove overlaps before stacking the durations.
+    // Each bit represents one local second. Remove overlaps before stacking the durations.
     private AttendanceMonthSummaryResponse.Day summarizeDay(LocalDate date, WorkDay day, List<WorkSchedule> slots) {
         if (day == null || "LEAVE".equals(day.getStatus())) {
             return new AttendanceMonthSummaryResponse.Day(date, day == null ? null : day.getStatus(),
-                    null, 0, 0, 0, 0, 0, 0, 0);
+                    null, List.of());
         }
 
         var regular = slots.stream().filter(s -> !"OVERTIME".equals(s.getWorkMode())).toList();
         var extra = slots.stream().filter(s -> "OVERTIME".equals(s.getWorkMode())).toList();
-        var overtime = recordedMinutes(date, extra);
-        var worked = recordedMinutes(date, regular);
+        var overtime = recordedSeconds(date, extra);
+        var worked = recordedSeconds(date, regular);
+        boolean hasRecordedWork = !worked.isEmpty();
         var earlyArrival = new BitSet();
         var lateArrival = new BitSet();
         var earlyDeparture = new BitSet();
@@ -97,13 +98,13 @@ public class AttendanceService {
             var first = regular.getFirst();
             var last = regular.getLast();
             mode = first.getWorkMode();
-            int start = minute(date, first.getScheduledTime());
-            int end = minute(date, last.getScheduledTime());
+            int start = second(date, first.getScheduledTime());
+            int end = second(date, last.getScheduledTime());
             if ("CHECK_IN".equals(first.getEventType()) && first.getEvent() != null) {
-                int arrival = minute(date, first.getEvent().getEventTime());
+                int arrival = second(date, first.getEvent().getEventTime());
                 if ("OFFICE".equals(mode)) {
-                    int opensAt = minute(date, first.getScheduledTime().minusMinutes(2L * punchWindowMinutes));
-                    int onTimeStart = minute(date, first.getScheduledTime().minusMinutes(punchWindowMinutes));
+                    int opensAt = second(date, first.getScheduledTime().minusMinutes(2L * punchWindowMinutes));
+                    int onTimeStart = second(date, first.getScheduledTime().minusMinutes(punchWindowMinutes));
                     earlyArrival = interval(Math.max(arrival, opensAt), onTimeStart);
                 } else {
                     earlyArrival = interval(arrival, start);
@@ -111,15 +112,15 @@ public class AttendanceService {
                 lateArrival = interval(start, Math.min(arrival, end));
             }
             if ("CHECK_OUT".equals(last.getEventType()) && last.getEvent() != null) {
-                int departure = minute(date, last.getEvent().getEventTime());
+                int departure = second(date, last.getEvent().getEventTime());
                 earlyDeparture = interval(Math.max(start, departure), end);
                 lateDeparture = interval(end, departure);
             }
             worked.and(interval(start, end));
             var shift = day.getShift();
             if (shift.getBreakStartTime() != null && shift.getBreakEndTime() != null) {
-                var plannedBreak = interval(shift.getBreakStartTime().toSecondOfDay() / 60,
-                        shift.getBreakEndTime().toSecondOfDay() / 60);
+                var plannedBreak = interval(shift.getBreakStartTime().toSecondOfDay(),
+                        shift.getBreakEndTime().toSecondOfDay());
                 lateArrival.andNot(plannedBreak);
                 earlyDeparture.andNot(plannedBreak);
                 lunch.or(plannedBreak);
@@ -129,52 +130,71 @@ public class AttendanceService {
             if (regular.size() >= 3 && "CHECK_OUT".equals(regular.get(1).getEventType())
                     && "CHECK_IN".equals(regular.get(2).getEventType())
                     && regular.get(1).getEvent() != null && regular.get(2).getEvent() != null) {
-                lunch = interval(minute(date, regular.get(1).getEvent().getEventTime()),
-                        minute(date, regular.get(2).getEvent().getEventTime()));
+                lunch = interval(second(date, regular.get(1).getEvent().getEventTime()),
+                        second(date, regular.get(2).getEvent().getEventTime()));
             }
         }
 
-        boolean overlapsWork = worked.intersects(overtime);
         for (var segment : List.of(earlyArrival, lateArrival, worked, lunch, earlyDeparture, lateDeparture)) {
             segment.andNot(overtime);
         }
         worked.andNot(lunch);
-        int regularMinutes = worked.cardinality();
-        // Preserve the saved total for completed shifts, including rounding at punch time.
-        if (!overlapsWork && day.getWorkedMinutes() > 0 && "COMPLETED".equals(day.getStatus())) {
-            regularMinutes = day.getWorkedMinutes();
+        var ranges = new ArrayList<AttendanceMonthSummaryResponse.TimeRange>();
+        addTimeRanges(ranges, "earlyArrivalHours", earlyArrival);
+        addTimeRanges(ranges, "lateArrivalHours", lateArrival);
+        addTimeRanges(ranges, "regularHours", worked);
+        addTimeRanges(ranges, "breakHours", lunch);
+        addTimeRanges(ranges, "earlyDepartureHours", earlyDeparture);
+        addTimeRanges(ranges, "lateDepartureHours", lateDeparture);
+        addTimeRanges(ranges, "overtimeHours", overtime);
+
+        // An approved attendance correction may adjust regular or overtime totals without adding punches (attendance event records).
+        // Use the stored duration and leave the start time null when no punch pair is available.
+        // Used for updating attendance function
+        if (!hasRecordedWork && "COMPLETED".equals(day.getStatus()) && day.getWorkedMinutes() > 0) {
+            ranges.add(new AttendanceMonthSummaryResponse.TimeRange("regularHours", null, day.getWorkedMinutes() * 60));
         }
-        int overtimeMinutes = overtime.isEmpty() ? day.getOtMinutes() : overtime.cardinality();
-        return new AttendanceMonthSummaryResponse.Day(date, day.getStatus(), mode,
-                earlyArrival.cardinality() / 60d, lateArrival.cardinality() / 60d, regularMinutes / 60d,
-                lunch.cardinality() / 60d, earlyDeparture.cardinality() / 60d,
-                lateDeparture.cardinality() / 60d, overtimeMinutes / 60d);
+        if (overtime.isEmpty() && day.getOtMinutes() > 0) {
+            ranges.add(new AttendanceMonthSummaryResponse.TimeRange("overtimeHours", null, day.getOtMinutes() * 60));
+        }
+        return new AttendanceMonthSummaryResponse.Day(date, day.getStatus(), mode, ranges);
+    }
+
+    private void addTimeRanges(List<AttendanceMonthSummaryResponse.TimeRange> ranges,
+                               String category, BitSet seconds) {
+        int start = seconds.nextSetBit(0);
+        while (start >= 0) {
+            int end = seconds.nextClearBit(start);
+            ranges.add(new AttendanceMonthSummaryResponse.TimeRange(category, start, end - start));
+            start = seconds.nextSetBit(end);
+        }
     }
 
     // Pair adjacent planned punches only, so a missing checkout never spans the next shift.
-    private BitSet recordedMinutes(LocalDate date, List<WorkSchedule> slots) {
-        var minutes = new BitSet();
+    private BitSet recordedSeconds(LocalDate date, List<WorkSchedule> slots) {
+        var seconds = new BitSet();
         for (int i = 1; i < slots.size(); i++) {
             var in = slots.get(i - 1);
             var out = slots.get(i);
             if ("CHECK_IN".equals(in.getEventType()) && "CHECK_OUT".equals(out.getEventType())
                     && in.getEvent() != null && out.getEvent() != null) {
-                minutes.or(interval(minute(date, in.getEvent().getEventTime()),
-                        minute(date, out.getEvent().getEventTime())));
+                seconds.or(interval(second(date, in.getEvent().getEventTime()),
+                        second(date, out.getEvent().getEventTime())));
             }
         }
-        return minutes;
+        return seconds;
     }
 
-    private int minute(LocalDate date, OffsetDateTime time) {
-        long elapsed = Duration.between(date.atStartOfDay(ZONE).toInstant(), time.toInstant()).toMinutes();
-        return (int) Math.clamp(elapsed, 0, 1440);
+    // Prevent negative seconds for early arrivals and late departures, and clamp to 86,400 seconds in a day.
+    private int second(LocalDate date, OffsetDateTime time) {
+        long elapsed = Duration.between(date.atStartOfDay(ZONE).toInstant(), time.toInstant()).toSeconds();
+        return (int) Math.clamp(elapsed, 0, 86_400);
     }
 
     private BitSet interval(int start, int end) {
-        var minutes = new BitSet();
-        if (end > start) minutes.set(start, end);
-        return minutes;
+        var seconds = new BitSet();
+        if (end > start) seconds.set(start, end);
+        return seconds;
     }
 
     @Transactional

@@ -5,28 +5,13 @@ import { Button } from "@/components/ui/button"
 import { isAxiosError } from "@/lib/axios"
 import type { DaySummary } from "../api/use-attendance-month"
 import { attendanceDayOptions } from "../api/use-office-day"
+import { punchGrade } from "../attendance-colors"
 
 const clock = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Ho_Chi_Minh",
   hour: "2-digit",
   minute: "2-digit",
 })
-
-const grades = {
-  WAITING: "calendar.waiting",
-  ON_TIME: "onTime",
-  EARLY: "early",
-  LATE: "late",
-  MISSED: "missed",
-} as const
-
-const gradeColors = {
-  WAITING: "text-muted-foreground",
-  ON_TIME: "text-green-700 dark:text-green-400",
-  EARLY: "text-muted-foreground",
-  LATE: "text-orange-700 dark:text-orange-400",
-  MISSED: "text-destructive",
-} satisfies Record<keyof typeof grades, string>
 
 type DayDetailsProps = {
   userId: string
@@ -97,23 +82,28 @@ export function AttendanceDayDetails({
             ))}
           </dl>
           <div className="grid grid-cols-2 gap-3">
-            {data.schedules.map((slot, index) => (
-              <div
-                key={slot.scheduledTime + index}
-                className="grid gap-1 border p-3 text-sm"
-              >
-                <span className="text-muted-foreground">
-                  {t(slot.eventType === "CHECK_IN" ? "entry" : "leave")} ·{" "}
-                  {clock.format(new Date(slot.scheduledTime))}
-                </span>
-                <div className={`grid gap-1 ${gradeColors[slot.status]}`}>
-                  <strong className="text-xl tabular-nums">
-                    {slot.event ? clock.format(new Date(slot.event.time)) : "—"}
-                  </strong>
-                  <span>{t(grades[slot.status])}</span>
+            {data.schedules.map((slot, index) => {
+              const grade = punchGrade(slot)
+              return (
+                <div
+                  key={slot.scheduledTime + index}
+                  className="grid gap-1 border p-3 text-sm"
+                >
+                  <span className="text-muted-foreground">
+                    {t(slot.eventType === "CHECK_IN" ? "entry" : "leave")} ·{" "}
+                    {clock.format(new Date(slot.scheduledTime))}
+                  </span>
+                  <div className="grid gap-1" style={{ color: grade.color }}>
+                    <strong className="text-xl tabular-nums">
+                      {slot.event
+                        ? clock.format(new Date(slot.event.time))
+                        : "—"}
+                    </strong>
+                    <span>{t(grade.label)}</span>
+                  </div>
                 </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
         </>
       ) : (

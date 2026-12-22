@@ -7,6 +7,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.List;
+import static org.hamcrest.Matchers.equalTo;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -71,8 +73,8 @@ class AttendanceMonthTests {
     }
 
     @ParameterizedTest
-    @CsvSource({ "06:45, 0.5", "07:00, 0.5", "07:15, 0.25", "07:30, 0", "07:45, 0" })
-    void splitsRecordedMinutesWithoutCountingLunchOrOvertimeTwice(String entry, double earlyHours) throws Exception {
+    @CsvSource({ "06:45, 1800", "07:00, 1800", "07:15, 900", "07:30, 0", "07:45, 0" })
+    void splitsRecordedMinutesWithoutCountingLunchOrOvertimeTwice(String entry, int earlySeconds) throws Exception {
         var day = jdbc.queryForObject("""
                 insert into work_days(user_id, work_date, project_id, shift_id, status)
                 select id, '2040-02-02', default_project_id, default_shift_id, 'COMPLETED'
@@ -87,13 +89,19 @@ class AttendanceMonthTests {
         mvc.perform(get(summary).header("Authorization", "Bearer " + tokens.generateToken(employee, "EMPLOYEE")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.days.length()").value(29))
-                .andExpect(jsonPath("$.days[0].regularHours").value(0))
+                .andExpect(jsonPath("$.days[0].regularHours").doesNotExist())
+                .andExpect(jsonPath("$.days[0].ranges").isEmpty())
                 .andExpect(jsonPath("$.days[1].workMode").value("OFFICE"))
-                .andExpect(jsonPath("$.days[1].earlyArrivalHours").value(earlyHours))
-                .andExpect(jsonPath("$.days[1].regularHours").value(8))
-                .andExpect(jsonPath("$.days[1].breakHours").value(1))
-                .andExpect(jsonPath("$.days[1].lateDepartureHours").value(0.5))
-                .andExpect(jsonPath("$.days[1].overtimeHours").value(1))
+                .andExpect(jsonPath("$.days[1].ranges[?(@.category == 'earlyArrivalHours')].durationSeconds")
+                        .value(equalTo(earlySeconds == 0 ? List.of() : List.of(earlySeconds))))
+                .andExpect(jsonPath("$.days[1].ranges[?(@.category == 'regularHours')].durationSeconds")
+                        .value(equalTo(List.of(14400, 14400))))
+                .andExpect(jsonPath("$.days[1].ranges[?(@.category == 'breakHours')].durationSeconds")
+                        .value(equalTo(List.of(3600))))
+                .andExpect(jsonPath("$.days[1].ranges[?(@.category == 'lateDepartureHours')].durationSeconds")
+                        .value(equalTo(List.of(1800))))
+                .andExpect(jsonPath("$.days[1].ranges[?(@.category == 'overtimeHours')].durationSeconds")
+                        .value(equalTo(List.of(3600))))
                 .andExpect(jsonPath("$.days[28].date").value("2040-02-29"));
 
     }
@@ -112,17 +120,46 @@ class AttendanceMonthTests {
         mvc.perform(get(url + "/summary").header("Authorization", token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.days[1].workMode").value("FIELD"))
-                .andExpect(jsonPath("$.days[1].regularHours").value(3.25))
-                .andExpect(jsonPath("$.days[1].earlyDepartureHours").value(0));
+                .andExpect(jsonPath("$.days[1].ranges[?(@.category == 'regularHours')].durationSeconds")
+                        .value(equalTo(List.of(11700))))
+                .andExpect(jsonPath("$.days[1].ranges[1].category").value("regularHours"))
+                .andExpect(jsonPath("$.days[1].ranges[1].startSecond").value(30600))
+                .andExpect(jsonPath("$.days[1].ranges[1].endMinute").doesNotExist())
+                .andExpect(jsonPath("$.days[1].ranges[?(@.category == 'earlyDepartureHours')]").isEmpty());
 
         punch(day, "FIELD", "CHECK_OUT", "17:00", "16:00");
         mvc.perform(get(url + "/summary").header("Authorization", token))
-                .andExpect(jsonPath("$.days[1].lateArrivalHours").value(0.5))
-                .andExpect(jsonPath("$.days[1].breakHours").value(1.25))
-                .andExpect(jsonPath("$.days[1].regularHours").value(6.25))
-                .andExpect(jsonPath("$.days[1].earlyDepartureHours").value(1));
+                .andExpect(jsonPath("$.days[1].ranges[?(@.category == 'lateArrivalHours')].durationSeconds")
+                        .value(equalTo(List.of(1800))))
+                .andExpect(jsonPath("$.days[1].ranges[?(@.category == 'breakHours')].durationSeconds")
+                        .value(equalTo(List.of(4500))))
+                .andExpect(jsonPath("$.days[1].ranges[?(@.category == 'regularHours')].durationSeconds")
+                        .value(equalTo(List.of(11700, 10800))))
+                .andExpect(jsonPath("$.days[1].ranges[?(@.category == 'earlyDepartureHours')].durationSeconds")
+                        .value(equalTo(List.of(3600))));
         mvc.perform(get(url + "/summary").header("Authorization", "Bearer " + tokens.generateToken(manager, "MANAGER")))
-                .andExpect(jsonPath("$.days[1].regularHours").value(0));
+                .andExpect(jsonPath("$.days[1].ranges[?(@.category == 'regularHours')]").isEmpty());
+    }
+
+    @Test
+    void preservesSecondsAndReturnsUnlocatedTotalsOnlyWithoutPunches() throws Exception {
+        UUID day = jdbc.queryForObject("""
+                insert into work_days(user_id, work_date, project_id, shift_id, status, worked_minutes)
+                select id, '2040-02-02', default_project_id, default_shift_id, 'COMPLETED', 59
+                from users where id = ? returning id
+                """, UUID.class, employee);
+        String token = "Bearer " + tokens.generateToken(employee, "EMPLOYEE");
+        mvc.perform(get(url + "/summary").header("Authorization", token))
+                .andExpect(jsonPath("$.days[1].ranges[0].startSecond").doesNotExist())
+                .andExpect(jsonPath("$.days[1].ranges[0].durationSeconds").value(3540));
+
+        punch(day, "OFFICE", "CHECK_IN", "08:00", "08:00:50");
+        punch(day, "OFFICE", "CHECK_OUT", "09:00", "09:00:10");
+        mvc.perform(get(url + "/summary").header("Authorization", token))
+                .andExpect(jsonPath("$.days[1].ranges.length()").value(3))
+                .andExpect(jsonPath("$.days[1].ranges[1].startSecond").value(28850))
+                .andExpect(jsonPath("$.days[1].ranges[1].durationSeconds").value(3550))
+                .andExpect(jsonPath("$.days[1].ranges[2].durationSeconds").value(10));
     }
 
     private void punch(UUID day, String mode, String type, String planned, String actual) {

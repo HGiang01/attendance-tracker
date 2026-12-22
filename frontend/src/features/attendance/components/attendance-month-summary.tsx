@@ -14,20 +14,20 @@ import {
   useAttendanceMonthSummary,
   type SummaryDay,
 } from "../api/use-attendance-month"
-
-const colors = {
-  earlyArrivalHours: "var(--color-emerald-500)",
-  lateArrivalHours: "var(--destructive)",
-  regularHours: "var(--sidebar-primary)",
-  breakHours: "var(--color-amber-400)",
-  earlyDepartureHours: "var(--color-orange-500)",
-  lateDepartureHours: "var(--color-violet-500)",
-  overtimeHours: "var(--color-cyan-500)",
-}
+import { attendanceColors as colors } from "../attendance-colors"
 const segments = Object.keys(colors) as (keyof typeof colors)[]
+const hourDomain: [number, number] = [4, 24]
 
-function duration(hours: number) {
-  const minutes = Math.round(hours * 60)
+function totalSeconds(day: SummaryDay, category: keyof typeof colors) {
+  return day.ranges.reduce(
+    (sum, range) =>
+      range.category === category ? sum + range.durationSeconds : sum,
+    0
+  )
+}
+
+function duration(seconds: number) {
+  const minutes = Math.floor(seconds / 60)
   return minutes % 60
     ? `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}`
     : `${minutes / 60}h`
@@ -101,10 +101,17 @@ function DailyStack({ days }: { days: SummaryDay[] }) {
   const totals = segments.map((key) => {
     const label = t(`summary.${key}`)
     config[key] = { label, color: colors[key] }
-    return { key, label, hours: days.reduce((sum, day) => sum + day[key], 0) }
+    return {
+      key,
+      label,
+      seconds: days.reduce((sum, day) => sum + totalSeconds(day, key), 0),
+    }
   })
   const worked = days.reduce(
-    (sum, day) => sum + day.regularHours + day.overtimeHours,
+    (sum, day) =>
+      sum +
+      totalSeconds(day, "regularHours") +
+      totalSeconds(day, "overtimeHours"),
     0
   )
   const modes = [
@@ -118,7 +125,7 @@ function DailyStack({ days }: { days: SummaryDay[] }) {
         <span className="text-muted-foreground">{t("summary.worked")}</span>
       </div>
       <dl className="grid grid-cols-2 gap-3 border-y py-4 sm:grid-cols-4 lg:grid-cols-7">
-        {totals.map(({ key, label, hours }) => (
+        {totals.map(({ key, label, seconds }) => (
           <div key={key}>
             <dt className="flex items-center gap-2 text-xs text-muted-foreground">
               <span
@@ -128,12 +135,12 @@ function DailyStack({ days }: { days: SummaryDay[] }) {
               {label}
             </dt>
             <dd className="mt-1 font-semibold tabular-nums">
-              {duration(hours)}
+              {duration(seconds)}
             </dd>
           </div>
         ))}
       </dl>
-      {!totals.some((item) => item.hours > 0) && (
+      {!totals.some((item) => item.seconds > 0) && (
         <p role="status">{t("summary.empty")}</p>
       )}
       <div
@@ -155,7 +162,10 @@ function DailyStack({ days }: { days: SummaryDay[] }) {
             <CartesianGrid vertical={false} />
             <YAxis
               width={40}
-              domain={[0, (max: number) => Math.max(8, Math.ceil(max))]}
+              domain={hourDomain}
+              ticks={[4, 8, 12, 16, 20, 24]}
+              interval={0}
+              allowDataOverflow
               tickFormatter={(value) => value + "h"}
               axisLine={false}
               tickLine={false}
@@ -201,7 +211,7 @@ function DailyStack({ days }: { days: SummaryDay[] }) {
                     </strong>
                     {totals.map(
                       ({ key, label }) =>
-                        day[key] > 0 && (
+                        totalSeconds(day, key) > 0 && (
                           <div key={key} className="flex items-center gap-2">
                             <span
                               className="size-2"
@@ -209,7 +219,7 @@ function DailyStack({ days }: { days: SummaryDay[] }) {
                             />
                             {label}
                             <strong className="ml-auto tabular-nums">
-                              {duration(day[key])}
+                              {duration(totalSeconds(day, key))}
                             </strong>
                           </div>
                         )
@@ -218,17 +228,36 @@ function DailyStack({ days }: { days: SummaryDay[] }) {
                 )
               }}
             />
-            {segments.map((key) => (
-              <Bar
-                key={key}
-                dataKey={key}
-                name={String(config[key].label)}
-                stackId="day"
-                fill={`var(--color-${key})`}
-                maxBarSize={22}
-                isAnimationActive={false}
-              />
-            ))}
+            <Bar
+              dataKey={() => hourDomain}
+              maxBarSize={22}
+              isAnimationActive={false}
+              shape={({ x, y, width, height, index }) => {
+                const [first, last] = hourDomain
+                const pixelsPerSecond = height / ((last - first) * 3600)
+                return (
+                  <g>
+                    {days[index].ranges.map(
+                      ({ category, startSecond, durationSeconds }) =>
+                        startSecond == null ? null : (
+                          <rect
+                            key={`${category}-${startSecond}`}
+                            x={x}
+                            y={
+                              y +
+                              (last * 3600 - startSecond - durationSeconds) *
+                                pixelsPerSecond
+                            }
+                            width={width}
+                            height={durationSeconds * pixelsPerSecond}
+                            fill={colors[category]}
+                          />
+                        )
+                    )}
+                  </g>
+                )
+              }}
+            />
           </BarChart>
         </ChartContainer>
       </div>

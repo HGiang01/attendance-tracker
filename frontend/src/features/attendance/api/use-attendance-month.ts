@@ -14,24 +14,50 @@ export type SummaryDay = {
   date: string
   status: DayStatus | null
   workMode: DaySummary["workMode"]
-  earlyArrivalHours: number
-  lateArrivalHours: number
-  regularHours: number
-  breakHours: number
-  earlyDepartureHours: number
-  lateDepartureHours: number
-  overtimeHours: number
+  ranges: {
+    category:
+      | "earlyArrivalHours"
+      | "lateArrivalHours"
+      | "regularHours"
+      | "breakHours"
+      | "earlyDepartureHours"
+      | "lateDepartureHours"
+      | "overtimeHours"
+    startSecond: number | null
+    durationSeconds: number
+  }[]
+}
+
+type SummaryRange = SummaryDay["ranges"][number]
+type MinuteRange = Pick<SummaryRange, "category"> & {
+  startMinute: number
+  endMinute: number
+}
+type SummaryResponseDay = Omit<SummaryDay, "ranges"> & {
+  ranges: (SummaryRange | MinuteRange)[]
+}
+
+function toSeconds(range: SummaryRange | MinuteRange): SummaryRange {
+  if ("durationSeconds" in range) return range
+  return {
+    category: range.category,
+    startSecond: range.startMinute * 60,
+    durationSeconds: (range.endMinute - range.startMinute) * 60,
+  }
 }
 
 export function useAttendanceMonthSummary(userId: string, month: string) {
   return useQuery({
     queryKey: ["attendance", userId, "summary", month],
     queryFn: async ({ signal }) => {
-      const { data } = await api.get<{ days: SummaryDay[] }>(
+      const { data } = await api.get<{ days: SummaryResponseDay[] }>(
         `/attendance/me/months/${month}/summary`,
         { signal }
       )
-      return data.days
+      return data.days.map((day) => ({
+        ...day,
+        ranges: day.ranges.map(toSeconds),
+      }))
     },
     retry: false,
     gcTime: 0,

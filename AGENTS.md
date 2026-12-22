@@ -1,5 +1,7 @@
 # Repository Guidelines
 
+- When showing attendance on the main, daily and monthly views, share punch labels and colors. Use orange for late arrivals, yellow for early departures, gray for lunch and reserve red for MISSED.
+- When returning monthly attendance summaries, calculate durations in the backend and return each interval once instead of duplicating it in per-category hour fields.
 ## Project Structure
 
 The root `README.md` identifies the attendance-tracker project. The repository is at its initial commit, with no application source, tests, or assets yet. When introducing an application, follow the conventions of the chosen framework and document where contributors can find the entry point, tests, and any static assets.

@@ -12,7 +12,8 @@ import {
   LoaderCircle,
 } from "lucide-react"
 import { officeStatus } from "../office-status"
-import { shiftPhase, type Timing } from "../shift-phase"
+import { attendanceColors, timingGrade } from "../attendance-colors"
+import { shiftPhase } from "../shift-phase"
 import { OfficeBuilding } from "./office-building"
 import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/sonner"
@@ -28,7 +29,9 @@ import {
 } from "../location"
 
 const accuracyLimit = Number(import.meta.env.VITE_COMPANY_GPS_ACCURACY)
-const punchWindowMinutes = Number(import.meta.env.VITE_PUNCH_WINDOW_MINUTES ?? 30)
+const punchWindowMinutes = Number(
+  import.meta.env.VITE_PUNCH_WINDOW_MINUTES ?? 30
+)
 const office = officeConfig(
   import.meta.env.VITE_COMPANY_LAT,
   import.meta.env.VITE_COMPANY_LNG,
@@ -40,13 +43,6 @@ const clock = new Intl.DateTimeFormat("en-GB", {
   timeZone,
   timeStyle: "medium",
 })
-const gradeColors: Record<Timing | "missed", string> = {
-  early: "bg-muted text-muted-foreground",
-  onTime: "bg-green-700 text-white",
-  late: "bg-orange-400 text-black",
-  missed: "bg-red-700 text-white",
-  overdue: "bg-red-700 text-white",
-}
 const card = "border bg-card p-4 text-card-foreground sm:p-6"
 const detailIcon = "size-6 shrink-0 text-sidebar-primary"
 
@@ -134,6 +130,18 @@ export function OfficeAttendance({ userId }: { userId: string }) {
     data.schedules.map((schedule) => schedule.status),
     punchWindowMinutes
   )
+  const grades = data.schedules.map((slot, index) =>
+    timingGrade(slot.eventType, phase.grades[index])
+  )
+  const activeGrade = timingGrade(
+    phase.label === "shiftEnd" || phase.label === "lunchStart"
+      ? "CHECK_OUT"
+      : "CHECK_IN",
+    phase.grade
+  )
+  const badgeColor =
+    activeGrade?.color ??
+    (phase.label === "onBreak" ? attendanceColors.breakHours : undefined)
   const mode =
     data.workMode === "FIELD"
       ? "field"
@@ -196,20 +204,21 @@ export function OfficeAttendance({ userId }: { userId: string }) {
               aria-expanded={showHistory}
               aria-controls="attendance-history"
               title={t("history")}
+              style={{ backgroundColor: badgeColor }}
               onClick={() => setShowHistory(!showHistory)}
               className={
                 "flex max-w-[54%] cursor-pointer items-center gap-1 rounded px-2 py-1.5 text-xs font-semibold " +
-                (phase.grade
-                  ? gradeColors[phase.grade]
-                  : "bg-muted text-muted-foreground")
+                (badgeColor ? "text-black" : "bg-muted text-muted-foreground")
               }
             >
               <span role="status" aria-live="polite">
                 {t(phase.label)}
-                {phase.grade && " · " + t(phase.grade)}
+                {activeGrade && " · " + t(activeGrade.label)}
               </span>
               <ChevronDown
-                className={"size-4 shrink-0 " + (showHistory ? "rotate-180" : "")}
+                className={
+                  "size-4 shrink-0 " + (showHistory ? "rotate-180" : "")
+                }
               />
             </button>
           </div>
@@ -230,9 +239,17 @@ export function OfficeAttendance({ userId }: { userId: string }) {
                     <span>
                       {index + 1}.{" "}
                       {t(eventType === "CHECK_IN" ? "entry" : "leave")}
-                      {phase.grades[index] && " · " + t(phase.grades[index]!)}
+                      {grades[index] && (
+                        <span style={{ color: grades[index].color }}>
+                          {" "}
+                          · {t(grades[index].label)}
+                        </span>
+                      )}
                     </span>
-                    <time className="font-mono">
+                    <time
+                      className="font-mono"
+                      style={{ color: grades[index]?.color }}
+                    >
                       {clock.format(new Date(event.time))}
                     </time>
                   </div>
@@ -249,7 +266,7 @@ export function OfficeAttendance({ userId }: { userId: string }) {
             </span>
             <ol aria-label={t("history")} className="flex gap-1.5 sm:gap-3">
               {punchTimes.map((punchTime, scheduleIndex) => {
-                const grade = phase.grades[scheduleIndex]
+                const grade = grades[scheduleIndex]
                 return (
                   <li
                     key={scheduleIndex}
@@ -258,7 +275,7 @@ export function OfficeAttendance({ userId }: { userId: string }) {
                         data.schedules[scheduleIndex].eventType === "CHECK_IN"
                           ? "entry"
                           : "leave"
-                      ) + (grade ? " · " + t(grade) : "")
+                      ) + (grade ? " · " + t(grade.label) : "")
                     }
                     aria-current={
                       activeScheduleIndex === scheduleIndex ? "step" : undefined
@@ -273,10 +290,11 @@ export function OfficeAttendance({ userId }: { userId: string }) {
                     }
                   >
                     <span
+                      style={{ backgroundColor: grade?.color }}
                       className={
                         "grid h-6 w-8 place-items-center rounded-sm border font-bold sm:h-7 sm:w-10 " +
                         (grade
-                          ? "border-transparent " + gradeColors[grade]
+                          ? "border-transparent text-black"
                           : punchTime
                             ? "bg-muted text-foreground"
                             : activeScheduleIndex === scheduleIndex
@@ -331,7 +349,7 @@ export function OfficeAttendance({ userId }: { userId: string }) {
             </div>
             {fix && current && (
               <>
-                <div className="flex items-start gap-3 font-medium leading-6">
+                <div className="flex items-start gap-3 leading-6 font-medium">
                   <MapPin className={detailIcon} />
                   <p className="wrap-anywhere">
                     {location.address ||
@@ -353,7 +371,7 @@ export function OfficeAttendance({ userId }: { userId: string }) {
                     <span
                       className={
                         "size-2 rounded-full " +
-                        (inside && accurate ? "bg-green-600" : "bg-destructive")
+                        (inside && accurate ? "bg-green-600" : "bg-orange-500")
                       }
                     />
                     {t(
@@ -384,7 +402,7 @@ export function OfficeAttendance({ userId }: { userId: string }) {
                 {!accurate && (
                   <p
                     role="status"
-                    className="text-xs font-medium text-destructive"
+                    className="text-xs font-medium text-orange-600 dark:text-orange-400"
                   >
                     {Number.isFinite(accuracyLimit) && accuracyLimit > 0
                       ? t("weakGps", { limit: accuracyLimit })
