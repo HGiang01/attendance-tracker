@@ -18,13 +18,7 @@ type Milestone = {
   scheduleIndex: number | null
 }
 
-function timing(delta: number, windowSeconds: number) {
-  if (delta < -windowSeconds) return "early"
-  if (delta <= 0) return "onTime"
-  return delta <= windowSeconds ? "late" : "overdue"
-}
-
-export type Timing = ReturnType<typeof timing>
+export type Timing = "early" | "late" | "dedicated" | "missed"
 
 // All times are Vietnam wall-clock times. A recorded punch keeps its original grade.
 export function shiftPhase(
@@ -66,30 +60,27 @@ export function shiftPhase(
       ? milestone.at
       : milestone.at - windowSeconds
 
-  const grades = punches.map<Timing | "missed" | null>((punch, index) => {
+  const grades = punches.map<Timing | null>((punch, index) => {
     const milestone = milestones.find((item) => item.scheduleIndex === index)
     if (!milestone) return null
-    if (mode === "OFFICE") {
-      if (statuses?.[index] === "ON_TIME") return "onTime" as const
-      if (statuses?.[index] === "EARLY") return "early" as const
-      if (statuses?.[index] === "LATE") return "late" as const
-      if (statuses?.[index] === "MISSED") return "missed" as const
+    switch (statuses?.[index]) {
+      case "EARLY":
+        return "early"
+      case "LATE":
+        return "late"
+      case "DEDICATED":
+        return "dedicated"
+      case "MISSED":
+        return "missed"
     }
+    if (!punch && now < opensAt(milestone)) return null
     const delta = (punch ? seconds(punch) : now) - milestone.at
-    if (mode === "OFFICE") {
-      if (milestone.label === "shiftStart") {
-        if (!punch && (delta < -2 * windowSeconds || now >= seconds(shift.end)))
-          return null
-        if (delta < -windowSeconds) return "early" as const
-        return delta <= 0 ? "onTime" as const : "late" as const
-      }
-      if (delta >= 0) {
-        return delta <= windowSeconds ? "onTime" as const : "late" as const
-      }
+    if (milestone.label === "shiftStart" || milestone.label === "lunchEnd") {
+      if (!punch && delta > windowSeconds) return "missed"
+      return delta <= 0 ? "early" : "late"
     }
-    return !punch && now < opensAt(milestone)
-      ? null
-      : timing(delta, windowSeconds)
+    if (delta < 0) return "early"
+    return delta <= windowSeconds ? "dedicated" : "late"
   })
 
   const activeMilestone = milestones.findLast((item) => now >= opensAt(item))

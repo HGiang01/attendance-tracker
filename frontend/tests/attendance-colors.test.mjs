@@ -9,7 +9,8 @@ import {
 test("live and saved punches use the monthly labels and colors", () => {
   for (const [eventType, timing, category, color] of [
     ["CHECK_IN", "late", "lateArrivalHours", "orange-500"],
-    ["CHECK_IN", "early", "earlyArrivalHours", "emerald-500"],
+    ["CHECK_IN", "early", "earlyArrivalHours", "cyan-500"],
+    ["CHECK_OUT", "dedicated", "dedicatedHours", "pink-400"],
     ["CHECK_OUT", "early", "earlyDepartureHours", "yellow-400"],
     ["CHECK_OUT", "late", "lateDepartureHours", "violet-500"],
   ]) {
@@ -20,12 +21,12 @@ test("live and saved punches use the monthly labels and colors", () => {
     assert.equal(saved.color, "var(--color-" + color + ")")
   }
   assert.equal(attendanceColors.breakHours, "var(--color-gray-400)")
+  assert.equal(attendanceColors.overtimeHours, "var(--color-emerald-500)")
 })
 
 test("only missed punches use red", () => {
   for (const type of ["CHECK_IN", "CHECK_OUT"]) {
     assert.equal(timingGrade(type, "missed").color, "var(--destructive)")
-    assert.deepEqual(timingGrade(type, "overdue"), timingGrade(type, "late"))
     assert.equal(timingGrade(type, null), null)
   }
 })

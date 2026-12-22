@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 import { api } from "@/lib/axios"
 import type { DayStatus } from "./use-office-day"
-import type { WorkMode } from "../office-status"
+import type { Schedule, WorkMode } from "../office-status"
 
 export type DaySummary = {
   date: string
@@ -13,6 +13,8 @@ export type DaySummary = {
 export type SummaryDay = {
   date: string
   status: DayStatus | null
+  checkInStatus: Schedule["status"] | null
+  checkOutStatus: Schedule["status"] | null
   workMode: DaySummary["workMode"]
   ranges: {
     category:
@@ -21,11 +23,19 @@ export type SummaryDay = {
       | "regularHours"
       | "breakHours"
       | "earlyDepartureHours"
+      | "dedicatedHours"
       | "lateDepartureHours"
       | "overtimeHours"
     startSecond: number | null
     durationSeconds: number
   }[]
+}
+
+export type MonthSummary = {
+  completedDays: number
+  incompleteDays: number
+  leaveDays: number
+  days: SummaryDay[]
 }
 
 type SummaryRange = SummaryDay["ranges"][number]
@@ -50,14 +60,16 @@ export function useAttendanceMonthSummary(userId: string, month: string) {
   return useQuery({
     queryKey: ["attendance", userId, "summary", month],
     queryFn: async ({ signal }) => {
-      const { data } = await api.get<{ days: SummaryResponseDay[] }>(
-        `/attendance/me/months/${month}/summary`,
-        { signal }
-      )
-      return data.days.map((day) => ({
-        ...day,
-        ranges: day.ranges.map(toSeconds),
-      }))
+      const { data } = await api.get<
+        Omit<MonthSummary, "days"> & { days: SummaryResponseDay[] }
+      >(`/attendance/me/months/${month}/summary`, { signal })
+      return {
+        ...data,
+        days: data.days.map((day) => ({
+          ...day,
+          ranges: day.ranges.map(toSeconds),
+        })),
+      }
     },
     retry: false,
     gcTime: 0,

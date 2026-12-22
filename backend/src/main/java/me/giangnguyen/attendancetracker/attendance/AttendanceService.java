@@ -73,19 +73,28 @@ public class AttendanceService {
         var schedules = workScheduleRepository.findMonthlySchedules(userId, start, end).stream()
                 .collect(Collectors.groupingBy(slot -> slot.getWorkDay().getWorkDate()));
 
-        return new AttendanceMonthSummaryResponse(
-            // Ensure the days are in order and include all days of the month, even if there is no attendance data for that day.
-            start.datesUntil(end.plusDays(1))
+        int completedDays = 0;
+        int incompleteDays = 0;
+        int leaveDays = 0;
+        for (var day : days.values()) {
+            switch (day.getStatus()) {
+                case "COMPLETED" -> completedDays++;
+                case "INCOMPLETE" -> incompleteDays++;
+                case "LEAVE" -> leaveDays++;
+            }
+        }
+
+        var summaries = start.datesUntil(end.plusDays(1))
                 .map(date -> summarizeDay(date, days.get(date), schedules.getOrDefault(date, List.of())))
-                .toList()
-            );
+                .toList();
+        return new AttendanceMonthSummaryResponse(completedDays, incompleteDays, leaveDays, summaries);
     }
 
     // Each bit represents one local second. Remove overlaps before stacking the durations.
     private AttendanceMonthSummaryResponse.Day summarizeDay(LocalDate date, WorkDay day, List<WorkSchedule> slots) {
         if (day == null || "LEAVE".equals(day.getStatus())) {
             return new AttendanceMonthSummaryResponse.Day(date, day == null ? null : day.getStatus(),
-                    null, List.of());
+                    null, null, null, List.of());
         }
 
         var regular = slots.stream().filter(s -> !"OVERTIME".equals(s.getWorkMode())).toList();
@@ -96,7 +105,10 @@ public class AttendanceService {
         var earlyArrival = new BitSet();
         var lateArrival = new BitSet();
         var earlyDeparture = new BitSet();
-        var lateDeparture = new BitSet();
+        var afterShift = new BitSet();
+        Integer dedicatedStart = null;
+        String checkInStatus = null;
+        String checkOutStatus = null;
         var lunch = new BitSet();
         String mode = extra.isEmpty() ? null : "OVERTIME";
 
@@ -104,23 +116,22 @@ public class AttendanceService {
             var first = regular.getFirst();
             var last = regular.getLast();
             mode = first.getWorkMode();
+            checkInStatus = "CHECK_IN".equals(first.getEventType()) ? first.getStatus() : null;
+            checkOutStatus = "CHECK_OUT".equals(last.getEventType()) ? last.getStatus() : null;
             int start = second(date, first.getScheduledTime());
             int end = second(date, last.getScheduledTime());
             if ("CHECK_IN".equals(first.getEventType()) && first.getEvent() != null) {
                 int arrival = second(date, first.getEvent().getEventTime());
-                if ("OFFICE".equals(mode)) {
-                    int opensAt = second(date, first.getScheduledTime().minusMinutes(2L * punchWindowMinutes));
-                    int onTimeStart = second(date, first.getScheduledTime().minusMinutes(punchWindowMinutes));
-                    earlyArrival = interval(Math.max(arrival, opensAt), onTimeStart);
-                } else {
-                    earlyArrival = interval(arrival, start);
-                }
+                earlyArrival = interval(arrival, start);
                 lateArrival = interval(start, Math.min(arrival, end));
             }
             if ("CHECK_OUT".equals(last.getEventType()) && last.getEvent() != null) {
                 int departure = second(date, last.getEvent().getEventTime());
                 earlyDeparture = interval(Math.max(start, departure), end);
-                lateDeparture = interval(end, departure);
+                afterShift = interval(end, departure);
+                if ("DEDICATED".equals(checkOutStatus)) {
+                    dedicatedStart = end;
+                }
             }
             worked.and(interval(start, end));
             var shift = day.getShift();
@@ -141,7 +152,7 @@ public class AttendanceService {
             }
         }
 
-        for (var segment : List.of(earlyArrival, lateArrival, worked, lunch, earlyDeparture, lateDeparture)) {
+        for (var segment : List.of(earlyArrival, lateArrival, worked, lunch, earlyDeparture, afterShift)) {
             segment.andNot(overtime);
         }
         worked.andNot(lunch);
@@ -151,7 +162,13 @@ public class AttendanceService {
         addTimeRanges(ranges, "regularHours", worked);
         addTimeRanges(ranges, "breakHours", lunch);
         addTimeRanges(ranges, "earlyDepartureHours", earlyDeparture);
-        addTimeRanges(ranges, "lateDepartureHours", lateDeparture);
+        // Use the saved grade even if the configured punch window changes later.
+        if (dedicatedStart != null && afterShift.isEmpty()) {
+            // A checkout at shift end has a grade even when there are no extra seconds.
+            ranges.add(new AttendanceMonthSummaryResponse.TimeRange("dedicatedHours", dedicatedStart, 0));
+        } else {
+            addTimeRanges(ranges, dedicatedStart == null ? "lateDepartureHours" : "dedicatedHours", afterShift);
+        }
         addTimeRanges(ranges, "overtimeHours", overtime);
 
         // An approved attendance correction may adjust regular or overtime totals without adding punches (attendance event records).
@@ -163,7 +180,8 @@ public class AttendanceService {
         if (overtime.isEmpty() && day.getOtMinutes() > 0) {
             ranges.add(new AttendanceMonthSummaryResponse.TimeRange("overtimeHours", null, day.getOtMinutes() * 60));
         }
-        return new AttendanceMonthSummaryResponse.Day(date, day.getStatus(), mode, ranges);
+        return new AttendanceMonthSummaryResponse.Day(date, day.getStatus(), mode,
+                checkInStatus, checkOutStatus, ranges);
     }
 
     private void addTimeRanges(List<AttendanceMonthSummaryResponse.TimeRange> ranges,

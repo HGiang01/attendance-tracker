@@ -21,10 +21,18 @@
       const days = Array.from({length:new Date(year,number,0).getDate()}, (_, i) => ({
         date: month+"-"+String(i+1).padStart(2,"0"), status:"COMPLETED",
         workMode: i === 1 ? "FIELD" : "OFFICE",
-        regularHours: 7.5, breakHours: 1, earlyArrivalHours: i ? 0.25 : 0, lateArrivalHours: i ? 0 : 0.5,
-        earlyDepartureHours: i ? 0.5 : 0, lateDepartureHours: i ? 0 : 0.5, overtimeHours: 1
+        ranges: [
+          {category:"earlyArrivalHours", startSecond:27900, durationSeconds:900},
+          {category:"regularHours", startSecond:28800, durationSeconds:14400},
+          {category:"breakHours", startSecond:43200, durationSeconds:3600},
+          {category:"regularHours", startSecond:46800, durationSeconds:14400}
+        ]
       }))
-      return {status:200,config,headers:{},data:{days}}
+      days.at(-1).status = "LEAVE"
+      days.at(-1).ranges = []
+      days.at(-2).status = "INCOMPLETE"
+      days.at(-2).ranges = []
+      return {status:200,config,headers:{},data:{days,completedDays:days.length-2,incompleteDays:1,leaveDays:1}}
     }
     if (config.url.startsWith("/attendance/me/months/")) {
       const month = config.url.split("/").at(-1)
@@ -42,7 +50,7 @@
         date: config.url.split("/").at(-1), workMode: "OFFICE", workingDays: [1,2,3,4,5],
         shift: "Morning", start: "08:00", end: "17:00",
         schedules: ["08:00", "17:00"].map((time, index) => ({
-          scheduledTime: "2040-01-01T" + time + ":00+07:00", status: index ? "ON_TIME" : "LATE",
+          scheduledTime: "2040-01-01T" + time + ":00+07:00", status: index ? "DEDICATED" : "LATE",
           eventType: index ? "CHECK_OUT" : "CHECK_IN",
           event: { time: "2040-01-01T" + (index ? "17:15" : "08:30") + ":00+07:00" }
         }))
@@ -157,24 +165,18 @@
       const chart = document.querySelector('[data-slot="chart"]')
       if (!chart || summaries[0] !== months[0] || !/NN|FLD/.test(chart.textContent))
         throw Error("summary date or mode")
-      const bars = chart.querySelectorAll(".recharts-bar-rectangle path")
-      if (new Set([...bars].map(bar => getComputedStyle(bar).fill)).size !== 7)
-        throw Error("missing chart segments or colors")
-      const lunchBar = chart.querySelector('path[fill="var(--color-breakHours)"]')
-      probe.style.color = "var(--color-amber-400)"
-      chart.append(probe)
-      if (!lunchBar || getComputedStyle(lunchBar).fill !== getComputedStyle(probe).color)
-        throw Error("missing lunch color")
-      probe.remove()
-      const earlyBar = chart.querySelector('path[fill="var(--color-earlyArrivalHours)"]')
-      const earlyMarker = chart.closest('[data-slot="card"]').querySelector("dt span")
-      probe.style.color = "var(--color-emerald-500)"
-      chart.append(probe)
-      const emerald = getComputedStyle(probe).color
-      probe.remove()
-      if (!earlyBar || getComputedStyle(earlyBar).fill !== emerald ||
-          getComputedStyle(earlyMarker).backgroundColor !== emerald)
-        throw Error("early arrival chart color")
+      const summary = chart.closest('[data-slot="card"]')
+      const counts = [...summary.querySelectorAll("dl dd")].map(el => Number(el.textContent))
+      const [year, month] = summaries[0].split("-").map(Number)
+      if (counts.join() !== [new Date(year, month, 0).getDate()-2, 1, 1].join())
+        throw Error("monthly work day counts")
+      const markers = summary.querySelectorAll("ul li span")
+      if (markers.length !== 8 || summary.querySelector("ul dd")) throw Error("monthly legend")
+      for (const [index, color] of [[0,"cyan-500"], [3,"gray-400"]]) {
+        const bar = chart.querySelector('rect[fill="var(--color-'+color+')"]')
+        if (!bar || getComputedStyle(bar).fill !== getComputedStyle(markers[index]).backgroundColor)
+          throw Error("chart and legend colors differ")
+      }
       if (document.documentElement.scrollWidth > width) throw Error("chart overflow")
       chart.closest('[data-slot="card"]').querySelector('[data-slot="card-header"] button:last-of-type').click()
       await wait()

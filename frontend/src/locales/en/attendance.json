@@ -3,17 +3,20 @@
     "title": "Daily time breakdown",
     "previous": "Previous month",
     "next": "Next month",
-    "worked": "Regular hours and overtime",
+    "completedDays": "Completed days",
+    "incompleteDays": "Incomplete days",
+    "leaveDays": "Leave days",
     "earlyArrivalHours": "Early arrival",
     "lateArrivalHours": "Late arrival",
     "regularHours": "Regular hours",
     "breakHours": "Lunch break",
     "earlyDepartureHours": "Early departure",
+    "dedicatedHours": "Dedicated",
     "lateDepartureHours": "Late departure",
     "overtimeHours": "Overtime",
     "empty": "No recorded hours this month.",
     "error": "Could not load the monthly summary.",
-    "note": "Bars include work, lunch and differences from scheduled times. Only regular hours and overtime count toward total hours worked.",
+    "note": "Hover over or tap a bar to see the daily breakdown.",
     "noData": "No data"
   },
   "calendar": {
@@ -24,8 +27,9 @@
       "OVERTIME": "OT"
     },
     "status": {
-      "SCHEDULED": "Scheduled",
+      "PENDING": "Pending",
       "IN_PROGRESS": "In progress",
+      "INCOMPLETE": "Incomplete",
       "COMPLETED": "Completed",
       "LEAVE": "On leave"
     },
@@ -99,7 +103,5 @@
   "shiftEnd": "Shift end",
   "missed": "Missed",
   "early": "Early",
-  "onTime": "On time",
-  "late": "Late",
-  "overdue": "Over 30 min late"
+  "late": "Late"
 }

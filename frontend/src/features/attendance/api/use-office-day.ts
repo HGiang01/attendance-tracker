@@ -9,7 +9,12 @@ import type { Point } from "../location"
 import type { ShiftTimes } from "../shift-phase"
 import type { Schedule, WorkMode } from "../office-status"
 
-export type DayStatus = "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "LEAVE"
+export type DayStatus =
+  | "PENDING"
+  | "IN_PROGRESS"
+  | "INCOMPLETE"
+  | "COMPLETED"
+  | "LEAVE"
 
 type Day = ShiftTimes & {
   status: DayStatus

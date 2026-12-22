@@ -9,8 +9,9 @@ import { useAttendanceMonth } from "../api/use-attendance-month"
 import { AttendanceDayDetails } from "./attendance-day-details"
 
 const markers = {
-  SCHEDULED: "border border-current",
+  PENDING: "border border-current",
   IN_PROGRESS: "bg-sidebar-primary",
+  INCOMPLETE: "bg-violet-500",
   COMPLETED: "bg-emerald-500",
   LEAVE: "bg-amber-500",
 }

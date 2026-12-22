@@ -12,13 +12,16 @@ const entry = {
 }
 const exit = { ...entry, eventType: "CHECK_OUT", scheduledTime: time("17:00") }
 
-test("office check-in opens exactly two windows before shift start", () => {
+test("office check-in opens one window before shift start", () => {
   const plan = [{ ...entry, scheduledTime: time("07:00") }, exit]
-  const allowed = (at, minutes) => officeStatus(plan, new Date(time(at)), minutes).canRecord
-  assert.equal(allowed("05:59:59", 30), false)
-  assert.equal(allowed("06:00", 30), true)
-  assert.equal(allowed("06:39:59", 10), false)
-  assert.equal(allowed("06:40", 10), true)
+  const allowed = (at, minutes) =>
+    officeStatus(plan, new Date(time(at)), minutes).canRecord
+  assert.equal(allowed("06:29:59", 30), false)
+  assert.equal(allowed("06:30", 30), true)
+  assert.equal(allowed("06:49:59", 10), false)
+  assert.equal(allowed("06:50", 10), true)
+  assert.equal(allowed("07:10", 10), true)
+  assert.equal(allowed("07:10:01", 10), false)
 })
 
 test("office changes to checkout at shift end even without an entry", () => {
@@ -36,7 +39,7 @@ test("office changes to checkout at shift end even without an entry", () => {
 
 test("a saved entry cannot be punched twice before checkout", () => {
   const plan = [
-    { ...entry, status: "ON_TIME", event: { time: "2026-12-18T01:00:00Z" } },
+    { ...entry, status: "EARLY", event: { time: "2026-12-18T01:00:00Z" } },
     exit,
   ]
   const morning = officeStatus(plan, new Date(time("10:00")))

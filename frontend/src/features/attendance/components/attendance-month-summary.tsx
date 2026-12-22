@@ -1,6 +1,8 @@
-import { addMonths, format, parseISO, startOfMonth } from "date-fns"
-import { ChevronLeft, ChevronRight } from "lucide-react"
-import { useState } from "react"
+import { format, parseISO } from "date-fns"
+import {
+  AttendanceMonthPicker,
+  useAttendanceMonthSelection,
+} from "./attendance-month-picker"
 import { useTranslation } from "react-i18next"
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 import { Button } from "@/components/ui/button"
@@ -12,9 +14,10 @@ import {
 } from "@/components/ui/chart"
 import {
   useAttendanceMonthSummary,
+  type MonthSummary,
   type SummaryDay,
 } from "../api/use-attendance-month"
-import { attendanceColors as colors } from "../attendance-colors"
+import { attendanceColors as colors, punchGrade } from "../attendance-colors"
 const segments = Object.keys(colors) as (keyof typeof colors)[]
 const hourDomain: [number, number] = [4, 24]
 
@@ -34,16 +37,8 @@ function duration(seconds: number) {
 }
 
 export default function AttendanceMonthSummary({ userId }: { userId: string }) {
-  const { t, i18n } = useTranslation("attendance")
-  const [month, setMonth] = useState(() =>
-    startOfMonth(
-      parseISO(
-        new Intl.DateTimeFormat("sv-SE", {
-          timeZone: "Asia/Ho_Chi_Minh",
-        }).format(new Date())
-      )
-    )
-  )
+  const { t } = useTranslation("attendance")
+  const [month, setMonth] = useAttendanceMonthSelection()
   const query = useAttendanceMonthSummary(userId, format(month, "yyyy-MM"))
 
   return (
@@ -51,30 +46,7 @@ export default function AttendanceMonthSummary({ userId }: { userId: string }) {
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <CardTitle>{t("summary.title")}</CardTitle>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label={t("summary.previous")}
-              onClick={() => setMonth(addMonths(month, -1))}
-            >
-              <ChevronLeft />
-            </Button>
-            <strong className="min-w-28 text-center capitalize tabular-nums">
-              {month.toLocaleDateString(i18n.language, {
-                month: "long",
-                year: "numeric",
-              })}
-            </strong>
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label={t("summary.next")}
-              onClick={() => setMonth(addMonths(month, 1))}
-            >
-              <ChevronRight />
-            </Button>
-          </div>
+          <AttendanceMonthPicker month={month} onChange={setMonth} />
         </div>
       </CardHeader>
       <CardContent>
@@ -88,59 +60,63 @@ export default function AttendanceMonthSummary({ userId }: { userId: string }) {
             </Button>
           </div>
         ) : (
-          <DailyStack days={query.data} />
+          <DailyStack {...query.data} />
         )}
       </CardContent>
     </Card>
   )
 }
 
-function DailyStack({ days }: { days: SummaryDay[] }) {
+function DailyStack({
+  days,
+  completedDays,
+  incompleteDays,
+  leaveDays,
+}: MonthSummary) {
   const { t, i18n } = useTranslation("attendance")
   const config: ChartConfig = {}
-  const totals = segments.map((key) => {
+  const legend = segments.map((key) => {
     const label = t(`summary.${key}`)
     config[key] = { label, color: colors[key] }
-    return {
-      key,
-      label,
-      seconds: days.reduce((sum, day) => sum + totalSeconds(day, key), 0),
-    }
+    return { key, label }
   })
-  const worked = days.reduce(
-    (sum, day) =>
-      sum +
-      totalSeconds(day, "regularHours") +
-      totalSeconds(day, "overtimeHours"),
-    0
-  )
+  const counts = [
+    [t("summary.completedDays"), completedDays],
+    [t("summary.incompleteDays"), incompleteDays],
+    [t("summary.leaveDays"), leaveDays],
+  ] as const
   const modes = [
     ...new Set(days.map((day) => day.workMode).filter((mode) => mode !== null)),
   ]
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <div className="flex flex-wrap items-baseline gap-2">
-        <strong className="text-2xl tabular-nums">{duration(worked)}</strong>
-        <span className="text-muted-foreground">{t("summary.worked")}</span>
-      </div>
-      <dl className="grid grid-cols-2 gap-3 border-y py-4 sm:grid-cols-4 lg:grid-cols-7">
-        {totals.map(({ key, label, seconds }) => (
-          <div key={key}>
-            <dt className="flex items-center gap-2 text-xs text-muted-foreground">
-              <span
-                className="size-2.5 shrink-0"
-                style={{ backgroundColor: colors[key] }}
-              />
-              {label}
-            </dt>
-            <dd className="mt-1 font-semibold tabular-nums">
-              {duration(seconds)}
-            </dd>
+      <dl className="grid grid-cols-3 divide-x">
+        {counts.map(([label, count]) => (
+          <div
+            key={label}
+            className="flex flex-col-reverse justify-end gap-1 px-2 first:pl-0 sm:flex-row-reverse sm:items-baseline sm:gap-2 sm:px-5"
+          >
+            <dt className="text-sm text-muted-foreground">{label}</dt>
+            <dd className="text-2xl font-bold tabular-nums">{count}</dd>
           </div>
         ))}
       </dl>
-      {!totals.some((item) => item.seconds > 0) && (
+      <ul className="grid grid-cols-2 gap-3 border-y py-4 sm:grid-cols-4 lg:grid-cols-8">
+        {legend.map(({ key, label }) => (
+          <li
+            key={key}
+            className="flex items-center gap-2 text-xs text-muted-foreground"
+          >
+            <span
+              className="size-2.5 shrink-0"
+              style={{ backgroundColor: colors[key] }}
+            />
+            {label}
+          </li>
+        ))}
+      </ul>
+      {!days.some((day) => day.ranges.length > 0) && (
         <p role="status">{t("summary.empty")}</p>
       )}
       <div
@@ -209,9 +185,34 @@ function DailyStack({ days }: { days: SummaryDay[] }) {
                           ? t(`calendar.status.${day.status}`)
                           : t("summary.noData")}
                     </strong>
-                    {totals.map(
+                    {(["CHECK_IN", "CHECK_OUT"] as const).map((eventType) => {
+                      const entry = eventType === "CHECK_IN"
+                      const status = entry
+                        ? day.checkInStatus
+                        : day.checkOutStatus
+                      if (!status) return null
+                      const grade = punchGrade({ eventType, status })
+                      if (
+                        day.ranges.some(
+                          (range) => grade.label === `summary.${range.category}`
+                        )
+                      )
+                        return null
+                      return (
+                        <div
+                          key={eventType}
+                          className="flex justify-between gap-3"
+                        >
+                          {t(entry ? "entry" : "leave")}
+                          <span style={{ color: grade.color }}>
+                            {t(grade.label)}
+                          </span>
+                        </div>
+                      )
+                    })}
+                    {legend.map(
                       ({ key, label }) =>
-                        totalSeconds(day, key) > 0 && (
+                        day.ranges.some((range) => range.category === key) && (
                           <div key={key} className="flex items-center gap-2">
                             <span
                               className="size-2"

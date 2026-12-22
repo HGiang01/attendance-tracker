@@ -3,17 +3,20 @@
     "title": "Thời gian theo ngày",
     "previous": "Tháng trước",
     "next": "Tháng sau",
-    "worked": "Giờ trong ca và tăng ca",
+    "completedDays": "Ngày công",
+    "incompleteDays": "Ngày chưa đủ công",
+    "leaveDays": "Ngày nghỉ",
     "earlyArrivalHours": "Đến sớm",
     "lateArrivalHours": "Đi trễ",
     "regularHours": "Trong ca",
     "breakHours": "Nghỉ trưa",
     "earlyDepartureHours": "Về sớm",
+    "dedicatedHours": "Tận tâm",
     "lateDepartureHours": "Về trễ",
     "overtimeHours": "Tăng ca",
     "empty": "Tháng này chưa có giờ chấm công.",
     "error": "Không tải được tổng kết tháng.",
-    "note": "Mỗi cột gồm cả giờ làm, nghỉ trưa và thời gian chênh lệch so với ca. Chỉ giờ trong ca và tăng ca được cộng vào tổng giờ làm.",
+    "note": "Rê chuột hoặc chạm vào cột để xem thời lượng từng ngày.",
     "noData": "Chưa có dữ liệu"
   },
   "calendar": {
@@ -24,8 +27,9 @@
       "OVERTIME": "TC"
     },
     "status": {
-      "SCHEDULED": "Đã lên lịch",
+      "PENDING": "Chờ chấm công",
       "IN_PROGRESS": "Đang thực hiện",
+      "INCOMPLETE": "Chưa đủ công",
       "COMPLETED": "Hoàn thành",
       "LEAVE": "Nghỉ phép"
     },
@@ -99,7 +103,5 @@
   "shiftEnd": "Kết ca",
   "missed": "Bỏ lỡ",
   "early": "Sớm",
-  "onTime": "Đúng giờ",
-  "late": "Trễ",
-  "overdue": "Trễ > 30 phút"
+  "late": "Trễ"
 }

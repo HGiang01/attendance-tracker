@@ -11,11 +11,15 @@ export type Schedule = {
   workMode: WorkMode
   scheduledTime: string
   eventType: "CHECK_IN" | "CHECK_OUT"
-  status: "WAITING" | "ON_TIME" | "EARLY" | "LATE" | "MISSED"
+  status: "WAITING" | "DEDICATED" | "EARLY" | "LATE" | "MISSED"
   event: { time: string } | null
 }
 
-export function officeStatus(schedules: Schedule[], now: Date, windowMinutes = 30) {
+export function officeStatus(
+  schedules: Schedule[],
+  now: Date,
+  windowMinutes = 30
+) {
   const punchTimes = schedules.map(({ event }) =>
     event ? punchTime.format(new Date(event.time)) : null
   )
@@ -29,11 +33,13 @@ export function officeStatus(schedules: Schedule[], now: Date, windowMinutes = 3
         ? lastScheduleIndex
         : 0
       : schedules.findIndex((schedule) => schedule.status === "WAITING")
-  const entryOpen =
-    schedules[0]?.workMode !== "OFFICE" ||
-    now.getTime() >= Date.parse(schedules[0].scheduledTime) - 2 * windowMinutes * 60_000
+  const start = Date.parse(schedules[0]?.scheduledTime)
+  const withinEntryWindow =
+    Math.abs(now.getTime() - start) <= windowMinutes * 60_000
   const canRecord =
-    entryOpen &&
+    (schedules[0]?.workMode !== "OFFICE" ||
+      isCheckOutTime ||
+      withinEntryWindow) &&
     schedules[activeScheduleIndex]?.status === "WAITING" &&
     !schedules[activeScheduleIndex].event
   return { punchTimes, activeScheduleIndex, canRecord }

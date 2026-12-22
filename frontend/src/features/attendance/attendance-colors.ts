@@ -4,13 +4,14 @@ import type { Schedule } from "./office-status"
 import type { Timing } from "./shift-phase"
 
 export const attendanceColors = {
-  earlyArrivalHours: "var(--color-emerald-500)",
+  earlyArrivalHours: "var(--color-cyan-500)",
   lateArrivalHours: "var(--color-orange-500)",
   regularHours: "var(--sidebar-primary)",
   breakHours: "var(--color-gray-400)",
   earlyDepartureHours: "var(--color-yellow-400)",
+  dedicatedHours: "var(--color-pink-400)",
   lateDepartureHours: "var(--color-violet-500)",
-  overtimeHours: "var(--color-cyan-500)",
+  overtimeHours: "var(--color-emerald-500)",
 } satisfies Record<SummaryDay["ranges"][number]["category"], string>
 
 const punchCategories = {
@@ -20,7 +21,10 @@ const punchCategories = {
 
 const otherGrades = {
   WAITING: { label: "calendar.waiting", color: "var(--muted-foreground)" },
-  ON_TIME: { label: "onTime", color: "var(--color-green-500)" },
+  DEDICATED: {
+    label: "summary.dedicatedHours",
+    color: attendanceColors.dedicatedHours,
+  },
   MISSED: { label: "missed", color: "var(--destructive)" },
 } as const
 
@@ -41,14 +45,13 @@ export function punchGrade({
 const timingStatus = {
   early: "EARLY",
   late: "LATE",
-  overdue: "LATE",
-  onTime: "ON_TIME",
+  dedicated: "DEDICATED",
   missed: "MISSED",
 } as const
 
 export function timingGrade(
   eventType: Schedule["eventType"],
-  timing: Timing | "missed" | null
+  timing: Timing | null
 ) {
   return timing ? punchGrade({ eventType, status: timingStatus[timing] }) : null
 }
