@@ -70,6 +70,7 @@
   const desktop = matchMedia("(min-width: 64rem)").matches
   const cards = [...notifications.querySelectorAll(":scope > button")]
   const passed =
+    document.querySelector("header a[aria-label='DiG Trần Vương']")?.getAttribute("href") === "/" &&
     tilesAlign() &&
     first.offsetTop === second.offsetTop &&
     third.offsetTop === fourth.offsetTop &&

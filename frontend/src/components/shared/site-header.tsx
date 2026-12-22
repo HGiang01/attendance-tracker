@@ -16,7 +16,7 @@ export function SiteHeader({ subtitle }: SiteHeaderProps) {
     <header className="sticky top-0 z-20 grid grid-cols-[1fr_auto_1fr] items-center gap-1 border-b bg-background py-2 [&>button]:justify-self-end">
       {!subtitle && <HistoryNavigation />}
       <Link
-        to={subtitle ? "." : "/"}
+        to="/"
         aria-label="DiG Trần Vương"
         className="col-start-2 flex items-center gap-1"
       >
