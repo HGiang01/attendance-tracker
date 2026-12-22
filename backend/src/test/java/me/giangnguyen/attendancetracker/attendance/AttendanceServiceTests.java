@@ -64,6 +64,8 @@ class AttendanceServiceTests {
     @BeforeEach
     void setUp() {
         ReflectionTestUtils.setField(service, "punchWindowMinutes", 30);
+        ReflectionTestUtils.setField(service, "requiredWorkingMinutes", 480);
+        ReflectionTestUtils.setField(service, "graceWindowMinutes", 15);
         user.setId(id);
         user.setDefaultWorkMode("OFFICE");
         user.setIsAttendanceRequired(true);
@@ -116,7 +118,7 @@ class AttendanceServiceTests {
     @Test
     void initializesOnceWithoutPunching() {
         var day = service.getUserAttendanceByDate(id, date);
-        assertEquals("SCHEDULED", day.status());
+        assertEquals("PENDING", day.status());
         assertEquals(2, day.schedules().size());
         assertNull(day.schedules().getFirst().event());
         assertEquals(day, service.getUserAttendanceByDate(id, date));
@@ -128,9 +130,11 @@ class AttendanceServiceTests {
 
     @Test
     void recordsOncePerScheduleAndExcludesLunchAndOutsideHours() {
-        var entry = punchAt("07:55").schedules().getFirst();
+        var checkIn = punchAt("07:55");
+        assertEquals("IN_PROGRESS", checkIn.status());
+        var entry = checkIn.schedules().getFirst();
         assertEquals(BigDecimal.TEN, entry.event().latitude());
-        assertEquals("ON_TIME", entry.status());
+        assertEquals("EARLY", entry.status());
         assertThrows(InvalidWorkScheduleException.class, () -> punchAt("16:30"));
         assertThrows(InvalidWorkScheduleException.class, () -> punchAt("16:59:59"));
         var result = punchAt("17:10");
@@ -140,26 +144,65 @@ class AttendanceServiceTests {
         verify(attendanceEventRepository, times(2)).save(any());
     }
 
+    @ParameterizedTest
+    @CsvSource({"08:14, 466, COMPLETED", "08:15, 465, COMPLETED", "08:15:01, 464, INCOMPLETE"})
+    void appliesGraceOnlyToStatus(String entry, int minutes, String status) {
+        punchAt(entry);
+        var result = punchAt("17:25");
+        assertEquals(minutes, result.workedMinutes());
+        assertEquals(status, result.status());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"08:00, 480, COMPLETED", "08:20, 460, INCOMPLETE"})
+    void ignoresOvertimeWhenEvaluatingRegularPunches(String entry, int minutes, String status) {
+        punchAt(entry);
+        var day = workDayRepository.findByUserIdAndWorkDate(id, date).orElseThrow();
+        day.setOtMinutes((short) 90);
+        var slots = workScheduleRepository.findByWorkDayIdAndStatusNotOrderByScheduledTime(day.getId(), "CANCELLED");
+        for (String type : List.of("CHECK_IN", "CHECK_OUT")) {
+            var extra = new WorkSchedule();
+            extra.setWorkMode("OVERTIME");
+            extra.setEventType(type);
+            slots.add(extra);
+        }
+        var result = punchAt("17:00");
+        assertEquals(minutes, result.workedMinutes());
+        assertEquals(status, result.status());
+        assertEquals(90, day.getOtMinutes().intValue());
+        assertNull(slots.getLast().getEvent());
+    }
+
     @Test
-    void opensOfficeEntryTwoWindowsBeforeStart() {
-        assertThrows(InvalidWorkScheduleException.class, () -> punchAt("06:59:59"));
-        assertEquals("EARLY", punchAt("07:00").schedules().getFirst().status());
+    void honorsConfiguredRequiredMinutesAndGrace() {
+        ReflectionTestUtils.setField(service, "requiredWorkingMinutes", 470);
+        ReflectionTestUtils.setField(service, "graceWindowMinutes", 10);
+        punchAt("08:20");
+        var result = punchAt("17:00");
+        assertEquals(460, result.workedMinutes());
+        assertEquals("COMPLETED", result.status());
+    }
+
+    @Test
+    void opensOfficeEntryOneWindowBeforeStart() {
+        assertThrows(InvalidWorkScheduleException.class, () -> punchAt("07:29:59"));
+        assertEquals("EARLY", punchAt("07:30").schedules().getFirst().status());
         verify(attendanceEventRepository, times(1)).save(any());
     }
 
     @ParameterizedTest
     @CsvSource({
-            "07:29:59, EARLY", "07:30, ON_TIME", "08:00, ON_TIME",
-            "08:00:01, LATE", "08:30, LATE", "08:30:01, LATE", "16:59:59, LATE"
+            "07:30, EARLY", "08:00, EARLY",
+            "08:00:01, LATE", "08:30, LATE"
     })
-    void gradesOfficeEntryUntilCheckout(String time, String expectedStatus) {
+    void gradesOfficeEntryWithinWindow(String time, String expectedStatus) {
         var result = punchAt(time);
         assertEquals(expectedStatus, result.schedules().getFirst().status());
         assertEquals("WAITING", result.schedules().getLast().status());
     }
 
     @ParameterizedTest
-    @CsvSource({ "17:00, ON_TIME", "17:30, ON_TIME", "17:30:01, LATE", "23:59:59, LATE" })
+    @CsvSource({ "17:00, DEDICATED", "17:30, DEDICATED", "17:30:01, LATE", "23:59:59, LATE" })
     void gradesOfficeCheckoutUntilMidnight(String time, String expectedStatus) {
         punchAt("08:00");
         var result = punchAt(time);
@@ -172,17 +215,23 @@ class AttendanceServiceTests {
         var result = punchAt("17:00");
         assertEquals("MISSED", result.schedules().getFirst().status());
         assertNull(result.schedules().getFirst().event());
-        assertEquals("ON_TIME", result.schedules().getLast().status());
-        assertEquals("IN_PROGRESS", result.status());
+        assertEquals("DEDICATED", result.schedules().getLast().status());
+        assertEquals("INCOMPLETE", result.status());
     }
 
     @Test
-    void onlySubtractsOverlappingLunch() {
-        punchAt("12:30");
-        var result = punchAt("17:00");
-        assertEquals("COMPLETED", result.status());
-        assertEquals("LATE", result.schedules().getFirst().status());
-        assertEquals(240, result.workedMinutes());
+    void honorsCustomWindowForBothPunches() {
+        ReflectionTestUtils.setField(service, "punchWindowMinutes", 10);
+        assertThrows(InvalidWorkScheduleException.class, () -> punchAt("07:49:59"));
+        assertEquals("EARLY", punchAt("07:50").schedules().getFirst().status());
+        assertEquals("LATE", punchAt("17:10:01").schedules().getLast().status());
+    }
+
+    @Test
+    void rejectsEntryAfterDeadlineWithoutRecordingAnEvent() {
+        assertThrows(InvalidWorkScheduleException.class, () -> punchAt("08:30:01"));
+        assertThrows(InvalidWorkScheduleException.class, () -> punchAt("12:30"));
+        verify(attendanceEventRepository, never()).save(any());
     }
 
     @ParameterizedTest

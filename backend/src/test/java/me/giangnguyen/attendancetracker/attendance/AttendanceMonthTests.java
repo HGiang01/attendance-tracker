@@ -24,12 +24,14 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 import me.giangnguyen.attendancetracker.auth.token.TokenService;
+import me.giangnguyen.attendancetracker.attendance.schedule.WorkScheduleRepository;
 
 @SpringBootTest
 @Transactional
 class AttendanceMonthTests {
     @Autowired JdbcTemplate jdbc;
     @Autowired TokenService tokens;
+    @Autowired WorkScheduleRepository schedules;
     private MockMvc mvc;
     private final UUID manager = UUID.randomUUID();
     private final UUID employee = UUID.randomUUID();
@@ -57,6 +59,25 @@ class AttendanceMonthTests {
                             1_000_000_000_000L)), position, supervisor ? "MANAGER" : "EMPLOYEE",
                     supervisor ? null : manager, project, shift);
         }
+    }
+
+    @Test
+    void marksOnlyPastDaysWithMissingPunchesIncomplete() {
+        jdbc.update("""
+                insert into work_days(user_id, work_date, project_id, shift_id)
+                select id, dt, default_project_id, default_shift_id
+                from users cross join (values (date '2040-02-01'), (date '2040-02-02')) days(dt)
+                where id = ?
+                """, employee);
+        jdbc.update("""
+                insert into work_schedules(work_day_id, work_mode, event_type, scheduled_time)
+                select id, 'OFFICE', 'CHECK_OUT', (work_date + time '17:00') at time zone 'Asia/Ho_Chi_Minh'
+                from work_days where user_id = ?
+                """, employee);
+        jdbc.update("update work_days set status = 'IN_PROGRESS' where user_id = ? and work_date = '2040-02-01'", employee);
+        schedules.markMissedSchedulesBefore(java.time.LocalDate.of(2040, 2, 2));
+        assertEquals(List.of("INCOMPLETE", "PENDING"), jdbc.queryForList(
+                "select status from work_days where user_id = ? order by work_date", String.class, employee));
     }
 
     @Test
@@ -163,14 +184,19 @@ class AttendanceMonthTests {
     }
 
     private void punch(UUID day, String mode, String type, String planned, String actual) {
+        punch(day, mode, type, planned, actual, type.equals("CHECK_IN") ? "EARLY" : "DEDICATED");
+    }
+
+    private void punch(UUID day, String mode, String type, String planned, String actual, String grade) {
         jdbc.update("""
                 with slot as (
                     insert into work_schedules(work_day_id, work_mode, event_type, scheduled_time, status)
-                    values (?, ?, ?, cast(? as timestamptz), 'ON_TIME') returning id
+                    values (?, ?, ?, cast(? as timestamptz), ?) returning id
                 )
                 insert into attendance_events(work_schedule_id, event_time, latitude, longitude)
                 select id, cast(? as timestamptz), 10, 106 from slot
-                """, day, mode, type, "2040-02-02 " + planned + "+07", "2040-02-02 " + actual + "+07");
+                """, day, mode, type, "2040-02-02 " + planned + "+07",
+                grade, "2040-02-02 " + actual + "+07");
     }
 
     @Test
@@ -191,9 +217,9 @@ class AttendanceMonthTests {
         jdbc.update("""
                 insert into work_schedules(work_day_id, work_mode, event_type, scheduled_time, status)
                 values (?, 'OFFICE', 'CHECK_IN', '2040-02-29 06:00+07', 'CANCELLED'),
-                       (?, 'OVERTIME', 'CHECK_IN', '2040-02-29 07:00+07', 'ON_TIME'),
-                       (?, 'FIELD', 'CHECK_IN', '2040-02-29 08:00+07', 'ON_TIME'),
-                       (?, 'FIELD', 'CHECK_OUT', '2040-02-29 17:00+07', 'ON_TIME')
+                       (?, 'OVERTIME', 'CHECK_IN', '2040-02-29 07:00+07', 'WAITING'),
+                       (?, 'FIELD', 'CHECK_IN', '2040-02-29 08:00+07', 'WAITING'),
+                       (?, 'FIELD', 'CHECK_OUT', '2040-02-29 17:00+07', 'WAITING')
                 """, day, day, day, day);
         mvc.perform(get(url).param("userId", manager.toString()).header("Authorization", token))
                 .andExpect(status().isOk())

@@ -28,11 +28,28 @@ public interface WorkScheduleRepository extends JpaRepository<WorkSchedule, UUID
     @Transactional
     @Modifying
     @Query(value = """
-            UPDATE work_schedules s SET status = 'MISSED'
-            FROM work_days d
-            WHERE s.work_day_id = d.id AND d.work_date < :today AND d.status <> 'LEAVE'
-              AND s.status = 'WAITING'
-              AND NOT EXISTS (SELECT 1 FROM attendance_events e WHERE e.work_schedule_id = s.id)
+            WITH missed_schedules AS (
+                UPDATE work_schedules s
+                SET status = 'MISSED'
+                WHERE s.status = 'WAITING'
+                  AND EXISTS (
+                      SELECT 1
+                      FROM work_days d
+                      WHERE d.id = s.work_day_id
+                        AND d.work_date < :today
+                        AND d.status <> 'LEAVE'
+                  )
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM attendance_events e
+                      WHERE e.work_schedule_id = s.id
+                  )
+                RETURNING s.work_day_id
+            )
+            UPDATE work_days
+            SET status = 'INCOMPLETE'
+            WHERE status IN ('PENDING', 'IN_PROGRESS')
+              AND id IN (SELECT work_day_id FROM missed_schedules)
             """, nativeQuery = true)
-    int markMissedSchedulesBefore(@Param("today") LocalDate today);
+    void markMissedSchedulesBefore(@Param("today") LocalDate today);
 }

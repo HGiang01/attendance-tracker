@@ -59,7 +59,7 @@ public class WorkDay {
     private Short otMinutes = 0;
 
     @Column(name = "status", nullable = false, length = Integer.MAX_VALUE)
-    private String status = "SCHEDULED";
+    private String status = "PENDING";
 
     @Generated
     @ColumnDefault("now()")

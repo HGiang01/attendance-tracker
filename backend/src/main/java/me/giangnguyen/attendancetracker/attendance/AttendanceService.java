@@ -48,6 +48,12 @@ public class AttendanceService {
     @Value("${app.attendance.punch-window-minutes}")
     private int punchWindowMinutes;
 
+    @Value("${app.attendance.required-working-minutes}")
+    private int requiredWorkingMinutes;
+
+    @Value("${app.attendance.grace-window-minutes}")
+    private int graceWindowMinutes;
+
     @Transactional(readOnly = true)
     @PreAuthorize("isAuthenticated() and #userId == principal")
     public AttendanceMonthResponse getUserAttendanceByMonth(UUID userId, YearMonth month) {
@@ -221,7 +227,8 @@ public class AttendanceService {
 
     AttendanceResponse recordAttendanceAt(User user, AttendanceOfficeRequest request, OffsetDateTime punchTime) {
         var plan = getOrCreateAttendancePlan(user, punchTime.toLocalDate());
-        var currentSchedule = resolveOfficeSchedule(plan.schedules(), punchTime);
+        var regular = regularSchedules(plan);
+        var currentSchedule = resolveOfficeSchedule(regular, punchTime);
         if (!"WAITING".equals(currentSchedule.getStatus()) || currentSchedule.getEvent() != null) {
             throw new InvalidWorkScheduleException();
         }
@@ -234,11 +241,7 @@ public class AttendanceService {
         currentSchedule.setEvent(attendanceEventRepository.save(event));
 
         currentSchedule.setStatus(determinePunchStatus(currentSchedule, punchTime));
-        boolean completed = plan.schedules().stream().allMatch(schedule -> schedule.getEvent() != null);
-        plan.workDay().setStatus(completed ? "COMPLETED" : "IN_PROGRESS");
-        if ("CHECK_OUT".equals(currentSchedule.getEventType())) {
-            finalizeOfficeDay(plan);
-        }
+        updateWorkDayAfterPunch(plan.workDay(), regular);
         return toAttendanceResponse(plan);
     }
 
@@ -290,7 +293,6 @@ public class AttendanceService {
 
         var schedules = new ArrayList<WorkSchedule>();
         schedules.add(createWorkSchedule(workDay, workMode, "CHECK_IN", shift.getStartTime()));
-        schedules.add(createWorkSchedule(workDay, workMode, "CHECK_OUT", shift.getEndTime()));
 
         // Add break schedules for FIELD work mode (4 times a day for attendance tracking)
         if ("FIELD".equals(workMode)) {
@@ -298,6 +300,7 @@ public class AttendanceService {
             schedules.add(createWorkSchedule(workDay, workMode, "CHECK_IN", shift.getBreakEndTime()));
         }
 
+        schedules.add(createWorkSchedule(workDay, workMode, "CHECK_OUT", shift.getEndTime()));
         workDayRepository.save(workDay);
         workScheduleRepository.saveAll(schedules);
         return new AttendancePlan(workDay, schedules);
@@ -323,82 +326,85 @@ public class AttendanceService {
             throw new InvalidWorkScheduleException();
         }
 
-        var opensAt = schedules.getFirst().getScheduledTime().minusMinutes(2L * punchWindowMinutes);
-        if (now.isBefore(opensAt)) {
+        var checkOut = schedules.getLast();
+        if (!now.isBefore(checkOut.getScheduledTime())) {
+            return checkOut;
+        }
+        var checkIn = schedules.getFirst();
+        var start = checkIn.getScheduledTime();
+        if (now.isBefore(start.minusMinutes(punchWindowMinutes))
+                || now.isAfter(start.plusMinutes(punchWindowMinutes))) {
             throw new InvalidWorkScheduleException();
         }
-
-        var checkOutSchedule = schedules.getLast();
-        return now.isBefore(checkOutSchedule.getScheduledTime()) ? schedules.getFirst() : checkOutSchedule;
+        return checkIn;
     }
 
     private String determinePunchStatus(WorkSchedule schedule, OffsetDateTime punchTime) {
         var scheduledTime = schedule.getScheduledTime();
-
         if ("CHECK_OUT".equals(schedule.getEventType())) {
-            return determineCheckOutStatus(scheduledTime, punchTime);
+            return punchTime.isAfter(scheduledTime.plusMinutes(punchWindowMinutes)) ? "LATE" : "DEDICATED";
         }
-
-        // CHECK_IN
-        return determineCheckInStatus(scheduledTime, punchTime);
+        return punchTime.isAfter(scheduledTime) ? "LATE" : "EARLY";
     }
 
-    private String determineCheckInStatus(OffsetDateTime scheduledTime, OffsetDateTime punchTime) {
-        var onTimeStart = scheduledTime.minusMinutes(punchWindowMinutes);
-
-        if (punchTime.isBefore(onTimeStart)) {
-            return "EARLY";
-        }
-
-        return punchTime.isAfter(scheduledTime) ? "LATE" : "ON_TIME";
+    private List<WorkSchedule> regularSchedules(AttendancePlan plan) {
+        return plan.schedules().stream().filter(slot -> !"OVERTIME".equals(slot.getWorkMode())).toList();
     }
 
-    private String determineCheckOutStatus(OffsetDateTime scheduledTime, OffsetDateTime punchTime) {
-        var onTimeDeadline = scheduledTime.plusMinutes(punchWindowMinutes);
-
-        if (punchTime.isAfter(onTimeDeadline)) {
-            return "LATE";
-        }
-
-        return "ON_TIME";
-    }
-
-    private void finalizeOfficeDay(AttendancePlan plan) {
-        var workDay = plan.workDay();
-        var checkInSchedule = plan.schedules().getFirst();
-        var checkOutSchedule = plan.schedules().getLast();
-        if (checkInSchedule.getEvent() == null) {
-            checkInSchedule.setStatus("MISSED");
+    private void updateWorkDayAfterPunch(WorkDay workDay, List<WorkSchedule> regular) {
+        if (regular.getLast().getEvent() == null) {
+            workDay.setStatus("IN_PROGRESS");
             return;
         }
 
-        var workStart = checkInSchedule.getEvent().getEventTime().toInstant();
-        var workEnd = checkOutSchedule.getEvent().getEventTime().toInstant();
-        var scheduledStart = checkInSchedule.getScheduledTime().toInstant();
-        var scheduledEnd = checkOutSchedule.getScheduledTime().toInstant();
-        if (workStart.isBefore(scheduledStart))
-            workStart = scheduledStart;
-        if (workEnd.isAfter(scheduledEnd))
-            workEnd = scheduledEnd;
-
-        var workedDuration = Duration.between(workStart, workEnd);
-        var shift = workDay.getShift();
-        if (shift.getBreakStartTime() != null && shift.getBreakEndTime() != null) {
-            var breakStart = workDay.getWorkDate().atTime(shift.getBreakStartTime()).atZone(ZONE).toInstant();
-            var breakEnd = workDay.getWorkDate().atTime(shift.getBreakEndTime()).atZone(ZONE).toInstant();
-            var breakOverlap = Duration.between(
-                    workStart.isAfter(breakStart) ? workStart : breakStart,
-                    workEnd.isBefore(breakEnd) ? workEnd : breakEnd);
-            if (breakOverlap.isPositive())
-                workedDuration = workedDuration.minus(breakOverlap);
+        var missing = regular.stream().filter(slot -> slot.getEvent() == null).toList();
+        if (!missing.isEmpty()) {
+            missing.forEach(slot -> slot.setStatus("MISSED"));
+            workDay.setStatus("INCOMPLETE");
+            return;
         }
-        workDay.setWorkedMinutes((short) Math.max(0, workedDuration.toMinutes()));
+
+        int workedMinutes = calculateWorkedMinutes(workDay, regular);
+        workDay.setWorkedMinutes((short) workedMinutes);
+        workDay.setStatus(meetsRequiredMinutes(workedMinutes)
+                ? "COMPLETED" : "INCOMPLETE");
+    }
+
+    private boolean meetsRequiredMinutes(int workedMinutes) {
+        return workedMinutes + graceWindowMinutes >= requiredWorkingMinutes;
+    }
+
+    private int calculateWorkedMinutes(WorkDay workDay, List<WorkSchedule> regular) {
+        var scheduledStart = regular.getFirst().getScheduledTime().toInstant();
+        var scheduledEnd = regular.getLast().getScheduledTime().toInstant();
+        var workedDuration = Duration.ZERO;
+        for (int i = 1; i < regular.size(); i += 2) {
+            var workStart = regular.get(i - 1).getEvent().getEventTime().toInstant();
+            var workEnd = regular.get(i).getEvent().getEventTime().toInstant();
+            if (workStart.isBefore(scheduledStart)) workStart = scheduledStart;
+            if (workEnd.isAfter(scheduledEnd)) workEnd = scheduledEnd;
+            if (!workEnd.isAfter(workStart)) continue;
+            workedDuration = workedDuration.plus(Duration.between(workStart, workEnd));
+
+            // Multiple punch pairs already exclude the actual break.
+            var shift = workDay.getShift();
+            if (regular.size() == 2 && shift.getBreakStartTime() != null && shift.getBreakEndTime() != null) {
+                var breakStart = workDay.getWorkDate().atTime(shift.getBreakStartTime()).atZone(ZONE).toInstant();
+                var breakEnd = workDay.getWorkDate().atTime(shift.getBreakEndTime()).atZone(ZONE).toInstant();
+                var breakOverlap = Duration.between(
+                        workStart.isAfter(breakStart) ? workStart : breakStart,
+                        workEnd.isBefore(breakEnd) ? workEnd : breakEnd);
+                if (breakOverlap.isPositive()) workedDuration = workedDuration.minus(breakOverlap);
+            }
+        }
+        return (int) workedDuration.toMinutes();
     }
 
     private AttendanceResponse toAttendanceResponse(AttendancePlan plan) {
         var workDay = plan.workDay();
         var shift = workDay.getShift();
-        var scheduleResponses = plan.schedules().stream().map(schedule -> {
+        var regular = regularSchedules(plan);
+        var scheduleResponses = (regular.isEmpty() ? plan.schedules() : regular).stream().map(schedule -> {
             var event = schedule.getEvent();
             var eventResponse = event == null ? null
                     : new AttendanceResponse.EventResponse(
