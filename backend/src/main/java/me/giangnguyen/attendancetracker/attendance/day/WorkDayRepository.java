@@ -3,9 +3,11 @@ package me.giangnguyen.attendancetracker.attendance.day;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.NativeQuery;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import me.giangnguyen.attendancetracker.attendance.dto.AttendanceMonthResponse;
+import me.giangnguyen.attendancetracker.attendance.dto.AttendanceMonthTotalsResponse;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -13,6 +15,31 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface WorkDayRepository extends JpaRepository<WorkDay, UUID> {
+    @Query("""
+            select distinct p.id, p.name from WorkDay d join d.project p
+            where d.user.position.level in (0, 1) and d.workDate between :start and :end
+            order by p.name, p.id
+            """)
+    List<AttendanceMonthTotalsResponse.ProjectOption> findAttendanceProjectsByMonth(
+            @Param("start") LocalDate start, @Param("end") LocalDate end);
+
+    @Query("""
+            select distinct u.id, u.fullName from WorkDay d join d.user u
+            where u.position.level in (0, 1) and d.workDate between :start and :end
+              and d.status <> 'LEAVE'
+            order by u.fullName, u.id
+            """)
+    List<AttendanceMonthTotalsResponse.UserOption> findAttendanceUsersByMonth(
+            @Param("start") LocalDate start, @Param("end") LocalDate end);
+
+    @Query("""
+            select d from WorkDay d
+            where d.user.position.level in (0, 1) and d.workDate between :start and :end
+              and d.status <> 'LEAVE'
+            """)
+    List<WorkDay> findWorkDaysForAllUsersByMonth(
+            @Param("start") LocalDate start, @Param("end") LocalDate end);
+
     @EntityGraph(attributePaths = "shift")
     List<WorkDay> findByUserIdAndWorkDateBetween(UUID userId, LocalDate start, LocalDate end);
 

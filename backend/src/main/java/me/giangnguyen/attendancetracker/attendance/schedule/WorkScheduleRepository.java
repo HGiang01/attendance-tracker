@@ -15,6 +15,16 @@ public interface WorkScheduleRepository extends JpaRepository<WorkSchedule, UUID
     @Query("""
             select s from WorkSchedule s
             join fetch s.workDay d left join fetch s.event
+            where d.user.position.level in (0, 1) and d.workDate between :start and :end
+              and s.workMode = 'OVERTIME' and s.status <> 'CANCELLED' and d.status <> 'LEAVE'
+            order by d.id, s.scheduledTime, s.id
+            """)
+    List<WorkSchedule> findOvertimeSchedulesForAllUsersByMonth(
+            @Param("start") LocalDate start, @Param("end") LocalDate end);
+
+    @Query("""
+            select s from WorkSchedule s
+            join fetch s.workDay d left join fetch s.event
             where d.user.id = :userId and d.workDate between :start and :end
               and s.status <> 'CANCELLED' and d.status <> 'LEAVE'
             order by d.workDate, s.scheduledTime, s.id

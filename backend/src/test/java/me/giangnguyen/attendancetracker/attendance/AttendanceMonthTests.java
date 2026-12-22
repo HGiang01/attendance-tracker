@@ -107,6 +107,108 @@ class AttendanceMonthTests {
     }
 
     @Test
+    void managerOverviewOmitsZeroHoursButKeepsPartialDaysAndOvertimeOnly() throws Exception {
+        String path = "/api/v1/attendance/months/2040-02";
+        String token = "Bearer " + tokens.generateToken(manager, "MANAGER");
+        jdbc.update("""
+                insert into work_days(user_id, work_date, project_id, shift_id, worked_minutes, ot_minutes)
+                select id, dt, default_project_id, default_shift_id, minutes, extra
+                from users cross join (values (date '2040-02-01', 0, 0),
+                    (date '2040-02-02', 120, 0), (date '2040-02-03', 0, 60)) days(dt, minutes, extra)
+                where id = ?
+                """, employee);
+        mvc.perform(get(path).header("Authorization", token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.users[?(@.id == '" + manager + "')]").isEmpty())
+                .andExpect(jsonPath("$.totals[?(@.userId == '" + manager + "')]").isEmpty());
+        for (int i = 1; i <= 3; i++) {
+            var result = mvc.perform(get(path).header("Authorization", token)
+                    .param("dates", "2040-02-0" + i).param("userId", employee.toString()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.users[?(@.id == '" + employee + "')]").isNotEmpty());
+            if (i == 1) {
+                result.andExpect(jsonPath("$.totals").isEmpty());
+            } else {
+                result.andExpect(jsonPath("$.totals[0].workDays").value(0))
+                        .andExpect(jsonPath("$.totals[0].overtimeHours").value(i == 3 ? 1.0 : 0.0));
+            }
+        }
+    }
+
+    @Test
+    void managersCountQualifyingDaysIndependentlyOfOvertime() throws Exception {
+        String path = "/api/v1/attendance/months/2040-02";
+        String token = "Bearer " + tokens.generateToken(manager, "MANAGER");
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mvc.perform(get(path).header("Authorization", "Bearer " + tokens.generateToken(employee, "EMPLOYEE")))
+                .andExpect(status().isForbidden());
+
+        UUID day = jdbc.queryForObject("""
+                insert into work_days(user_id, work_date, project_id, shift_id, status)
+                select id, '2040-02-02', default_project_id, default_shift_id, 'COMPLETED'
+                from users where id = ? returning id
+                """, UUID.class, employee);
+        punch(day, "OFFICE", "CHECK_IN", "08:00", "08:00");
+        punch(day, "OFFICE", "CHECK_OUT", "17:00", "17:00");
+        punch(day, "OVERTIME", "CHECK_IN", "17:00", "17:00");
+        punch(day, "OVERTIME", "CHECK_OUT", "18:30", "18:30");
+        jdbc.update("""
+                insert into work_days(user_id, work_date, project_id, shift_id, status, worked_minutes, ot_minutes)
+                select id, dt, default_project_id, default_shift_id, 'COMPLETED', minutes, extra
+                from users cross join (values
+                    (date '2040-02-27', 464, 60),
+                    (date '2040-02-28', 465, 0),
+                    (date '2040-02-29', 480, 0),
+                    (date '2040-03-01', 480, 60)
+                ) dates(dt, minutes, extra)
+                where id = ?
+                """, employee);
+        jdbc.update("""
+                insert into work_days(user_id, work_date, project_id, shift_id, status, worked_minutes, ot_minutes)
+                select id, '2040-02-01', default_project_id, default_shift_id, 'INCOMPLETE', 464, 90
+                from users where id = ?
+                """, manager);
+        String worker = "$.totals[?(@.userId == '" + employee + "')]";
+        String supervisor = "$.totals[?(@.userId == '" + manager + "')]";
+        mvc.perform(get(path).header("Authorization", token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.users[?(@.id == '" + employee + "')].fullName").value(equalTo(List.of("Test"))))
+                .andExpect(jsonPath(worker + ".workDays").value(equalTo(List.of(2))))
+                .andExpect(jsonPath(worker + ".overtimeHours").value(equalTo(List.of(2.5))))
+                .andExpect(jsonPath(supervisor + ".overtimeHours").value(equalTo(List.of(1.5))))
+                .andExpect(jsonPath(supervisor + ".workDays").value(equalTo(List.of(0))));
+
+        UUID project = jdbc.queryForObject("select default_project_id from users where id = ?", UUID.class, employee);
+        mvc.perform(get(path).header("Authorization", token)
+                        .param("projectId", project.toString()).param("userId", employee.toString())
+                        .param("dates", "2040-02-02", "2040-02-28", "2040-02-28"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totals.length()").value(1))
+                .andExpect(jsonPath("$.totals[0].workDays").value(1))
+                .andExpect(jsonPath("$.totals[0].overtimeHours").value(1.5))
+                .andExpect(jsonPath("$.projects[?(@.id == '" + project + "')].name").value(equalTo(List.of("Monthly " + employee))))
+                .andExpect(jsonPath("$.users[?(@.id == '" + manager + "')]").isNotEmpty());
+        mvc.perform(get(path).header("Authorization", token).param("userId", employee.toString())
+                        .param("from", "2040-02-27").param("to", "2040-02-29"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totals[0].workDays").value(2))
+                .andExpect(jsonPath("$.totals[0].overtimeHours").value(1.0));
+        mvc.perform(get(path).header("Authorization", token).param("dates", "2040-02-02")
+                        .param("projectId", UUID.randomUUID().toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totals").isEmpty());
+        mvc.perform(get(path).header("Authorization", token).param("dates", "2040-03-01"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get(path).header("Authorization", token).param("from", "2040-02-02").param("to", "2040-02-01"))
+                .andExpect(status().isBadRequest());
+
+        jdbc.update("update users set manager_id = null where id = ?", employee);
+        jdbc.update("update positions set level = 2 where id = (select position_id from users where id = ?)", manager);
+        mvc.perform(get(path).header("Authorization", token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(supervisor).isEmpty());
+    }
+
+    @Test
     void changingManagerLevelOnlyChangesAttendanceRequirement() {
         assertEquals(true, jdbc.queryForObject("select is_attendance_required from users where id = ?",
                 Boolean.class, manager));

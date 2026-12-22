@@ -1,5 +1,7 @@
 package me.giangnguyen.attendancetracker.attendance;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -14,7 +16,9 @@ import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.transaction.annotation.Transactional;
 
 import lombok.RequiredArgsConstructor;
@@ -25,6 +29,7 @@ import me.giangnguyen.attendancetracker.attendance.dto.AttendanceMonthSummaryRes
 import me.giangnguyen.attendancetracker.attendance.dto.AttendanceOfficeRequest;
 import me.giangnguyen.attendancetracker.attendance.dto.AttendancePlan;
 import me.giangnguyen.attendancetracker.attendance.dto.AttendanceResponse;
+import me.giangnguyen.attendancetracker.attendance.dto.AttendanceMonthTotalsResponse;
 import me.giangnguyen.attendancetracker.attendance.exception.AttendanceDayNotFoundException;
 import me.giangnguyen.attendancetracker.attendance.exception.InvalidWorkScheduleException;
 import me.giangnguyen.attendancetracker.attendance.exception.NonWorkingDayException;
@@ -53,6 +58,72 @@ public class AttendanceService {
 
     @Value("${app.attendance.grace-window-minutes}")
     private int graceWindowMinutes;
+
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('MANAGER')")
+    public AttendanceMonthTotalsResponse getAllUsersAttendanceByMonth(
+            YearMonth month, List<LocalDate> dates, LocalDate from, LocalDate to, UUID projectId, UUID userId) {
+        var selectedDates = resolveAttendanceDates(month, dates, from, to);
+        var start = month.atDay(1);
+        var end = month.atEndOfMonth();
+        var projects = workDayRepository.findAttendanceProjectsByMonth(start, end);
+        var days = workDayRepository.findWorkDaysForAllUsersByMonth(start, end).stream()
+                .collect(Collectors.groupingBy(day -> day.getUser().getId()));
+        var schedules = workScheduleRepository.findOvertimeSchedulesForAllUsersByMonth(start, end).stream()
+                .collect(Collectors.groupingBy(slot -> slot.getWorkDay().getId()));
+
+        var users = new ArrayList<AttendanceMonthTotalsResponse.UserOption>();
+        var totals = new ArrayList<AttendanceMonthTotalsResponse.Total>();
+        for (var user : workDayRepository.findAttendanceUsersByMonth(start, end)) {
+            boolean hasMonthlyHours = false;
+            boolean hasSelectedHours = false;
+            int workDays = 0;
+            int overtimeSeconds = 0;
+            for (var day : days.getOrDefault(user.id(), List.of())) {
+                var slots = schedules.getOrDefault(day.getId(), List.of());
+                var overtime = recordedSeconds(day.getWorkDate(), slots);
+                int extraSeconds = overtime.isEmpty() ? day.getOtMinutes() * 60 : overtime.cardinality();
+                if (day.getWorkedMinutes() == 0 && extraSeconds == 0) continue;
+
+                // Keep month-wide filter options independent of the selected chart rows.
+                hasMonthlyHours = true;
+                if (userId != null && !user.id().equals(userId)) continue;
+                if (projectId != null && !day.getProject().getId().equals(projectId)) continue;
+                if (!selectedDates.contains(day.getWorkDate())) continue;
+
+                hasSelectedHours = true;
+                if (meetsRequiredMinutes(day.getWorkedMinutes())) workDays++;
+                overtimeSeconds += extraSeconds;
+            }
+            if (hasMonthlyHours) users.add(user);
+            if (hasSelectedHours) {
+                totals.add(new AttendanceMonthTotalsResponse.Total(user.id(), workDays, secondsToHours(overtimeSeconds)));
+            }
+        }
+        return new AttendanceMonthTotalsResponse(projects, users, totals);
+    }
+
+    private List<LocalDate> resolveAttendanceDates(YearMonth month, List<LocalDate> dates, LocalDate from, LocalDate to) {
+        if (dates != null) {
+            if (dates.isEmpty() || from != null || to != null
+                    || dates.stream().anyMatch(date -> date == null || !YearMonth.from(date).equals(month))) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Select dates within the requested month");
+            }
+            return dates.stream().distinct().toList();
+        }
+        if (from == null && to == null) {
+            return month.atDay(1).datesUntil(month.atEndOfMonth().plusDays(1)).toList();
+        }
+        if (from == null || to == null || from.isAfter(to)
+                || !YearMonth.from(from).equals(month) || !YearMonth.from(to).equals(month)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid attendance date range");
+        }
+        return from.datesUntil(to.plusDays(1)).toList();
+    }
+
+    private BigDecimal secondsToHours(int seconds) {
+        return BigDecimal.valueOf(seconds).divide(BigDecimal.valueOf(3600), 6, RoundingMode.HALF_UP);
+    }
 
     @Transactional(readOnly = true)
     @PreAuthorize("isAuthenticated() and #userId == principal")
