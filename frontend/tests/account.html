@@ -83,7 +83,9 @@
       if (header.offsetWidth !== document.documentElement.clientWidth - 2 * padding)
         throw Error("attendance header")
       checkContentWidth()
-      const icons = [...document.querySelectorAll("main section:first-child > div > :first-child > svg.text-sidebar-primary")]
+      const iconSelector = "main section:first-child > div > :first-child > svg.text-sidebar-primary"
+      for (let i=0; i<25 && document.querySelectorAll(iconSelector).length < 2; i++) await wait()
+      const icons = [...document.querySelectorAll(iconSelector)]
         .map(icon => icon.getBoundingClientRect())
       if (icons.length !== 2 || icons.some(icon => icon.width !== 24 || icon.height !== 24 || icon.left !== icons[0].left))
         throw Error("attendance icon size or alignment")
@@ -134,10 +136,10 @@
       try {
         for (const dark of [false, true]) {
           root.classList.toggle("dark", dark)
-          probe.style.color = dark ? "var(--color-green-400)" : "var(--color-green-700)"
-          const green = getComputedStyle(probe).color
-          if (exit.textContent !== "17:15" || getComputedStyle(exit).color !== green ||
-              getComputedStyle(exit.nextElementSibling).color !== green || getComputedStyle(entry).color === green)
+          probe.style.color = "var(--color-pink-400)"
+          const dedicated = getComputedStyle(probe).color
+          if (exit.textContent !== "17:15" || getComputedStyle(exit).color !== dedicated ||
+              getComputedStyle(exit.nextElementSibling).color !== dedicated || getComputedStyle(entry).color === dedicated)
             throw Error("incorrect punch colors, dark=" + dark)
         }
       } finally {
@@ -161,6 +163,8 @@
       await wait()
       if (months.length !== 2 || months[0] === months[1]) throw Error("month navigation")
       tabs[2].click()
+      for (let i=0; i<10 && !summaries.length; i++) await wait()
+      if (summaries[0] !== months[0]) throw Error("summary request missing on tab open")
       for (let i=0; i<25 && !document.querySelector(".recharts-bar-rectangle"); i++) await wait()
       const chart = document.querySelector('[data-slot="chart"]')
       if (!chart || summaries[0] !== months[0] || !/NN|FLD/.test(chart.textContent))

@@ -26,6 +26,8 @@
     "hint": "Bar height shows workdays. Overtime hours appear in green (+). Hover over or tap a column to see the employee ID."
   },
   "summary": {
+    "chartError": "Could not load the chart.",
+    "reload": "Reload page",
     "title": "Daily time breakdown",
     "previous": "Previous month",
     "next": "Next month",

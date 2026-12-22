@@ -26,6 +26,8 @@
     "hint": "Chiều cao cột thể hiện số ngày công. Giờ tăng ca hiển thị màu xanh trong ngoặc (+). Rê chuột hoặc chạm vào cột để xem ID."
   },
   "summary": {
+    "chartError": "Không tải được biểu đồ.",
+    "reload": "Tải lại trang",
     "title": "Thời gian theo ngày",
     "previous": "Tháng trước",
     "next": "Tháng sau",

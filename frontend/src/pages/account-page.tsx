@@ -1,4 +1,3 @@
-import { Suspense } from "react"
 import { useTranslation } from "react-i18next"
 import { SiteHeader } from "@/components/shared/site-header"
 import { AccountProfile, useUserStore } from "@/features/auth"
@@ -24,15 +23,7 @@ export function AccountPage() {
           }
           summary={
             user.isAttendanceRequired && (
-              <Suspense
-                fallback={
-                  <p role="status">
-                    {t("calendar.loading", { ns: "attendance" })}
-                  </p>
-                }
-              >
-                <AttendanceMonthSummary userId={user.id} />
-              </Suspense>
+              <AttendanceMonthSummary userId={user.id} />
             )
           }
         />

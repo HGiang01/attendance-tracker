@@ -5,6 +5,9 @@ import { defineConfig } from "vite"
 
 // https://vite.dev/config/
 export default defineConfig({
+  optimizeDeps: {
+    include: ["recharts"],
+  },
   server: {
     host: true,
     port: 5173,
