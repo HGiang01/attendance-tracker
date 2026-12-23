@@ -1,5 +1,14 @@
 # Repository Guidelines
 
+- When updating request, workflow and project, follow the form package conventions in my-dev. Keep API records in dto/ and use type/ for domain enums and internal results such as ProjectTag and WorkflowMatch.
+
+- When injecting backend dependencies, use the full type name in lower camel case (formRepository, userService) and name queries after the data returned instead of using aliases or vague labels like findCatalog.
+- When managing forms, expose only /api/v1/forms, use operation-specific DTOs and put queries in repositories instead of adding route aliases or SQL in services.
+- When opening the manager portal, read cached counts instead of loading approvals before the inbox opens.
+- When showing the form catalog, render each name and subName pair as its own card with debounced text search and no category filter and flag missing workflows in red instead of grouping several entries in one card.
+
+- When exposing request workflows, restrict the portal button, page and API for viewing, creating and editing to level 2 managers instead of giving other managers read-only access.
+
 - When showing punch markers on the main attendance page, use the theme primary fill only for recorded punches and leave unrecorded markers transparent instead of coloring them by grade.
 - When showing attendance details on daily and monthly views, share punch labels and colors. Use orange for late arrivals, yellow for early departures, gray for lunch and reserve red for MISSED.
 - When returning monthly attendance summaries, calculate durations in the backend and return each interval once instead of duplicating it in per-category hour fields.
