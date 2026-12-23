@@ -17,8 +17,7 @@ import { useChangeForm } from "../api/change-form"
 import { formCategories } from "@/lib/form-categories"
 
 export type CatalogAction =
-  | { kind: "create" }
-  | { kind: "child" | "edit" | "remove"; item: Form }
+  { kind: "create" } | { kind: "edit" | "remove"; item: Form }
 type Props = {
   action: CatalogAction
   onSaved: (item: Form | null) => void
@@ -30,7 +29,6 @@ export function FormDialog({ action, onSaved, onClose }: Props) {
   const label = useTranslation("common", { keyPrefix: "manager.catalog" }).t
   const dialog = useRef<HTMLDialogElement>(null)
   const mutation = useChangeForm()
-  const child = action.kind === "child"
   const editing = action.kind === "edit"
   const removing = action.kind === "remove"
   const [code, setCode] = useState(
@@ -51,7 +49,7 @@ export function FormDialog({ action, onSaved, onClose }: Props) {
     if (mutation.isPending) return
     setError("")
     const data = { code, name: name.trim(), subName: subName.trim() || null }
-    if (!removing && (!name.trim() || (child && !subName.trim()))) {
+    if (!removing && !name.trim()) {
       setError(label("required"))
       return
     }
@@ -119,7 +117,6 @@ export function FormDialog({ action, onSaved, onClose }: Props) {
                     id="catalog-code"
                     className="w-full"
                     value={code}
-                    disabled={child}
                     required
                     onChange={(e) => setCode(e.target.value)}
                   >
@@ -142,7 +139,6 @@ export function FormDialog({ action, onSaved, onClose }: Props) {
                     required
                     maxLength={255}
                     value={name}
-                    readOnly={child}
                     onChange={(e) => setName(e.target.value)}
                   />
                 </Field>
@@ -152,14 +148,11 @@ export function FormDialog({ action, onSaved, onClose }: Props) {
                   </FieldLabel>
                   <Input
                     id="catalog-sub"
-                    required={child}
                     maxLength={255}
                     value={subName}
                     onChange={(e) => setSubName(e.target.value)}
                   />
-                  {!child && (
-                    <FieldDescription>{label("defaultName")}</FieldDescription>
-                  )}
+                  <FieldDescription>{label("defaultName")}</FieldDescription>
                 </Field>
               </>
             )}

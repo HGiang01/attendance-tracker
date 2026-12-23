@@ -22,7 +22,7 @@
   import {MemoryRouter, Routes, Route} from "react-router"
   import {ThemeProvider} from "/src/app/providers/theme-provider"
   import {ManagerPortalPage} from "/src/pages/manager/manager-portal-page"
-  import {WorkflowPage} from "/src/pages/manager/workflow-page"
+  import {FormsPage} from "/src/pages/manager/forms-page"
 
   const get = selector => document.querySelector(selector)
   const all = selector => [...document.querySelectorAll(selector)]
@@ -38,31 +38,31 @@
     createRoot(get("#root")).render(h(QueryClientProvider,{client:new QueryClient()},h(ThemeProvider,null,
       h(MemoryRouter,{initialEntries:["/manager"]},h(Routes,null,
         h(Route,{path:"/manager",element:h(ManagerPortalPage)}),
-        h(Route,{path:"/manager/workflows",element:h(WorkflowPage)})
+        h(Route,{path:"/manager/forms",element:h(FormsPage)})
       )))))
     await wait()
-    const open = () => click(all("main > section:first-of-type button")[2])
+    await click(get("main > section:first-of-type button:last-child"))
+    const open = () => click(get("[role=article] header button"))
     await open()
-    const [type] = all("aside select")
     const steps = () => all("article")
     const fits = () => document.documentElement.scrollWidth <= innerWidth
-    checks.initial = type.options.length === 1 && steps().length === 0 && fits()
-    checks.empty = get("footer button").disabled
+    checks.initial = get("dialog h2").textContent.includes("Annual") && steps().length === 0 && fits()
+    checks.empty = get("dialog footer button").disabled
     await click(get("form > fieldset > div > button:first-child"))
     await select(all("article select")[1],"2")
     await click(get("form > fieldset > div > button:last-child"))
     await click(get("form > fieldset > div > button:nth-child(2)"))
     checks.mixed = steps().length === 3 && steps()[1].querySelector("input").step === "1" && !steps()[2].querySelector("input")
-    await click(get("footer button"))
+    await click(get("dialog footer button"))
     checks.saved = saved["/workflows/annual"][0].approvalLevel === 2 && saved["/workflows/annual"][2].stepType === "LEVEL"
-    await click(get("header a"))
+    checks.closed = !get("dialog")
     await open()
     checks.restored = steps().length === 3
     await click(get("article button"))
     checks.reorder = steps()[0].querySelector("input").step === "1"
     useUserStore.setState({user:{id:"manager",positionLevel:1,role:"MANAGER"}})
     await wait()
-    checks.restricted = !get("form") && !get("main .lucide-git-branch") && all("main > section:first-of-type button").length === 4
+    checks.restricted = !get("dialog") && !get("[role=article] header button") && all("[role=article] footer button").length===1
     const lang = i18n.language
     await i18n.changeLanguage(lang === "vi" ? "en" : "vi")
     await wait()

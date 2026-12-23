@@ -19,6 +19,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import me.giangnguyen.attendancetracker.form.dto.CreateFormRequest;
+import me.giangnguyen.attendancetracker.form.dto.FormListItemResponse;
 import me.giangnguyen.attendancetracker.form.dto.FormResponse;
 import me.giangnguyen.attendancetracker.form.dto.UpdateFormRequest;
 
@@ -29,9 +30,8 @@ public class FormController {
     private final FormService formService;
 
     @GetMapping
-    public ResponseEntity<List<FormResponse>> list(@AuthenticationPrincipal UUID userId,
-                                                   @RequestParam(defaultValue = "") String search) {
-        return ResponseEntity.ok(formService.list(userId, search));
+    public ResponseEntity<List<FormListItemResponse>> list(@RequestParam(defaultValue = "") String search) {
+        return ResponseEntity.ok(formService.list(search));
     }
 
     @GetMapping("/{id}")

@@ -86,7 +86,7 @@ class FormControllerTests extends RequestTestUsers {
     }
 
     @Test
-    void searchesBothNamesAndReturnsOnlyAnActiveWorkflowWithSteps() throws Exception {
+    void searchesBothNamesAndReturnsOnlyAnActiveWorkflowWithSteps(@Autowired TokenService tokens) throws Exception {
         UUID id = jdbc.queryForObject("INSERT INTO form(code, name, sub_name) VALUES ('LEAVE', ?, ?) RETURNING id",
                 UUID.class, "Đơn nghỉ " + employee, "Khám bệnh " + employee);
         UUID workflow = jdbc.queryForObject("""
@@ -99,10 +99,15 @@ class FormControllerTests extends RequestTestUsers {
                 INSERT INTO approval_steps(workflow_id, step_order, step_type, approval_level)
                 VALUES (?, 1, 'LEVEL', 1)
                 """, workflow);
+        mvc.perform(get(URL + "/" + id).header("Authorization", "Bearer " + tokens.generateToken(manager, "MANAGER")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.workflowName").value("Duyệt phép"))
+                .andExpect(jsonPath("$.configured").value(true));
+        mvc.perform(get(URL + "/" + id).header("Authorization", "Bearer " + tokens.generateToken(employee, "EMPLOYEE")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.workflowName").doesNotExist());
         for (String term : new String[]{"don nghi ", "KHAM BENH "}) {
             mvc.perform(get(URL).param("search", term + employee).header("Authorization", authorization))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
-                    .andExpect(jsonPath("$[0].workflowName").value("Duyệt phép"))
+                    .andExpect(jsonPath("$[0].workflowName").doesNotHaveJsonPath())
                     .andExpect(jsonPath("$[0].configured").value(true));
         }
         mvc.perform(get(URL).param("search", "%" + employee).header("Authorization", authorization))

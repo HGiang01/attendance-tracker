@@ -2,6 +2,7 @@ package me.giangnguyen.attendancetracker.form;
 
 import lombok.RequiredArgsConstructor;
 import me.giangnguyen.attendancetracker.form.dto.CreateFormRequest;
+import me.giangnguyen.attendancetracker.form.dto.FormListItemResponse;
 import me.giangnguyen.attendancetracker.form.dto.FormResponse;
 import me.giangnguyen.attendancetracker.form.dto.UpdateFormRequest;
 import me.giangnguyen.attendancetracker.user.UserService;
@@ -23,13 +24,16 @@ public class FormService {
     private final UserService userService;
 
     @PreAuthorize("isAuthenticated()")
-    public List<FormResponse> list(UUID userId, String search) {
-        return formRepository.findFormsWithWorkflowStatus(null, search.strip(), canManage(userId));
+    public List<FormListItemResponse> list(String search) {
+        return formRepository.findFormsWithWorkflowStatus(null, search.strip(), false).stream()
+                .map(form -> new FormListItemResponse(
+                        form.id(), form.code(), form.name(), form.subName(), form.configured()))
+                .toList();
     }
 
     @PreAuthorize("isAuthenticated()")
     public FormResponse get(UUID userId, UUID id) {
-        return getFormResponse(id, canManage(userId));
+        return getFormResponse(id, "MANAGER".equals(userService.getActiveUser(userId).getRole()));
     }
 
     @PreAuthorize("hasRole('MANAGER')")

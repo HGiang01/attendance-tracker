@@ -73,7 +73,7 @@ class WorkflowTests extends RequestTestUsers {
 
     @Test
     void noGeneratedWorkflowAndNoImplicitManagerFallback() {
-        var type = forms.list(director, "").stream().filter(t -> t.id().equals(leave)).findFirst().orElseThrow();
+        var type = forms.list("").stream().filter(t -> t.id().equals(leave)).findFirst().orElseThrow();
         assertEquals(type.name(), type.subName());
         assertFalse(type.configured());
         assertThrows(ResponseStatusException.class, () -> submissions.preview(employee, draft()));

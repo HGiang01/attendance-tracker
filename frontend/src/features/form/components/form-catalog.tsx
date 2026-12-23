@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { Plus, RotateCcw, Search } from "lucide-react"
 import { useTranslation } from "react-i18next"
+import { TooltipProvider } from "@/components/ui/tooltip"
 import { Button } from "@/components/ui/button"
 import {
   InputGroup,
@@ -68,16 +69,18 @@ export function FormCatalog({ canEdit }: { canEdit: boolean }) {
               {label(keyword ? "noResults" : "empty")}
             </p>
           ) : (
-            <div className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {data.map((item) => (
-                <FormCard
-                  key={item.id}
-                  item={item}
-                  canEdit={canEdit}
-                  onAction={setAction}
-                />
-              ))}
-            </div>
+            <TooltipProvider delay={200}>
+              <div className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                {data.map((item) => (
+                  <FormCard
+                    key={item.id}
+                    item={item}
+                    canEdit={canEdit}
+                    onAction={setAction}
+                  />
+                ))}
+              </div>
+            </TooltipProvider>
           )}
         </>
       )}

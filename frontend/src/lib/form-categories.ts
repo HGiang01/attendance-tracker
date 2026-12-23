@@ -13,5 +13,4 @@ export type Form = {
   name: string
   subName: string
   configured: boolean
-  workflowName: string | null
 }
