@@ -170,6 +170,17 @@ public class UserService {
     }
 
     @Transactional(readOnly = true)
+    public List<User> getApprovers(UUID requester, int level) {
+        return userRepository.findByIsActiveTrueAndRoleAndPositionLevelAndIdNotOrderByFullNameAscIdAsc(
+                "MANAGER", (short) level, requester);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<User> findApproverForSubmission(UUID id, int level) {
+        return userRepository.findApproverForSubmission(id, (short) level);
+    }
+
+    @Transactional(readOnly = true)
     public User getActiveUser(UUID userId) {
         requireUserId(userId);
         User user = userRepository.findById(userId).orElseThrow(UserNotFoundException::new);
@@ -219,6 +230,7 @@ public class UserService {
                 user.getPhoneNumber(),
                 position == null ? null : position.getId(),
                 position == null ? null : position.getName(),
+                position == null ? null : position.getLevel(),
                 manager == null ? null : manager.getId(),
                 manager == null ? null : manager.getFullName(),
                 project.getId(),

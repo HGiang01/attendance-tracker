@@ -1,5 +1,6 @@
 package me.giangnguyen.attendancetracker.request;
 
+import me.giangnguyen.attendancetracker.form.Form;
 import static org.mockito.Mockito.mock;
 import me.giangnguyen.attendancetracker.project.Project;
 import me.giangnguyen.attendancetracker.project.Shift;
@@ -12,7 +13,7 @@ class RequestServiceTests {
     @ParameterizedTest
     @ValueSource(strings = {"FIELD", "BUSINESS_TRIP", "LEAVE", "OVERTIME"})
     void resolvesShiftFromRequestOnlyWhenRequired(String code) {
-        RequestType type = new RequestType();
+        Form type = new Form();
         type.setCode(code);
         Request request = new Request();
         RequestService service = new RequestService(mock(RequestRepository.class));
@@ -29,9 +30,9 @@ class RequestServiceTests {
         }
 
         service.assignReferences(request, type, project, shift);
-        assertSame(type, request.getRequestType());
+        assertSame(type, request.getForm());
         assertSame(project, request.getProject());
-        assertEquals(code, request.getRequestTypeCode());
+        assertEquals(code, request.getForm().getCode());
         if (requiresShift) {
             assertSame(request.getProject(), request.getShift().getProject());
         } else {

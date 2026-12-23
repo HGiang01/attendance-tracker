@@ -1,0 +1,45 @@
+package me.giangnguyen.attendancetracker.form;
+
+import jakarta.persistence.LockModeType;
+import me.giangnguyen.attendancetracker.form.dto.FormResponse;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.NativeQuery;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface FormRepository extends JpaRepository<Form, UUID> {
+    @NativeQuery("""
+            SELECT f.id, f.code, f.name, f.sub_name, w.id IS NOT NULL AS configured,
+                   CASE WHEN :showWorkflow THEN w.name END AS workflow_name
+            FROM form f
+            LEFT JOIN approval_workflows w ON w.form_id = f.id AND w.is_active
+                AND EXISTS (SELECT FROM approval_steps s WHERE s.workflow_id = w.id)
+            WHERE (CAST(:id AS uuid) IS NULL OR f.id = :id)
+              AND (:search = '' OR unaccent(f.name) ILIKE CONCAT('%', unaccent(:#{escape(#search)}), '%')
+                   OR unaccent(f.sub_name) ILIKE CONCAT('%', unaccent(:#{escape(#search)}), '%'))
+            ORDER BY f.code, f.name, f.sub_name
+            """)
+    List<FormResponse> findFormsWithWorkflowStatus(
+            @Param("id") UUID id,
+            @Param("search") String search,
+            @Param("showWorkflow") boolean showWorkflow);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT f FROM Form f WHERE f.id = :id")
+    Optional<Form> findForUpdate(@Param("id") UUID id);
+
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("SELECT f FROM Form f WHERE f.id = :id")
+    Optional<Form> findForSubmission(@Param("id") UUID id);
+
+    @NativeQuery("""
+            SELECT EXISTS (SELECT FROM requests WHERE form_id = :id)
+                OR EXISTS (SELECT FROM approval_workflows WHERE form_id = :id)
+            """)
+    boolean isInUse(@Param("id") UUID id);
+}

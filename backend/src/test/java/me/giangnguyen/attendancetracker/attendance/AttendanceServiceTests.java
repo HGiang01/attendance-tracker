@@ -287,7 +287,8 @@ class AttendanceServiceTests {
     void appliesApprovedRequests(String mode, int count) {
         user.getDefaultShift().setWorkingDays(List.of(date.plusDays(1).getDayOfWeek().getValue()));
         var request = new Request();
-        request.setRequestTypeCode(mode);
+        request.setForm(new me.giangnguyen.attendancetracker.form.Form());
+        request.getForm().setCode(mode);
         var project = new Project();
         project.setName("Site");
         request.setProject(project);
@@ -305,7 +306,8 @@ class AttendanceServiceTests {
     @Test
     void leaveAndDisabledAttendanceDoNotCreateSchedules() {
         var request = new Request();
-        request.setRequestTypeCode("LEAVE");
+        request.setForm(new me.giangnguyen.attendancetracker.form.Form());
+        request.getForm().setCode("LEAVE");
         when(requestService.findApprovedRequestForDate(id, date)).thenReturn(Optional.of(request));
         assertThrows(InvalidWorkScheduleException.class, () -> service.getUserAttendanceByDate(id, date));
         user.setIsAttendanceRequired(false);

@@ -11,6 +11,7 @@ public record GetMeResponse(
         String phoneNumber,
         UUID positionId,
         String positionName,
+        Short positionLevel,
         UUID managerId,
         String managerName,
         UUID projectId,

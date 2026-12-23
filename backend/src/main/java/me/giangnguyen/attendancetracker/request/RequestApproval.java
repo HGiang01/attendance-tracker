@@ -1,11 +1,9 @@
-package me.giangnguyen.attendancetracker.request.approval;
+package me.giangnguyen.attendancetracker.request;
 
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
 import org.hibernate.annotations.ColumnDefault;
-import org.hibernate.annotations.OnDelete;
-import org.hibernate.annotations.OnDeleteAction;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -19,7 +17,7 @@ import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
-import me.giangnguyen.attendancetracker.request.Request;
+import me.giangnguyen.attendancetracker.workflow.ApprovalStep;
 import me.giangnguyen.attendancetracker.user.User;
 
 @Getter
@@ -34,27 +32,21 @@ public class RequestApproval {
 
     @NotNull
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @OnDelete(action = OnDeleteAction.CASCADE)
-    private Request requests;
+    @JoinColumn(name = "request_id", nullable = false)
+    private Request request;
 
-    @NotNull
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    private ApprovalStep approvalSteps;
+    @JoinColumn(name = "step_id", nullable = false)
+    private ApprovalStep step;
 
     @NotNull
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "approver_id", nullable = false)
     private User approver;
 
-    @NotNull
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "assigned_by_id", nullable = false)
-    private User assignedBy;
-
-    @NotNull
     @ColumnDefault("now()")
-    @Column(name = "assigned_at", nullable = false)
-    private OffsetDateTime assignedAt;
+    @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
+    private OffsetDateTime createdAt;
 
     @NotNull
     @ColumnDefault("'PENDING'")
@@ -67,9 +59,8 @@ public class RequestApproval {
     @Column(name = "note", length = Integer.MAX_VALUE)
     private String note;
 
-    @NotNull
     @ColumnDefault("now()")
-    @Column(name = "updated_at", nullable = false)
+    @Column(name = "updated_at", nullable = false, insertable = false, updatable = false)
     private OffsetDateTime updatedAt;
 
 

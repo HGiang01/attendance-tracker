@@ -1,4 +1,4 @@
-package me.giangnguyen.attendancetracker.request.approval;
+package me.giangnguyen.attendancetracker.workflow;
 
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
@@ -24,7 +24,7 @@ public class ApprovalStep {
     @NotNull
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @OnDelete(action = OnDeleteAction.CASCADE)
-    @JoinColumn(name = "approval_workflow_id", nullable = false)
+    @JoinColumn(name = "workflow_id", nullable = false)
     private ApprovalWorkflow approvalWorkflow;
 
     @NotNull
@@ -32,21 +32,24 @@ public class ApprovalStep {
     private Short stepOrder;
 
     @NotNull
-    @Column(name = "name", nullable = false, length = Integer.MAX_VALUE)
-    private String name;
+    @Column(name = "step_type", nullable = false)
+    private String stepType;
+
+    @Column(name = "compare_operator")
+    private String compareOperator;
+
+    private java.math.BigDecimal threshold;
 
     @NotNull
     @Column(name = "approval_level", nullable = false)
     private Short approvalLevel;
 
-    @NotNull
     @ColumnDefault("now()")
-    @Column(name = "created_at", nullable = false)
+    @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private OffsetDateTime createdAt;
 
-    @NotNull
     @ColumnDefault("now()")
-    @Column(name = "updated_at", nullable = false)
+    @Column(name = "updated_at", nullable = false, insertable = false, updatable = false)
     private OffsetDateTime updatedAt;
 
 

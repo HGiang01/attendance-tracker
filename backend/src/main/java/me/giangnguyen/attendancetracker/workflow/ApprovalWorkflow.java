@@ -1,4 +1,4 @@
-package me.giangnguyen.attendancetracker.request.approval;
+package me.giangnguyen.attendancetracker.workflow;
 
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
@@ -8,7 +8,7 @@ import org.hibernate.annotations.ColumnDefault;
 
 import java.time.OffsetDateTime;
 import java.util.UUID;
-import me.giangnguyen.attendancetracker.request.RequestType;
+import me.giangnguyen.attendancetracker.form.Form;
 
 @Getter
 @Setter
@@ -21,13 +21,12 @@ public class ApprovalWorkflow {
     private UUID id;
 
     @NotNull
-    @OneToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "request_type_id", nullable = false)
-    private RequestType requestType;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "form_id", nullable = false)
+    private Form form;
 
-    @NotNull
-    @Column(name = "version", nullable = false)
-    private Short version;
+    @Column(name = "created_by_id")
+    private UUID createdById;
 
     @NotNull
     @Column(name = "name", nullable = false, length = Integer.MAX_VALUE)
@@ -38,14 +37,12 @@ public class ApprovalWorkflow {
     @Column(name = "is_active", nullable = false)
     private Boolean isActive;
 
-    @NotNull
     @ColumnDefault("now()")
-    @Column(name = "created_at", nullable = false)
+    @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private OffsetDateTime createdAt;
 
-    @NotNull
     @ColumnDefault("now()")
-    @Column(name = "updated_at", nullable = false)
+    @Column(name = "updated_at", nullable = false, insertable = false, updatable = false)
     private OffsetDateTime updatedAt;
 
 

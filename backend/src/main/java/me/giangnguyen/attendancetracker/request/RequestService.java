@@ -1,5 +1,6 @@
 package me.giangnguyen.attendancetracker.request;
 
+import me.giangnguyen.attendancetracker.form.Form;
 import me.giangnguyen.attendancetracker.project.Project;
 import me.giangnguyen.attendancetracker.project.Shift;
 import org.springframework.stereotype.Service;
@@ -12,15 +13,14 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class RequestService {
-    private final RequestRepository requests;
+    private final RequestRepository requestRepository;
 
     public Optional<Request> findApprovedRequestForDate(UUID userId, LocalDate date) {
-        return requests.findApprovedRequestForDate(userId, date);
+        return requestRepository.findApprovedRequestForDate(userId, date);
     }
 
-    public void assignReferences(Request request, RequestType type, Project project, Shift shift) {
-        request.setRequestType(type);
-        request.setRequestTypeCode(type.getCode());
+    public void assignReferences(Request request, Form type, Project project, Shift shift) {
+        request.setForm(type);
         request.setProject(project);
         request.setShift(shift);
     }

@@ -414,7 +414,7 @@ public class AttendanceService {
             }
         }
 
-        String workMode = approvedRequest.map(Request::getRequestTypeCode).orElse(user.getDefaultWorkMode());
+        String workMode = approvedRequest.map(request -> request.getForm().getCode()).orElse(user.getDefaultWorkMode());
         var project = approvedRequest.map(Request::getProject).orElse(user.getDefaultProject());
         var shift = approvedRequest.map(Request::getShift).orElse(user.getDefaultShift());
         if (project == null || shift == null || workMode == null

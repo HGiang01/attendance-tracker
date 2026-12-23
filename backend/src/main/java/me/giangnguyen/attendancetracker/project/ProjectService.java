@@ -40,6 +40,12 @@ public class ProjectService {
     private final UserService userService;
     private final AttendanceService attendanceService;
 
+    public Shift getRequestShift(UUID projectId, UUID shiftId) {
+        return projectRepository.findById(projectId)
+                .flatMap(project -> project.getShifts().stream().filter(shift -> shift.getId().equals(shiftId)).findFirst())
+                .orElseThrow(InvalidShiftSelectionException::new);
+    }
+
     public List<SignupProject> getSignupProjects() {
         return projectRepository.findAllByOrderByNameAsc().stream()
                 .map(project -> new SignupProject(project.getId(), project.getName(),

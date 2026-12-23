@@ -1,8 +1,6 @@
 package me.giangnguyen.attendancetracker.request;
 
-import java.math.BigDecimal;
-import java.time.LocalDate;
-import java.time.LocalTime;
+import me.giangnguyen.attendancetracker.form.Form;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -21,7 +19,6 @@ import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
-import me.giangnguyen.attendancetracker.request.approval.ApprovalWorkflow;
 import me.giangnguyen.attendancetracker.project.Project;
 import me.giangnguyen.attendancetracker.project.Shift;
 import me.giangnguyen.attendancetracker.user.User;
@@ -43,31 +40,18 @@ public class Request {
 
     @NotNull
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "request_type_id", nullable = false)
-    private RequestType requestType;
-
-    @Column(name = "request_type", nullable = false)
-    private String requestTypeCode;
+    @JoinColumn(name = "form_id", nullable = false)
+    private Form form;
 
     @NotNull
-    @Column(name = "start_date", nullable = false)
-    private LocalDate startDate;
+    @Column(name = "start_at", nullable = false)
+    private OffsetDateTime startAt;
 
     @NotNull
-    @Column(name = "end_date", nullable = false)
-    private LocalDate endDate;
+    @Column(name = "end_at", nullable = false)
+    private OffsetDateTime endAt;
 
-    @NotNull
-    @Column(name = "duration_hours", nullable = false, precision = 8, scale = 2)
-    private BigDecimal durationHours;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "leave_type_id")
-    private LeaveType leaveType;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "request_reason_id")
-    private RequestReason requestReason;
+    private String reason;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "project_id")
@@ -82,17 +66,6 @@ public class Request {
     @Column(name = "evidence_urls", nullable = false)
     private List<String> evidenceUrls;
 
-    @Column(name = "ot_start_time")
-    private LocalTime otStartTime;
-
-    @Column(name = "ot_end_time")
-    private LocalTime otEndTime;
-
-    @NotNull
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "approval_workflow_id", nullable = false)
-    private ApprovalWorkflow approvalWorkflow;
-
     @NotNull
     @ColumnDefault("'PENDING'")
     @Column(name = "status", nullable = false, length = Integer.MAX_VALUE)
@@ -101,13 +74,11 @@ public class Request {
     @Column(name = "closed_at")
     private OffsetDateTime closedAt;
 
-    @NotNull
     @ColumnDefault("now()")
-    @Column(name = "created_at", nullable = false)
+    @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private OffsetDateTime createdAt;
 
-    @NotNull
     @ColumnDefault("now()")
-    @Column(name = "updated_at", nullable = false)
+    @Column(name = "updated_at", nullable = false, insertable = false, updatable = false)
     private OffsetDateTime updatedAt;
 }

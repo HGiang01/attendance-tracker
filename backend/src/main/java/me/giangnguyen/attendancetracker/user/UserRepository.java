@@ -80,4 +80,11 @@ public interface UserRepository extends JpaRepository<User, UUID> {
             WHERE is_active = false AND (email = :email OR citizen_id = :citizenId)
             """)
     void deleteAllByAccount(@Param("email") String email, @Param("citizenId") String citizenId);
+
+    List<User> findByIsActiveTrueAndRoleAndPositionLevelAndIdNotOrderByFullNameAscIdAsc(
+            String role, short level, UUID excludedId);
+
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("select u from User u where u.id = :id and u.isActive = true and u.role = 'MANAGER' and u.position.level = :level")
+    Optional<User> findApproverForSubmission(@Param("id") UUID id, @Param("level") short level);
 }
