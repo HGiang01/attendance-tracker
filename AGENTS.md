@@ -6,6 +6,9 @@
 - When managing forms, expose only /api/v1/forms, use operation-specific DTOs and put queries in repositories instead of adding route aliases or SQL in services.
 - When opening the manager portal, read cached counts instead of loading approvals before the inbox opens.
 - When showing the form catalog, render each name and subName pair as its own card with debounced text search and no category filter and flag missing workflows in red instead of grouping several entries in one card.
+- When showing missing workflows on form cards, use a red circled info icon instead of a dot and keep the settings button at the far right when available.
+- When labeling form card icons, use frontend/src/components/ui/tooltip.tsx for info, settings, edit and delete instead of custom hints or browser titles.
+- When styling form card buttons, use the theme's default outline hover colors instead of adding a primary border on hover.
 
 - When exposing request workflows, restrict the portal button, page and API for viewing, creating and editing to level 2 managers instead of giving other managers read-only access.
 
