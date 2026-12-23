@@ -12,6 +12,7 @@
   "loggingOut": "Signing out…",
   "logoutFailed": "Could not sign out. Please try again.",
   "profile": {
+    "level": "User level",
     "personal": "Personal information",
     "daily": "Daily schedule",
     "attendance": "Monthly summary",

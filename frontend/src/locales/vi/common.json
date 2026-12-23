@@ -12,6 +12,7 @@
   "loggingOut": "Đang đăng xuất…",
   "logoutFailed": "Không thể đăng xuất. Vui lòng thử lại.",
   "profile": {
+    "level": "Cấp người dùng",
     "personal": "Thông tin cá nhân",
     "daily": "Lịch trình ngày",
     "attendance": "Tổng kết tháng",

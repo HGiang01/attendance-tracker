@@ -142,6 +142,9 @@ export function AccountProfile({
               {t("profile.work")}
             </h3>
             <dl className="divide-y">
+              <Detail label={t("profile.level")}>
+                {user.positionLevel?.toString()}
+              </Detail>
               <Detail label={t("manager.review.role")}>
                 {t(`manager.review.roles.${user.role}`, {
                   defaultValue: user.role,
