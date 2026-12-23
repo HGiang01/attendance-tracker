@@ -7,6 +7,7 @@ export type User = {
   citizenId: string
   phoneNumber: string | null
   positionId: string | null
+  positionLevel: 0 | 1 | 2 | null
   positionName: string | null
   managerId: string | null
   managerName: string | null

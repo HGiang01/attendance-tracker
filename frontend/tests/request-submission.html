@@ -1,0 +1,68 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<div id="root"></div>
+<script type="module">
+  import "/src/index.css"
+  import "/src/lib/i18n"
+  import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+  import { api } from "/src/lib/axios"
+  import { createElement as h } from "react"
+  import { createRoot } from "react-dom/client"
+  import { MemoryRouter, Routes, Route } from "react-router"
+  import { RequestForm } from "/src/features/request"
+  import { useForms } from "/src/features/form"
+  function SubmissionPage(){
+    const forms = useForms()
+    return h(RequestForm,{projectId:"p",canTravel:true,projects:[],forms:forms.data??[],loadFailed:forms.isError})
+  }
+  const checks = {}
+  api.defaults.adapter = async config => {
+    const respond = data => ({config,status:200,data})
+    if(config.url==="/forms") return respond([
+      {id:"disabled",code:"FIELD",name:"Field",subName:"Field",configured:false},
+      {id:"annual",code:"LEAVE",name:"Leave",subName:"Annual",configured:true}
+    ])
+    if(config.url==="/requests/preview")return respond({hours:8,approvalLevel:2,
+      approvers:[{id:"first",name:"A"},{id:"chosen",name:"B"}]})
+    if(config.url==="/requests"){
+      const {draft,approverId}=JSON.parse(config.data)
+      checks.selected = approverId==="chosen"
+      checks.dates = draft.startAt==="2040-02-01T08:00:00+07:00" && draft.endAt==="2040-02-01T17:00:00+07:00"
+      return respond("new")
+    }
+    throw Error(config.url)
+  }
+  const get = selector => document.querySelector(selector)
+  const wait = () => new Promise(resolve=>setTimeout(resolve,150))
+  async function input(selector,value) {
+    const element=get(selector)
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element),"value").set.call(element,value)
+    element.dispatchEvent(new Event("change",{bubbles:true}))
+    await wait()
+  }
+  try {
+    createRoot(get("#root")).render(h(QueryClientProvider,{client:new QueryClient()},
+      h(MemoryRouter,null,h(Routes,null,
+        h(Route,{path:"/",element:h(SubmissionPage)}),
+        h(Route,{path:"/account",element:h("p",{id:"done"})})
+      ))))
+    await wait()
+    checks.disabled=get("option[value=disabled]").disabled
+    await input("select","annual")
+    await input("[name=start]","2040-02-01T08:00")
+    await input("[name=end]","2040-02-01T17:00")
+    get("form").requestSubmit()
+    await wait()
+    checks.required=!get("form").checkValidity() && !get("[name=approver]").multiple
+    await input("[name=approver]","chosen")
+    get("form").requestSubmit()
+    await wait()
+    checks.done=!!get("#done")
+    document.body.dataset.result=checks.selected && Object.values(checks).every(Boolean)?"PASS":"FAIL"
+  } catch(error) {
+    document.body.dataset.error=error.message
+  } finally {
+    document.body.dataset.checks=JSON.stringify(checks)
+  }
+</script>

@@ -37,7 +37,10 @@
     defaultWorkMode: "OFFICE", isAttendanceRequired: true,
     createdAt: "2026-12-18T03:39:17.556274Z"
   }
+  import {useUserStore} from "/src/features/auth"
+  useUserStore.setState({user:{id:"director",positionLevel:2,role:"MANAGER"}})
   api.defaults.adapter = async config => {
+    if (config.url === "/approvals") return {config,status:200,data:[]}
     if (config.method === "patch") {
       patches.push(config.url)
       pending = config.url === "/users/a/activate" ? pending.slice(2) : []

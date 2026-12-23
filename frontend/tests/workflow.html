@@ -8,7 +8,15 @@
   import i18n from "i18next"
   import {QueryClient, QueryClientProvider} from "@tanstack/react-query"
   import {api} from "/src/lib/axios"
-  api.defaults.adapter = async config => ({config,status:200,data:[]})
+  import {useUserStore} from "/src/features/auth"
+  useUserStore.setState({user:{id:"director",positionLevel:2,role:"MANAGER"}})
+  const saved = {}
+  api.defaults.adapter = async config => {
+    if(config.url === "/approvals") return {config,status:200,data:[]}
+    if(config.method === "put") saved[config.url] = JSON.parse(config.data).rules
+    if(config.url==="/forms") return {config,status:200,data:[{id:"annual",code:"LEAVE",name:"Leave",subName:"Annual",configured:true}]}
+    return {config,status:200,data:{workflowId:"wf",name:"Annual",rules:saved[config.url]??[]}}
+  }
   import {createElement as h} from "react"
   import {createRoot} from "react-dom/client"
   import {MemoryRouter, Routes, Route} from "react-router"
@@ -26,48 +34,35 @@
     await wait()
   }
   const checks = {}
-  const storageKey = "workflow-preview:annual"
-  const previous = sessionStorage.getItem(storageKey)
-  sessionStorage.removeItem(storageKey)
   try {
-    createRoot(get("#root")).render(h(ThemeProvider,null,
+    createRoot(get("#root")).render(h(QueryClientProvider,{client:new QueryClient()},h(ThemeProvider,null,
       h(MemoryRouter,{initialEntries:["/manager"]},h(Routes,null,
-        h(Route,{path:"/manager",element:h(QueryClientProvider,{client:new QueryClient()},h(ManagerPortalPage))}),
+        h(Route,{path:"/manager",element:h(ManagerPortalPage)}),
         h(Route,{path:"/manager/workflows",element:h(WorkflowPage)})
-      ))))
+      )))))
     await wait()
-    await click(all("main > section:first-of-type button")[2])
-    const [type,reason] = all("aside select")
+    const open = () => click(all("main > section:first-of-type button")[2])
+    await open()
+    const [type] = all("aside select")
     const steps = () => all("article")
-    const remove = () => get("article button[aria-label]")
-    const fits = () => document.documentElement.scrollWidth <= innerWidth &&
-      get("footer button").getBoundingClientRect().bottom <= innerHeight
-    checks.initial = type.options.length === 6 && steps().length === 2 && fits()
-    await select(all("article select")[1], "hr")
-    checks.approver = all("article select").length === 4
-    await select(type,"overtime")
-    checks.type = reason.value === "weekday" && get("article input").value === "4"
-    await select(reason,"holiday")
-    checks.minimum = remove().disabled
-    await click(get("form > section > div > button:last-child"))
-    checks.add = steps().length === 2 && fits() && steps()[1].querySelector("input").step === "1"
-    await click(remove())
-    checks.remove = steps().length === 1 && remove().disabled
-    await select(type,"leave")
-    checks.draft = all("article select").length === 4 && all("article select")[1].value === "hr"
-    await click(get("aside button"))
-    await click(get("dialog button:last-child"))
-    checks.fresh = steps().length === 1 && !get("dialog").open
+    const fits = () => document.documentElement.scrollWidth <= innerWidth
+    checks.initial = type.options.length === 1 && steps().length === 0 && fits()
+    checks.empty = get("footer button").disabled
+    await click(get("form > fieldset > div > button:first-child"))
+    await select(all("article select")[1],"2")
+    await click(get("form > fieldset > div > button:last-child"))
+    await click(get("form > fieldset > div > button:nth-child(2)"))
+    checks.mixed = steps().length === 3 && steps()[1].querySelector("input").step === "1" && !steps()[2].querySelector("input")
     await click(get("footer button"))
-    checks.saved = JSON.parse(sessionStorage.getItem(storageKey)).length === 1
+    checks.saved = saved["/workflows/annual"][0].approvalLevel === 2 && saved["/workflows/annual"][2].stepType === "LEVEL"
     await click(get("header a"))
-    await click(all("main > section:first-of-type button")[2])
-    checks.restored = steps().length === 1
-    await click(get("form > section > div > button:last-child"))
-    await click(get("form > section > div > button:first-child"))
-    checks.mixed = steps().length === 3 && steps()[2].querySelector("input").step === "any"
-    await click(get("footer button"))
-    checks.rules = JSON.parse(sessionStorage.getItem(storageKey)).map(s => s.ruleType).join() === "time,count,time"
+    await open()
+    checks.restored = steps().length === 3
+    await click(get("article button"))
+    checks.reorder = steps()[0].querySelector("input").step === "1"
+    useUserStore.setState({user:{id:"manager",positionLevel:1,role:"MANAGER"}})
+    await wait()
+    checks.restricted = !get("form") && !get("main .lucide-git-branch") && all("main > section:first-of-type button").length === 4
     const lang = i18n.language
     await i18n.changeLanguage(lang === "vi" ? "en" : "vi")
     await wait()
@@ -80,8 +75,6 @@
     document.body.dataset.error = error.message
     document.body.dataset.result = "ERROR"
   } finally {
-    if (previous === null) sessionStorage.removeItem(storageKey)
-    else sessionStorage.setItem(storageKey,previous)
     document.body.dataset.checks = JSON.stringify(checks)
   }
 </script>

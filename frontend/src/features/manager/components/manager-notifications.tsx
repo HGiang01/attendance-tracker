@@ -4,15 +4,24 @@ import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/sonner"
 import { cn } from "@/lib/utils"
 import { useNavigate } from "react-router"
-import { useRequestCategories } from "../request-categories"
+import { useQueryClient } from "@tanstack/react-query"
+import { pendingCountKey } from "../api/pending-users"
 
-export function ManagerNotifications({ managerId }: { managerId: string }) {
-  const { requestTotal, count } = useRequestCategories(managerId)
+export function ManagerNotifications({
+  managerId,
+  requestTotal,
+}: {
+  managerId: string
+  requestTotal?: number
+}) {
+  const count = useQueryClient().getQueryData<number>(
+    pendingCountKey(managerId)
+  )
   const notifications = [
     {
       key: "requests",
       icon: FileClock,
-      count: requestTotal,
+      count: requestTotal ?? "—",
       highlighted: true,
     },
     {

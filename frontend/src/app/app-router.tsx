@@ -1,3 +1,5 @@
+import { FormsPage } from "@/pages/manager/forms-page"
+import { RequestPage } from "@/pages/request-page"
 import {
   BrowserRouter,
   Navigate,
@@ -49,6 +51,7 @@ export function AppRouter() {
       <Routes>
         <Route element={<PortalLayout />}>
           <Route path="/" element={<IntroductionPage />} />
+          <Route path="/requests/new" element={<RequestPage />} />
           <Route path="/account" element={<AccountPage />} />
           <Route path="/attendance" element={<Navigate to="/" replace />} />
           <Route path="/login" element={<LoginPage />} />
@@ -59,6 +62,7 @@ export function AppRouter() {
             element={<ManagerAttendancePage />}
           />
           <Route path="/manager/requests" element={<RequestInboxPage />} />
+          <Route path="/manager/forms" element={<FormsPage />} />
           <Route path="/manager/workflows" element={<WorkflowPage />} />
           <Route path="/manager/projects" element={<ProjectListPage />} />
           <Route

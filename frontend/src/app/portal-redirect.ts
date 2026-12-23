@@ -12,6 +12,7 @@ export function portalRedirect(
     return role === "MANAGER" ? "/manager" : "/account"
   }
   if (!role) return "/login"
+  if (pathname === "/requests/new") return null
   if (/^\/(account|attendance)\/*$/i.test(pathname)) return null
   return role === "MANAGER" ? null : "/"
 }

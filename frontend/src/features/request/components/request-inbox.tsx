@@ -1,13 +1,18 @@
 import { ArrowRight } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
-import { toast } from "@/components/ui/sonner"
 import { useNavigate } from "react-router"
 import { useRequestCategories } from "../request-categories"
 
-export function RequestInbox({ managerId }: { managerId: string }) {
+export function RequestInbox({
+  managerId,
+  pendingCount,
+}: {
+  managerId: string
+  pendingCount?: number
+}) {
   const navigate = useNavigate()
-  const { groups } = useRequestCategories(managerId)
+  const { groups } = useRequestCategories(managerId, pendingCount)
   const { t } = useTranslation("common")
   return (
     <div className="flex grow flex-col gap-5">
@@ -39,18 +44,16 @@ export function RequestInbox({ managerId }: { managerId: string }) {
                   value={key}
                   variant="outline"
                   className="group h-auto min-w-0 flex-col items-stretch justify-between gap-4 rounded-none bg-card p-4 text-left whitespace-normal hover:border-primary sm:p-5 md:min-h-56 lg:gap-6 dark:bg-card"
-                  onClick={() =>
-                    key === "activation"
-                      ? navigate("?category=activation")
-                      : toast.info(t("comingSoon"))
-                  }
+                  onClick={() => navigate(`?category=${key}`)}
                 >
                   <span className="flex items-start justify-between">
                     <span className="grid size-10 place-items-center bg-primary text-primary-foreground sm:size-12">
                       <Icon aria-hidden className="size-5 sm:size-6" />
                     </span>
                     <span className="min-w-8 bg-muted px-2 py-1 text-center font-mono font-semibold tabular-nums">
-                      {count === undefined ? "—" : String(count).padStart(2, "0")}
+                      {count === undefined
+                        ? "—"
+                        : String(count).padStart(2, "0")}
                     </span>
                   </span>
                   <span className="grid gap-1">
@@ -62,7 +65,9 @@ export function RequestInbox({ managerId }: { managerId: string }) {
                     </span>
                   </span>
                   <span className="flex items-center justify-between border-t pt-3 text-sm text-muted-foreground group-hover:text-foreground">
-                    {t(count === 0 ? "manager.inbox.empty" : "manager.inbox.open")}
+                    {t(
+                      count === 0 ? "manager.inbox.empty" : "manager.inbox.open"
+                    )}
                     <ArrowRight aria-hidden className="size-4" />
                   </span>
                 </Button>

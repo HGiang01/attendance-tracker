@@ -1,0 +1,128 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<div id="root"></div>
+<script type="module">
+  import "/src/index.css"
+  import "/src/lib/i18n"
+  import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+  import { api } from "/src/lib/axios"
+  import { useUserStore } from "/src/features/auth"
+  import { createElement as h } from "react"
+  import { createRoot } from "react-dom/client"
+  import { MemoryRouter, Routes, Route } from "react-router"
+  import { ThemeProvider } from "/src/app/providers/theme-provider"
+  import { ManagerPortalPage } from "/src/pages/manager/manager-portal-page"
+  import { FormsPage } from "/src/pages/manager/forms-page"
+  const searches=[]
+  let approvalLoads=0
+  let rows = [
+    {id:"a",configured:true,workflowName:"Quy trình nghỉ phép",code:"LEAVE",name:"Đơn xin nghỉ",subName:"Nghỉ phép năm"},
+    {id:"b",code:"LEAVE",name:"Đơn xin nghỉ",subName:"Nghỉ ốm"},
+    {id:"c",code:"FIELD",name:"Đơn ngoại nghiệp",subName:"Đơn ngoại nghiệp"}
+  ]
+  const manager=positionLevel=>useUserStore.setState({user:{id:"m"+positionLevel,role:"MANAGER",positionLevel}})
+  manager(2)
+  api.defaults.adapter=async config=>{
+    const respond=(data,status=200)=>({config,status,data})
+    const conflict=()=>{throw {isAxiosError:true,response:{status:409}}}
+    if(config.url==="/approvals"){approvalLoads++;return respond([])}
+    if(!config.url.startsWith("/forms"))throw Error(config.url)
+    if(config.params?.search)searches.push(config.params.search)
+    if(config.method==="get")return respond(rows.filter(r=>[r.name,r.subName].some(v=>v.includes(config.params?.search||""))))
+    const id=config.url.split("/").at(-1)
+    if(config.method==="delete"){
+      if(id==="a")conflict()
+      rows=rows.filter(r=>r.id!==id)
+      return respond(null,204)
+    }
+    const data=JSON.parse(config.data)
+    const saved={...data,subName:data.subName||data.name,id:config.method==="post"?String(rows.length):id}
+    if(rows.some(r=>r.code===saved.code&&r.subName===saved.subName&&r.id!==saved.id))conflict()
+    rows=[...rows.filter(r=>r.id!==saved.id),saved]
+    return respond(saved)
+  }
+  const get=s=>document.querySelector(s)
+  const all=s=>[...document.querySelectorAll(s)]
+  const wait=()=>new Promise(resolve=>setTimeout(resolve,140))
+  const click=async s=>{if(!get(s))throw Error(s);get(s).click();await wait()}
+  const input=async (s,value)=>{
+    const el=get(s)
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),"value").set.call(el,value)
+    el.dispatchEvent(new Event(el.tagName==="SELECT"?"change":"input",{bubbles:true}))
+    await wait()
+  }
+  const checks={}
+  if(location.search==="?mobile") {
+    const frame=document.createElement("iframe")
+    frame.width="390"
+    frame.height="844"
+    frame.src=location.pathname
+    document.body.append(frame)
+    frame.addEventListener("load",()=>{
+      const timer=setInterval(()=>{
+        const result=frame.contentDocument.body.dataset
+        if(result.checks){
+          Object.assign(document.body.dataset,result)
+          clearInterval(timer)
+        }
+      },100)
+    })
+  } else {
+  const fits=()=>document.documentElement.scrollWidth<=innerWidth && (!get("dialog")||get("dialog").scrollWidth<=get("dialog").clientWidth)
+  const save='dialog button[type=submit]'
+  const close='dialog button[type=button]'
+  try{
+    createRoot(get("#root")).render(h(QueryClientProvider,{client:new QueryClient({defaultOptions:{queries:{retry:false}}})},
+      h(ThemeProvider,null,h(MemoryRouter,{initialEntries:["/manager"]},h(Routes,null,
+        h(Route,{path:"/manager",element:h(ManagerPortalPage)}),
+        h(Route,{path:"/manager/forms",element:h(FormsPage)})
+      )))))
+    await wait()
+    await click("main > section:first-of-type button:last-child")
+    checks.noApprovals=approvalLoads===0
+    checks.cards=all("main [role=article]").length===3 && fits()
+    checks.status=get("main").textContent.includes("Quy trình nghỉ phép") && !!get('a[href="/manager/workflows?formId=b"]')
+    checks.noFilter=!get("main select")
+    await input("main input[type=search]","ố")
+    await input("main input[type=search]","ốm")
+    await new Promise(resolve=>setTimeout(resolve,450))
+    checks.debounce=searches.join(",")==="ốm"
+    checks.search=all("main [role=article]").length===1 && get("main").textContent.includes("Nghỉ ốm")
+    await input("main input[type=search]","")
+    await new Promise(resolve=>setTimeout(resolve,450))
+    await click("main [role=article] footer button")
+    checks.child=get("#catalog-code").disabled && get("#catalog-name").readOnly && fits()
+    await input("#catalog-sub","Nghỉ ốm")
+    await click(save)
+    checks.duplicate=!!get("dialog [role=alert]")
+    await input("#catalog-sub","Nghỉ riêng")
+    await click(save)
+    checks.add=all("main [role=article]").length===4
+    await click("main [role=article]:last-child footer button:nth-of-type(2)")
+    await input("#catalog-sub","Nghỉ việc riêng")
+    await click(save)
+    checks.edit=get("main").textContent.includes("Nghỉ việc riêng")
+    await click("main [role=article]:last-child footer button:last-of-type")
+    await click(close)
+    checks.cancel=rows.length===4
+    await click("main [role=article]:last-child footer button:last-of-type")
+    await click(save)
+    checks.deleted=rows.length===3
+    await click("main [role=article]:first-child footer button:last-of-type")
+    await click(save)
+    checks.inUse=!!get("dialog [role=alert]")
+    await click(close)
+    await click("main > div > div:first-child button")
+    await input("#catalog-code","OVERTIME")
+    await input("#catalog-name","Tăng ca")
+    await click(save)
+    checks.defaultName=rows.at(-1).subName==="Tăng ca" && fits()
+    manager(1)
+    await wait()
+    checks.readOnly=!!get("main [role=article]") && !get("main > div button") && fits()
+    document.body.dataset.result=Object.values(checks).every(Boolean)?"PASS":"FAIL"
+  }catch(e){document.body.dataset.error=e.message}
+  finally{document.body.dataset.width=innerWidth;document.body.dataset.checks=JSON.stringify(checks)}
+  }
+</script>
