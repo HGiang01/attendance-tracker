@@ -1,4 +1,4 @@
-package me.giangnguyen.attendancetracker.workflow;
+package me.giangnguyen.attendancetracker.workflow.step;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 

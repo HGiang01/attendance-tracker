@@ -1,21 +1,20 @@
-package me.giangnguyen.attendancetracker.workflow;
+package me.giangnguyen.attendancetracker.workflow.approval;
 
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.ColumnDefault;
-import org.hibernate.annotations.OnDelete;
-import org.hibernate.annotations.OnDeleteAction;
 
 import java.time.OffsetDateTime;
 import java.util.UUID;
+import me.giangnguyen.attendancetracker.form.Form;
 
 @Getter
 @Setter
 @Entity
-@Table(name = "approval_steps")
-public class ApprovalStep {
+@Table(name = "approval_workflows")
+public class ApprovalWorkflow {
     @Id
     @GeneratedValue(strategy = GenerationType.AUTO)
     @Column(name = "id", nullable = false)
@@ -23,26 +22,20 @@ public class ApprovalStep {
 
     @NotNull
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @OnDelete(action = OnDeleteAction.CASCADE)
-    @JoinColumn(name = "workflow_id", nullable = false)
-    private ApprovalWorkflow approvalWorkflow;
+    @JoinColumn(name = "form_id", nullable = false)
+    private Form form;
+
+    @Column(name = "created_by_id")
+    private UUID createdById;
 
     @NotNull
-    @Column(name = "step_order", nullable = false)
-    private Short stepOrder;
+    @Column(name = "name", nullable = false, length = Integer.MAX_VALUE)
+    private String name;
 
     @NotNull
-    @Column(name = "step_type", nullable = false)
-    private String stepType;
-
-    @Column(name = "compare_operator")
-    private String compareOperator;
-
-    private java.math.BigDecimal threshold;
-
-    @NotNull
-    @Column(name = "approval_level", nullable = false)
-    private Short approvalLevel;
+    @ColumnDefault("false")
+    @Column(name = "is_active", nullable = false)
+    private Boolean isActive;
 
     @ColumnDefault("now()")
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)

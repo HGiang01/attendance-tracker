@@ -6,6 +6,7 @@
   import "/src/index.css"
   import "/src/lib/i18n"
   import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+  import { toast } from "/src/components/ui/sonner"
   import { api } from "/src/lib/axios"
   import { createElement as h } from "react"
   import { createRoot } from "react-dom/client"
@@ -17,17 +18,30 @@
     return h(RequestForm,{projectId:"p",canTravel:true,projects:[],forms:forms.data??[],loadFailed:forms.isError})
   }
   const checks = {}
+  const withFile = location.search === "?file"
+  if (withFile) document.documentElement.classList.add("dark")
   api.defaults.adapter = async config => {
     const respond = data => ({config,status:200,data})
     if(config.url==="/forms") return respond([
-      {id:"disabled",code:"FIELD",name:"Field",subName:"Field",configured:false},
-      {id:"annual",code:"LEAVE",name:"Leave",subName:"Annual",configured:true}
+      {id:"disabled",type:"FIELD",name:"Field",configured:false},
+      {id:"annual",type:"LEAVE",name:"Phép năm",configured:true},
+      {id:"adjustment",type:"ATTENDANCE_ADJUSTMENT",name:"Cập nhật công",configured:true}
     ])
+    if(config.url==="/requests/limit") {
+      checks.limitGet=config.method==="get" && !!config.params.formId && !config.data
+      return respond({
+      policy:{limitValue:3,limitUnit:"COUNT",limitPeriod:"PER_MONTH"},
+      exceeded:true,used:3,requested:1,periodStart:"2040-02-01"
+    })
+    }
     if(config.url==="/requests/preview")return respond({hours:8,approvalLevel:2,
       approvers:[{id:"first",name:"A"},{id:"chosen",name:"B"}]})
     if(config.url==="/requests"){
-      const {draft,approverId}=JSON.parse(config.data)
-      checks.selected = approverId==="chosen"
+      if(withFile) checks.multipart=config.data instanceof FormData && config.data.get("request")?.type==="application/json"
+      const draft=withFile ? JSON.parse(await config.data.get("request").text()) : JSON.parse(config.data)
+      checks.selected = draft.approverId==="chosen"
+      checks.attachment = withFile ? config.data.get("file").name === "proof.pdf" : !draft.evidenceUrls
+      checks.formId = draft.formId === (withFile ? "annual" : "adjustment")
       checks.dates = draft.startAt==="2040-02-01T08:00:00+07:00" && draft.endAt==="2040-02-01T17:00:00+07:00"
       return respond("new")
     }
@@ -49,20 +63,39 @@
       ))))
     await wait()
     checks.disabled=get("option[value=disabled]").disabled
-    await input("select","annual")
-    await input("[name=start]","2040-02-01T08:00")
-    await input("[name=end]","2040-02-01T17:00")
+    await input("select",withFile ? "annual" : "adjustment")
+    await input("#startDate","2040-02-01")
+    if(withFile) await input("#endDate","2040-02-01")
+    await input("#startTime","08:00")
+    await input("#endTime","17:00")
+    checks.optional=!get("#request-file").required
+    checks.fits=document.documentElement.scrollWidth<=innerWidth
+    if(withFile){
+      const transfer=new DataTransfer()
+      transfer.items.add(new File(["%PDF-1.7"],"proof.pdf",{type:"application/pdf"}))
+      get("#request-file").files=transfer.files
+      get("#request-file").dispatchEvent(new Event("change",{bubbles:true}))
+      await wait()
+      checks.fileName=document.body.textContent.includes("proof.pdf")
+    }
+    await wait()
+    await wait()
+    checks.warning=get('[role=status]')?.textContent.includes("4 lần") ?? false
     get("form").requestSubmit()
     await wait()
     checks.required=!get("form").checkValidity() && !get("[name=approver]").multiple
     await input("[name=approver]","chosen")
     get("form").requestSubmit()
-    await wait()
+    for(let i=0;i<25 && !get("#done");i++) await wait()
     checks.done=!!get("#done")
+    checks.notification=toast.getHistory().some(entry => entry.description?.includes("4 lần"))
     document.body.dataset.result=checks.selected && Object.values(checks).every(Boolean)?"PASS":"FAIL"
   } catch(error) {
     document.body.dataset.error=error.message
   } finally {
     document.body.dataset.checks=JSON.stringify(checks)
+    const result=document.createElement("output")
+    result.textContent=document.body.dataset.error || document.body.dataset.result + " " + JSON.stringify(checks)
+    document.body.append(result)
   }
 </script>

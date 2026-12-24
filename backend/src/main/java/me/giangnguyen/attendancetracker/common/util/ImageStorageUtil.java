@@ -69,6 +69,38 @@ public class ImageStorageUtil {
         }
     }
 
+    public String uploadRequestAttachment(MultipartFile file) throws IOException {
+        String key = "requests/" + UUID.randomUUID();
+        String contentType;
+        if ("application/pdf".equals(file.getContentType())) {
+            try (InputStream stream = file.getInputStream()) {
+                if (!java.util.Arrays.equals(stream.readNBytes(5), "%PDF-".getBytes(java.nio.charset.StandardCharsets.US_ASCII))) {
+                    throw new InvalidImageException("Invalid PDF attachment.");
+                }
+            }
+            key += ".pdf";
+            contentType = "application/pdf";
+        } else {
+            String format = validateImage(file);
+            if (!"jpeg".equals(format) && !"png".equals(format)) {
+                throw new InvalidImageException("Expected JPEG, PNG or PDF.");
+            }
+            key += "jpeg".equals(format) ? ".jpg" : ".png";
+            contentType = "image/" + format;
+        }
+
+        PutObjectRequest upload = PutObjectRequest.builder()
+                .bucket(bucket)
+                .key(key)
+                .contentType(contentType)
+                .contentDisposition("attachment")
+                .build();
+        try (InputStream stream = file.getInputStream()) {
+            s3Client.putObject(upload, RequestBody.fromInputStream(stream, file.getSize()));
+        }
+        return key;
+    }
+
     public void deleteImage(String key) {
         s3Client.deleteObject(DeleteObjectRequest.builder().bucket(bucket).key(key).build());
     }

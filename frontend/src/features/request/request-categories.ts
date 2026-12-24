@@ -26,12 +26,13 @@ const assignments = [
 
 type Approval = {
   id: string
-  code: string
+  type: string
   requester: string
   category: string
   startAt: string
   endAt: string
   reason: string | null
+  evidenceUrls: string[]
 }
 
 export function useCachedApprovalCount(managerId: string) {
@@ -50,8 +51,8 @@ export function useApprovals(managerId: string) {
 export function useRequestCategories(managerId: string, count?: number) {
   const { data } = useApprovals(managerId)
   function withCount<T extends { key: string }>(item: T) {
-    const code = formCategories.find((t) => t.key === item.key)?.code
-    return { ...item, count: data?.filter((a) => a.code === code).length }
+    const type = formCategories.find((t) => t.key === item.key)?.type
+    return { ...item, count: data?.filter((a) => a.type === type).length }
   }
   return {
     groups: [

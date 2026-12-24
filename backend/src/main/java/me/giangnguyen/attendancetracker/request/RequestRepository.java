@@ -15,7 +15,7 @@ public interface RequestRepository extends JpaRepository<Request, UUID> {
     @Query("""
             select r from Request r join fetch r.form t
             where r.user.id = :userId and r.startAt < :until and r.endAt > :since
-              and r.status = 'APPROVED' and t.code in ('LEAVE', 'FIELD', 'BUSINESS_TRIP')
+              and r.status = 'APPROVED' and t.type in (LEAVE, FIELD, BUSINESS_TRIP)
             order by r.startAt, r.id
             """)
     List<Request> findApprovedRequests(
@@ -33,7 +33,19 @@ public interface RequestRepository extends JpaRepository<Request, UUID> {
             SELECT count(r) FROM Request r WHERE r.user.id = :userId AND r.form.id = :formId
               AND r.startAt >= :since AND r.startAt < :until AND r.status IN ('PENDING','APPROVED')
             """)
-    long countMonthlyRequestsByUserAndForm(
+    long countRequestsByUserAndFormInPeriod(
+            @Param("userId") UUID userId,
+            @Param("formId") UUID formId,
+            @Param("since") OffsetDateTime since,
+            @Param("until") OffsetDateTime until);
+
+    @Query("""
+            SELECT r FROM Request r LEFT JOIN FETCH r.shift
+            WHERE r.user.id = :userId AND r.form.id = :formId
+              AND r.startAt < :until AND r.endAt > :since
+              AND r.status IN ('PENDING', 'APPROVED')
+            """)
+    List<Request> findPendingAndApprovedRequestsByUserAndForm(
             @Param("userId") UUID userId,
             @Param("formId") UUID formId,
             @Param("since") OffsetDateTime since,
@@ -44,12 +56,12 @@ public interface RequestRepository extends JpaRepository<Request, UUID> {
                 WHERE r.user_id = :userId AND r.status IN ('PENDING','APPROVED')
                 AND CAST(r.start_at AT TIME ZONE 'Asia/Ho_Chi_Minh' AS date) <= :endDate
                 AND CAST(r.end_at AT TIME ZONE 'Asia/Ho_Chi_Minh' AS date) >= :startDate
-                AND ((:code <> 'OVERTIME' AND f.code IN ('LEAVE','FIELD','BUSINESS_TRIP'))
-                  OR (:code IN ('OVERTIME','BUSINESS_TRIP') AND f.code IN ('OVERTIME','BUSINESS_TRIP'))))
+                AND ((:type <> 'OVERTIME' AND f.type IN ('LEAVE','FIELD','BUSINESS_TRIP'))
+                  OR (:type IN ('OVERTIME','BUSINESS_TRIP') AND f.type IN ('OVERTIME','BUSINESS_TRIP'))))
             """)
     boolean hasScheduleConflict(
             @Param("userId") UUID userId,
-            @Param("code") String code,
+            @Param("type") String type,
             @Param("startDate") LocalDate start,
             @Param("endDate") LocalDate end);
 }

@@ -1,6 +1,7 @@
-package me.giangnguyen.attendancetracker.request;
+package me.giangnguyen.attendancetracker.request.approval;
 
 import lombok.RequiredArgsConstructor;
+import me.giangnguyen.attendancetracker.request.RequestAttachmentService;
 import me.giangnguyen.attendancetracker.request.dto.PendingApprovalResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -16,11 +17,15 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class ApprovalInboxService {
     private final RequestApprovalRepository requestApprovalRepository;
+    private final RequestAttachmentService requestAttachmentService;
 
     @PreAuthorize("hasRole('MANAGER')")
     @Transactional(readOnly = true)
     public List<PendingApprovalResponse> pending(UUID approver) {
-        return requestApprovalRepository.findPendingApprovalsByApprover(approver);
+        return requestApprovalRepository.findPendingApprovalsByApprover(approver).stream()
+                .map(item -> new PendingApprovalResponse(item.id(), item.type(), item.requester(), item.category(),
+                        item.startAt(), item.endAt(), item.reason(), requestAttachmentService.getAttachmentUrls(item.evidenceUrls())))
+                .toList();
     }
 
     @PreAuthorize("hasRole('MANAGER')")

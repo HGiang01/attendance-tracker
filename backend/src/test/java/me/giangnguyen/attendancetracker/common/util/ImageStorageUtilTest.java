@@ -36,6 +36,21 @@ class ImageStorageUtilTest {
     }
 
     @Test
+    void storesRequestImagesAndPdfUnderGeneratedKeys() throws IOException {
+        assertTrue(storage.uploadRequestAttachment(png(8, 8)).endsWith(".png"));
+        var pdf = new MockMultipartFile("file", "proof.pdf", "application/pdf",
+                "%PDF-1.7".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        String key = storage.uploadRequestAttachment(pdf);
+        assertTrue(key.startsWith("requests/"));
+        assertTrue(key.endsWith(".pdf"));
+        verify(client, times(2)).putObject(request.capture(), body.capture());
+        assertEquals("application/pdf", request.getValue().contentType());
+        assertEquals("attachment", request.getValue().contentDisposition());
+        var invalid = new MockMultipartFile("file", "fake.pdf", "application/pdf", new byte[]{1, 2});
+        assertThrows(InvalidImageException.class, () -> storage.uploadRequestAttachment(invalid));
+    }
+
+    @Test
     void signsTemporaryUrlForConfiguredBucket() {
         try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext()) {
             TestPropertySourceUtils.addInlinedPropertiesToEnvironment(context,

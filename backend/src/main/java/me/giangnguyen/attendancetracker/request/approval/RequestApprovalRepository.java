@@ -1,4 +1,4 @@
-package me.giangnguyen.attendancetracker.request;
+package me.giangnguyen.attendancetracker.request.approval;
 
 import jakarta.persistence.LockModeType;
 import me.giangnguyen.attendancetracker.request.dto.PendingApprovalResponse;
@@ -13,7 +13,7 @@ import java.util.UUID;
 
 public interface RequestApprovalRepository extends JpaRepository<RequestApproval, UUID> {
     @Query("""
-            SELECT a.id, f.code, u.fullName, f.subName, r.startAt, r.endAt, r.reason
+            SELECT a.id, f.type, u.fullName, f.name, r.startAt, r.endAt, r.reason, r.evidenceUrls
             FROM RequestApproval a JOIN a.request r JOIN r.user u JOIN r.form f
             WHERE a.approver.id = :approver AND a.status = 'PENDING' AND r.status = 'PENDING'
             ORDER BY a.createdAt

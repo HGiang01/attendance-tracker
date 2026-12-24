@@ -1,4 +1,4 @@
-package me.giangnguyen.attendancetracker.request;
+package me.giangnguyen.attendancetracker.request.approval;
 
 import java.time.OffsetDateTime;
 import java.util.UUID;
@@ -17,7 +17,8 @@ import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
-import me.giangnguyen.attendancetracker.workflow.ApprovalStep;
+import me.giangnguyen.attendancetracker.request.Request;
+import me.giangnguyen.attendancetracker.workflow.step.ApprovalStep;
 import me.giangnguyen.attendancetracker.user.User;
 
 @Getter

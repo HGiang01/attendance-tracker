@@ -27,7 +27,7 @@ export function RequestInboxPage() {
         backTo={activation || type ? "/manager/requests" : "/manager"}
       />
       {type ? (
-        <ApprovalList managerId={managerId} code={type.code} />
+        <ApprovalList managerId={managerId} type={type.type} />
       ) : activation ? (
         <PendingUsers managerId={managerId} />
       ) : (

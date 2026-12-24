@@ -4,9 +4,13 @@ import lombok.RequiredArgsConstructor;
 import me.giangnguyen.attendancetracker.form.Form;
 import me.giangnguyen.attendancetracker.form.FormService;
 import me.giangnguyen.attendancetracker.user.UserService;
+import me.giangnguyen.attendancetracker.workflow.approval.ApprovalWorkflow;
+import me.giangnguyen.attendancetracker.workflow.approval.ApprovalWorkflowRepository;
 import me.giangnguyen.attendancetracker.workflow.dto.UpdateWorkflowRequest;
 import me.giangnguyen.attendancetracker.workflow.dto.WorkflowResponse;
 import me.giangnguyen.attendancetracker.workflow.dto.WorkflowRule;
+import me.giangnguyen.attendancetracker.workflow.step.ApprovalStep;
+import me.giangnguyen.attendancetracker.workflow.step.ApprovalStepRepository;
 import me.giangnguyen.attendancetracker.workflow.type.WorkflowMatch;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
@@ -99,7 +103,16 @@ public class WorkflowService {
                                 .map(step -> new WorkflowRule(step.getStepType(), step.getCompareOperator(),
                                         step.getThreshold(), step.getApprovalLevel()))
                                 .toList()))
-                .orElseGet(() -> new WorkflowResponse(null, form.getSubName(), List.of()));
+                .orElseGet(() -> new WorkflowResponse(null, defaultWorkflowName(form), List.of()));
+    }
+
+    private String defaultWorkflowName(Form form) {
+        String name = "Quy trình " + form.getName();
+        if (name.length() <= 255) {
+            return name;
+        }
+        int end = Character.isHighSurrogate(name.charAt(254)) ? 254 : 255;
+        return name.substring(0, end).stripTrailing();
     }
 
     private boolean matches(ApprovalStep step, long count, BigDecimal hours) {

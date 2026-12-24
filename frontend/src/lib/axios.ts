@@ -10,7 +10,7 @@ export const api = axios.create({
     import.meta.env.DEV && typeof window !== "undefined"
       ? devApiBaseUrl(baseUrl, window.location.hostname)
       : baseUrl,
-  timeout: 35_000,
+  // timeout: 35_000,
   withCredentials: true,
 })
 

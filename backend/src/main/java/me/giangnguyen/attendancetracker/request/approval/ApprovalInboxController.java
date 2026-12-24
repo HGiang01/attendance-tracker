@@ -1,4 +1,4 @@
-package me.giangnguyen.attendancetracker.request;
+package me.giangnguyen.attendancetracker.request.approval;
 
 import lombok.RequiredArgsConstructor;
 import me.giangnguyen.attendancetracker.request.dto.PendingApprovalResponse;

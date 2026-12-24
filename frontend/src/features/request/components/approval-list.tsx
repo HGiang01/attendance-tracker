@@ -8,10 +8,10 @@ import { useApprovals } from "../request-categories"
 
 export function ApprovalList({
   managerId,
-  code,
+  type,
 }: {
   managerId: string
-  code: string
+  type: string
 }) {
   const { t } = useTranslation("common")
   const client = useQueryClient()
@@ -30,7 +30,7 @@ export function ApprovalList({
   })
   if (query.isError) return <p role="alert">{t("manager.inbox.failed")}</p>
   if (!query.data) return <p>…</p>
-  const items = query.data.filter((a) => a.code === code)
+  const items = query.data.filter((a) => a.type === type)
   if (!items.length) return <p>{t("manager.inbox.empty")}</p>
   return (
     <section className="grid gap-3">
@@ -43,6 +43,17 @@ export function ApprovalList({
             {vietnamTime(item.startAt)} – {vietnamTime(item.endAt)}
           </p>
           {item.reason && <p className="break-words">{item.reason}</p>}
+          {item.evidenceUrls?.map((url) => (
+            <a
+              key={url}
+              href={url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-fit text-sm underline underline-offset-4"
+            >
+              {t("submission.download")}
+            </a>
+          ))}
           <div className="flex gap-2">
             {(["approve", "reject"] as const).map((action) => (
               <Button

@@ -1,7 +1,10 @@
 package me.giangnguyen.attendancetracker.request;
 
+import me.giangnguyen.attendancetracker.form.type.FormType;
 import me.giangnguyen.attendancetracker.form.Form;
-import static org.mockito.Mockito.mock;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.junit.jupiter.MockitoExtension;
 import me.giangnguyen.attendancetracker.project.Project;
 import me.giangnguyen.attendancetracker.project.Shift;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -9,14 +12,16 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@ExtendWith(MockitoExtension.class)
 class RequestServiceTests {
+    @InjectMocks RequestService service;
+
     @ParameterizedTest
     @ValueSource(strings = {"FIELD", "BUSINESS_TRIP", "LEAVE", "OVERTIME"})
     void resolvesShiftFromRequestOnlyWhenRequired(String code) {
         Form type = new Form();
-        type.setCode(code);
+        type.setType(FormType.valueOf(code));
         Request request = new Request();
-        RequestService service = new RequestService(mock(RequestRepository.class));
 
         boolean requiresShift = code.equals("FIELD") || code.equals("BUSINESS_TRIP");
         Project project = null;
@@ -32,7 +37,7 @@ class RequestServiceTests {
         service.assignReferences(request, type, project, shift);
         assertSame(type, request.getForm());
         assertSame(project, request.getProject());
-        assertEquals(code, request.getForm().getCode());
+        assertEquals(code, request.getForm().getType().name());
         if (requiresShift) {
             assertSame(request.getProject(), request.getShift().getProject());
         } else {

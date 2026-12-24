@@ -1,7 +1,8 @@
 package me.giangnguyen.attendancetracker.request;
 
+import me.giangnguyen.attendancetracker.form.type.FormType;
 import me.giangnguyen.attendancetracker.project.Shift;
-import me.giangnguyen.attendancetracker.request.dto.RequestDraft;
+import me.giangnguyen.attendancetracker.request.dto.RequestPreviewRequest;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -14,11 +15,15 @@ final class RequestDuration {
 
     private RequestDuration() {}
 
-    static BigDecimal hours(RequestDraft draft, String code, Shift shift) {
-        var start = draft.startAt().atZoneSameInstant(VIETNAM).toLocalDateTime();
-        var end = draft.endAt().atZoneSameInstant(VIETNAM).toLocalDateTime();
+    static BigDecimal elapsedHours(RequestPreviewRequest draft) {
+        Duration elapsed = Duration.between(draft.startAt(), draft.endAt());
+        return BigDecimal.valueOf(elapsed.getSeconds()).add(BigDecimal.valueOf(elapsed.getNano(), 9))
+                .divide(BigDecimal.valueOf(3600), 6, RoundingMode.HALF_UP);
+    }
+
+    static long seconds(LocalDateTime start, LocalDateTime end, FormType type, Shift shift) {
         long seconds = 0;
-        if ("OVERTIME".equals(code)) {
+        if (type == FormType.OVERTIME) {
             seconds = Duration.between(start, end).getSeconds();
         } else {
             for (var day = start.toLocalDate(); !day.isAfter(end.toLocalDate()); day = day.plusDays(1)) {
@@ -31,7 +36,7 @@ final class RequestDuration {
                 }
             }
         }
-        return BigDecimal.valueOf(seconds).divide(BigDecimal.valueOf(3600), 6, RoundingMode.HALF_UP);
+        return seconds;
     }
 
     private static long overlap(LocalDateTime start, LocalDateTime end, LocalDateTime from, LocalDateTime to) {

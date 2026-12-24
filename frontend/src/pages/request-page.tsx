@@ -13,11 +13,12 @@ export function RequestPage() {
   if (!user || user.positionLevel === 2) return <Navigate to="/" replace />
   return (
     <main className="site-page">
-      <SiteHeader subtitle={t("submission.title")} />
+      <SiteHeader subtitle={t("submission.section")} />
       <section className="employee-content">
         <RequestForm
           key={user.id}
           forms={forms.data ?? []}
+          loading={forms.isPending}
           loadFailed={forms.isError}
           projectId={user.projectId}
           canTravel={user.role === "EMPLOYEE"}
