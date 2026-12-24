@@ -1,14 +1,30 @@
 # Repository Guidelines
 
-- When updating request, workflow and project, follow the form package conventions in my-dev. Keep API records in dto/ and use type/ for domain enums and internal results such as ProjectTag and WorkflowMatch.
+- When updating request, workflow and project, follow the form package conventions in my-dev. Keep API records together in one dto/ at the feature root instead of splitting them across subpackages. Use type/ for domain enums and internal results such as ProjectTag and WorkflowMatch.
 
+- When creating requests, keep RequestController and RequestService in request/ and API records in request/dto/ instead of a submission package. Read limits with GET and allow every request type to omit evidence.
+- When drafting a request, show history-based limit warnings as dates change instead of waiting for approver lookup or blocking submission.
 - When injecting backend dependencies, use the full type name in lower camel case (formRepository, userService) and name queries after the data returned instead of using aliases or vague labels like findCatalog.
+- When checking form name uniqueness, query the repository before saving in FormService instead of handling form-specific constraints in GlobalExceptionHandler.
+- When reporting form business errors, use feature exceptions extending ApplicationException and handle their errorCode in the UI instead of inferring the cause from HTTP status alone.
 - When managing forms, expose only /api/v1/forms, use operation-specific DTOs and put queries in repositories instead of adding route aliases or SQL in services.
 - When opening the manager portal, read cached counts instead of loading approvals before the inbox opens.
-- When showing the form catalog, render each name and subName pair as its own card with debounced text search and no category filter and flag missing workflows in red instead of grouping several entries in one card.
+- When showing the form catalog, render each unique type and name pair as its own card with debounced text search and no category filter and flag missing workflows in red instead of grouping several entries in one card.
 - When showing missing workflows on form cards, use a red circled info icon instead of a dot and keep the settings button at the far right when available.
 - When labeling form card icons, use frontend/src/components/ui/tooltip.tsx for info, settings, edit and delete instead of custom hints or browser titles.
+- When creating or updating a fixed form limit, require value, unit and period together instead of accepting partial limits. Keep description and legal basis optional.
+- When measuring form policy days, use DAY based on scheduled shift hours excluding breaks instead of separate calendar and working day units.
+- When entering form policy limits, use direct decimal input instead of min/max controls with small step increments.
+- When saving form edits, update the detail cache from the PUT response and refresh the catalog instead of refetching the open form.
+- When evaluating workflow durations, use elapsed time from startAt to endAt and 24 hours per day instead of counting shift hours.
+- When editing workflow durations, offer minutes, hours and days without a conversion note below the selector and persist decimal hours instead of storing a separate unit.
+- When suggesting a new workflow name, prefix the form name with "Quy trình " instead of using the form name alone. Preserve saved workflow names.
+- When presenting workflow rules, put the warning below the name, emphasize the first match and level-only rule, and show the summary as unnumbered rows instead of numbered cards.
+- When laying out the workflow editor, align both column headings and panels and keep the shared save footer in normal flow below the rules instead of sticking it over the content.
+- When sizing form catalog and workflow controls, match the 40 px add button on cards, dialogs and rule editors instead of using compact controls.
 - When styling form card buttons, use the theme's default outline hover colors instead of adding a primary border on hover.
+- When styling the form details arrow, inherit the button text color instead of applying the primary color.
+- When defining form_policy, use form_id as the shared primary key and foreign key to form instead of duplicating type or name. Omit conditions, note and pay fields.
 
 - When exposing request workflows, restrict the portal button, page and API for viewing, creating and editing to level 2 managers instead of giving other managers read-only access.
 
