@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { useTranslation } from "react-i18next"
-import { Plus, Save } from "lucide-react"
+import { Trans, useTranslation } from "react-i18next"
+import { Plus, Save, TriangleAlert } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { toast } from "@/components/ui/sonner"
@@ -11,6 +11,7 @@ import {
   type WorkflowConfig,
   type WorkflowStep,
 } from "../api/workflow"
+import { WorkflowSummary } from "./workflow-summary"
 import { WorkflowStepCard } from "./workflow-step-card"
 
 type Props = { id: string; onSaved: () => void }
@@ -70,18 +71,36 @@ export function WorkflowEditor({ id, onSaved }: Props) {
         }
       }}
     >
-      <aside className="grid min-w-0 gap-4 border bg-card p-4 text-sm">
-        <label className="grid gap-2 font-medium">
+      <aside className="grid min-w-0 gap-3">
+        <label htmlFor="workflow-name" className="font-semibold">
           {t("name")}
+        </label>
+        <div className="grid gap-4 border bg-card p-4 text-sm">
           <Input
+            id="workflow-name"
+            className="h-10"
             value={config?.name ?? ""}
             disabled={!config || saving}
             required
             maxLength={255}
             onChange={(e) => change({ name: e.target.value })}
           />
-        </label>
-        <p className="leading-relaxed text-muted-foreground">{t("routing")}</p>
+          <div
+            id="workflow-routing"
+            role="note"
+            className="flex items-start gap-2.5 border-l-2 border-primary bg-muted/60 p-3 leading-relaxed"
+          >
+            <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+            <p>
+              <Trans
+                ns="common"
+                i18nKey="manager.workflow.routing"
+                components={{ emphasis: <strong className="font-bold" /> }}
+              />
+            </p>
+          </div>
+        </div>
+        {config && <WorkflowSummary rules={rules} />}
       </aside>
       <fieldset disabled={!config || saving} className="grid min-w-0 gap-3">
         <h2 className="font-semibold">
@@ -106,29 +125,34 @@ export function WorkflowEditor({ id, onSaved }: Props) {
             }
           />
         ))}
-        <div className="flex flex-wrap gap-2">
+        <div className="grid gap-2 sm:grid-cols-3">
           {(["DURATION", "COUNT", "LEVEL"] as const).map((kind) => (
             <Button
               type="button"
               key={kind}
+              className="h-10 w-full"
               disabled={
                 kind === "LEVEL" && rules.some((s) => s.stepType === "LEVEL")
               }
               variant="outline"
               onClick={() => add(kind)}
             >
-              <Plus />
+              <Plus className="size-5" />
               {t(kind)}
             </Button>
           ))}
         </div>
-        <footer className="sticky bottom-0 bg-background py-3">
-          <Button type="submit" className="w-full" disabled={!rules.length}>
-            <Save />
-            {t("save")}
-          </Button>
-        </footer>
       </fieldset>
+      <footer className="flex justify-end border-t pt-4 lg:col-span-2">
+        <Button
+          type="submit"
+          className="h-10 w-full px-4 sm:w-auto"
+          disabled={!config || saving || !rules.length}
+        >
+          <Save className="size-5" />
+          {t("save")}
+        </Button>
+      </footer>
     </form>
   )
 }
