@@ -24,16 +24,13 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
-    public ProblemDetail handleUnreadableBody(HttpMessageNotReadableException ex) {
-        return handleApplicationException(new ApplicationException(
-                HttpStatus.BAD_REQUEST, "INVALID_REQUEST_BODY",
-                "Request body is missing or invalid"));
+    public ProblemDetail handleUnreadableBody() {
+        return handleApplicationException(new InvalidRequestBodyException());
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ProblemDetail handleDataConflict() {
-        return handleApplicationException(new ApplicationException(
-                HttpStatus.CONFLICT, "DATA_CONFLICT", "Unable to save the supplied data"));
+        return handleApplicationException(new DataConflictException());
     }
 
     @ExceptionHandler(AccessDeniedException.class)

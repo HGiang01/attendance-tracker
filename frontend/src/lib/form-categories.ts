@@ -1,16 +1,19 @@
 export const formCategories = [
-  { key: "leave", code: "LEAVE" },
-  { key: "lateEarly", code: "LATE_EARLY" },
-  { key: "correction", code: "ATTENDANCE_ADJUSTMENT" },
-  { key: "travel", code: "BUSINESS_TRIP" },
-  { key: "field", code: "FIELD" },
-  { key: "overtime", code: "OVERTIME" },
+  { key: "leave", type: "LEAVE" },
+  { key: "lateEarly", type: "LATE_EARLY" },
+  { key: "correction", type: "ATTENDANCE_ADJUSTMENT" },
+  { key: "travel", type: "BUSINESS_TRIP" },
+  { key: "field", type: "FIELD" },
+  { key: "overtime", type: "OVERTIME" },
 ] as const
 
 export type Form = {
   id: string
-  code: string
+  type: (typeof formCategories)[number]["type"]
   name: string
-  subName: string
   configured: boolean
+}
+
+export function formTypeKey(type: Form["type"]) {
+  return formCategories.find((item) => item.type === type)!.key
 }

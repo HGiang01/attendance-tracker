@@ -22,7 +22,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
-import { formCategories, type Form } from "@/lib/form-categories"
+import { formTypeKey, type Form } from "@/lib/form-categories"
 import type { CatalogAction } from "./form-dialog"
 
 const icons = {
@@ -58,7 +58,7 @@ function IconButton({
           <Button
             variant="outline"
             size="icon"
-            className="rounded-none text-muted-foreground"
+            className="size-10 rounded-none text-muted-foreground"
           />
         }
         aria-label={label}
@@ -79,10 +79,9 @@ function IconButton({
 
 export function FormCard({ item, canEdit, onAction }: Props) {
   const { t } = useTranslation("common", { keyPrefix: "manager.catalog" })
-  const key = formCategories.find(
-    (category) => category.code === item.code
-  )?.key
-  const Icon = key ? icons[key] : FilePenLine
+  const { t: inbox } = useTranslation("common", { keyPrefix: "manager.inbox" })
+  const key = formTypeKey(item.type)
+  const Icon = icons[key]
   const [panel, setPanel] = useState<"details" | "workflow" | null>(null)
 
   return (
@@ -103,22 +102,22 @@ export function FormCard({ item, canEdit, onAction }: Props) {
           </span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-xs font-medium text-muted-foreground">
-              {item.name}
+              {inbox(key)}
             </p>
             <h2
               id={"form-" + item.id}
               className="mt-0.5 truncate text-base leading-[22px] font-semibold"
             >
-              {item.subName}
+              {item.name}
             </h2>
           </div>
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="flex shrink-0 items-center gap-2">
             {!item.configured && (
               <IconButton
                 hint={t("unconfigured") + ". " + t("setupHint")}
                 label={t("unconfigured")}
               >
-                <Info className="text-destructive/75" aria-hidden />
+                <Info className="size-5 text-destructive" aria-hidden />
               </IconButton>
             )}
             {canEdit && (
@@ -127,38 +126,37 @@ export function FormCard({ item, canEdit, onAction }: Props) {
                 label={t("setup")}
                 onClick={() => setPanel("workflow")}
               >
-                <Settings />
+                <Settings className="size-5" />
               </IconButton>
             )}
           </div>
         </header>
-        <footer className="mt-auto flex items-center gap-1 border-t pt-3">
+        <footer className="mt-auto flex items-center gap-2 border-t pt-3">
           {canEdit && (
             <>
               <IconButton
                 hint={t("edit")}
-                label={t("editItem", { name: item.subName })}
+                label={t("editItem", { name: item.name })}
                 onClick={() => onAction({ kind: "edit", item })}
               >
-                <Pencil />
+                <Pencil className="size-5" />
               </IconButton>
               <IconButton
                 hint={t("delete")}
-                label={t("removeItem", { name: item.subName })}
+                label={t("removeItem", { name: item.name })}
                 onClick={() => onAction({ kind: "remove", item })}
               >
-                <Trash2 />
+                <Trash2 className="size-5" />
               </IconButton>
             </>
           )}
           <Button
             variant="outline"
-            size="sm"
-            className="ml-auto h-8 gap-1 rounded-none px-3"
+            className="ml-auto h-10 rounded-none px-3 sm:px-4"
             onClick={() => setPanel("details")}
           >
             {t("details")}
-            <ArrowRight className="size-3.5 text-primary" aria-hidden />
+            <ArrowRight className="size-4" aria-hidden />
           </Button>
         </footer>
       </CardContent>

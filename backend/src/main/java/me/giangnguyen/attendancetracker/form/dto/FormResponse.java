@@ -4,9 +4,9 @@ import java.util.UUID;
 
 public record FormResponse(
         UUID id,
-        String code,
+        String type,
         String name,
-        String subName,
         boolean configured,
-        String workflowName
+        String workflowName,
+        FormPolicyResponse policy
 ) {}

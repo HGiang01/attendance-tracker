@@ -1,5 +1,6 @@
 package me.giangnguyen.attendancetracker.attendance;
 
+import me.giangnguyen.attendancetracker.form.type.FormType;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -288,7 +289,7 @@ class AttendanceServiceTests {
         user.getDefaultShift().setWorkingDays(List.of(date.plusDays(1).getDayOfWeek().getValue()));
         var request = new Request();
         request.setForm(new me.giangnguyen.attendancetracker.form.Form());
-        request.getForm().setCode(mode);
+        request.getForm().setType(FormType.valueOf(mode));
         var project = new Project();
         project.setName("Site");
         request.setProject(project);
@@ -307,7 +308,7 @@ class AttendanceServiceTests {
     void leaveAndDisabledAttendanceDoNotCreateSchedules() {
         var request = new Request();
         request.setForm(new me.giangnguyen.attendancetracker.form.Form());
-        request.getForm().setCode("LEAVE");
+        request.getForm().setType(FormType.LEAVE);
         when(requestService.findApprovedRequestForDate(id, date)).thenReturn(Optional.of(request));
         assertThrows(InvalidWorkScheduleException.class, () -> service.getUserAttendanceByDate(id, date));
         user.setIsAttendanceRequired(false);

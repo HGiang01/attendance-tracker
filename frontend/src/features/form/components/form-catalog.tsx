@@ -54,7 +54,7 @@ export function FormCatalog({ canEdit }: { canEdit: boolean }) {
       ) : isError ? (
         <div role="alert" className="grid justify-items-center gap-3 py-10">
           {label("loadError")}
-          <Button variant="outline" onClick={() => void refetch()}>
+          <Button className="h-10 px-4" variant="outline" onClick={() => void refetch()}>
             <RotateCcw data-icon="inline-start" />
             {label("retry")}
           </Button>

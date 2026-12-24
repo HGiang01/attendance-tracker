@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import type { Form } from "./get-forms"
+import type { Form, FormPolicy } from "./get-forms"
 import { api } from "@/lib/axios"
 
-type Payload = Pick<Form, "code" | "name"> & { subName: string | null }
+type Payload = Pick<Form, "type" | "name"> & { policy?: FormPolicy }
 type Change =
   | { action: "create"; data: Payload }
   | { action: "edit"; id: string; data: Payload }
@@ -21,10 +21,16 @@ export function useChangeForm() {
         return (await api.put<Form>(path + "/" + change.id, change.data)).data
       return (await api.post<Form>(path, change.data)).data
     },
-    onSuccess: async (_saved, change) => {
-      await client.invalidateQueries({ queryKey: ["forms"] })
-      if (change.action !== "create")
+    onSuccess: async (saved, change) => {
+      if (change.action === "edit") {
+        client.setQueryData(["form", change.id], saved)
+      } else if (change.action === "remove") {
+        client.removeQueries({ queryKey: ["form", change.id] })
+      }
+      if (change.action !== "create") {
         void client.invalidateQueries({ queryKey: ["workflow", change.id] })
+      }
+      await client.invalidateQueries({ queryKey: ["forms"] })
     },
   })
 }

@@ -1,5 +1,6 @@
 package me.giangnguyen.attendancetracker.form;
 
+import me.giangnguyen.attendancetracker.form.type.FormType;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
@@ -20,15 +21,13 @@ public class Form {
     private UUID id;
 
     @NotNull
-    @Column(name = "code", nullable = false, length = Integer.MAX_VALUE)
-    private String code;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "type", nullable = false)
+    private FormType type;
 
     @NotNull
     @Column(name = "name", nullable = false, length = Integer.MAX_VALUE)
     private String name;
-
-    @Column(name = "sub_name", nullable = false)
-    private String subName;
 
     @ColumnDefault("now()")
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)

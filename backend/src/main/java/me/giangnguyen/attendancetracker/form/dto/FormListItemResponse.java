@@ -4,8 +4,7 @@ import java.util.UUID;
 
 public record FormListItemResponse(
         UUID id,
-        String code,
+        String type,
         String name,
-        String subName,
         boolean configured
 ) {}

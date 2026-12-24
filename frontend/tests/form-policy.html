@@ -1,0 +1,215 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<div id="root"></div>
+<output id="result">waiting</output>
+<script type="module">
+  import "/src/index.css"
+  import "/src/lib/i18n"
+  import { createElement } from "react"
+  import { createRoot } from "react-dom/client"
+  import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+  import { FormCatalog } from "/src/features/form"
+  import { api } from "/src/lib/axios"
+
+  const item = { id: "annual", name: "Phép năm", type: "LEAVE", configured: false }
+  let policy = {
+    description: "Annual leave",
+    limitValue: 12,
+    limitUnit: "DAY",
+    limitPeriod: "PER_YEAR",
+    legalBasis: "Article 113",
+  }
+  let workflow = { workflowId: null, name: item.name, rules: [] }
+  const requests = []
+  api.defaults.adapter = async config => {
+    requests.push(config.method.toUpperCase() + " " + config.url)
+    if (config.url === "/workflows/annual") {
+      if (config.method === "put") workflow = JSON.parse(config.data)
+      return { config, data: workflow, status: 200 }
+    }
+    if (config.method === "put") policy = JSON.parse(config.data).policy
+    const data = config.url === "/forms" ? [item] : { ...item, policy }
+    return { config, data, status: 200 }
+  }
+  const find = selector => document.querySelector(selector)
+  const check = (ok, message) => {
+    if (!ok) throw Error(message)
+  }
+  async function waitFor(predicate) {
+    for (let i = 0; i < 100; i++) {
+      if (predicate()) return
+      await new Promise(resolve => setTimeout(resolve, 25))
+    }
+    throw Error("Timeout " + predicate)
+  }
+  async function run() {
+    createRoot(find("#root")).render(createElement(QueryClientProvider,
+      { client: new QueryClient() }, createElement(FormCatalog, { canEdit: true })))
+    await waitFor(() => find("footer button"))
+    const buttons = [...document.querySelectorAll('[role="article"] button')]
+    check(buttons.length === 5 && buttons.every(b => b.offsetHeight === 40), "Card button sizes")
+    check(document.documentElement.scrollWidth <= innerWidth, "Card overflow")
+    requests.length = 0
+    find("footer button").click()
+    await waitFor(() => find("#limitValue"))
+    check(find("details").open && find("#limitValue").value === "12", "Current limit")
+    check(find("#limitUnit").value === "DAY" && find("#limitPeriod").value === "PER_YEAR", "Unit and period")
+    check(find("#description").value === policy.description && find("#legalBasis").value === policy.legalBasis, "Policy text")
+    check(find("dialog").scrollWidth <= find("dialog").clientWidth, "Dialog overflow")
+    check([...document.querySelectorAll("dialog button")].every(b => b.offsetHeight === 40), "Dialog button sizes")
+    const select = async (selector, value) => {
+      const field = find(selector)
+      field.value = value
+      field.dispatchEvent(new Event("change", { bubbles: true }))
+      await new Promise(resolve => setTimeout(resolve, 25))
+    }
+    const expectedUnits = {
+      LEAVE: "HOUR,DAY,COUNT",
+      LATE_EARLY: "MINUTE,HOUR,COUNT",
+      ATTENDANCE_ADJUSTMENT: "COUNT",
+      BUSINESS_TRIP: "DAY,COUNT",
+      FIELD: "HOUR,DAY,COUNT",
+      OVERTIME: "MINUTE,HOUR,COUNT",
+    }
+    for (const [type, expected] of Object.entries(expectedUnits)) {
+      await select("#catalog-type", type)
+      const units = [...find("#limitUnit").options].map(o => o.value).filter(Boolean)
+      check(units.join() === expected, "Units for " + type)
+    }
+    await select("#limitUnit", "COUNT")
+    check(!find('#limitPeriod option[value="PER_EVENT"]'), "Count needs recurring period")
+    find("#limitValue").value = "1.5"
+    find('button[type="submit"]').click()
+    await waitFor(() => document.activeElement === find("#limitValue"))
+    check(requests.length === 1, "Fractional count rejected before saving")
+    await select("#catalog-type", "LEAVE")
+    await select("#limitUnit", "DAY")
+    const limit = find("#limitValue")
+    check(limit.inputMode === "decimal" && limit.type === "text", "Direct decimal input")
+    for (const value of ["", "14", "14.5", "0,25"]) {
+      limit.value = value
+      check(limit.checkValidity(), "Expected valid limit " + value)
+    }
+    for (const value of ["0", "-1", "1.234", "abc"]) {
+      limit.value = value
+      check(!limit.checkValidity(), "Expected invalid limit " + value)
+    }
+    limit.value = "234"
+    find("#limitUnit").value = ""
+    find("#limitPeriod").value = ""
+    find('button[type="submit"]').click()
+    await waitFor(() => document.activeElement === find("#limitUnit"))
+    check(requests.length === 1, "Missing unit must prevent PUT")
+    find("#limitUnit").value = "DAY"
+    find('button[type="submit"]').click()
+    await waitFor(() => document.activeElement === find("#limitPeriod"))
+    check(requests.length === 1, "Missing period must prevent PUT")
+    find("#limitPeriod").value = "PER_YEAR"
+    limit.value = "14,5"
+    find('button[type="submit"]').click()
+    await waitFor(() => !find("dialog"))
+    check(requests.join(", ") === "GET /forms/annual, PUT /forms/annual, GET /forms",
+      "Unexpected edit requests: " + requests.join(", "))
+    check(policy.limitValue === 14.5, "Saved limit")
+    find("footer button:last-child").click()
+    await waitFor(() => find("dialog section"))
+    check(find("dialog section").textContent.includes("14") && find("dialog section").textContent.includes("Article 113"), "Updated details")
+    find("dialog header button").click()
+    await waitFor(() => !find("dialog"))
+    find('[role="article"] header button:last-child').click()
+    await waitFor(() => find("dialog fieldset:not(:disabled)"))
+    const checkWorkflow = () => {
+      const controls = [...document.querySelectorAll("dialog button, dialog input, dialog select")]
+      check(controls.every(control => control.offsetHeight === 40), "Workflow control heights")
+      check(find("dialog").scrollWidth <= find("dialog").clientWidth, "Workflow overflow")
+      const bounds = selector => find("dialog " + selector).getBoundingClientRect()
+      for (const edge of ["left", "right"]) {
+        const offset = bounds("footer")[edge] - bounds("form")[edge]
+        check(Math.abs(offset) < 1, "Workflow footer " + edge + " offset " + offset)
+      }
+      if (innerWidth >= 1024) {
+        check(bounds("aside label").top === bounds("fieldset h2").top, "Workflow heading alignment")
+        const first = find("dialog article") ? "article" : "fieldset > div"
+        check(bounds("aside > div").top === bounds(first).top, "Workflow column alignment")
+      }
+    }
+    checkWorkflow()
+    check(find("#workflow-summary") && !find("aside li"), "Empty summary")
+    const warning = find("#workflow-routing")
+    check(warning.textContent.includes("Nếu không khớp"), "Routing warning")
+    check(find("#workflow-name").getBoundingClientRect().bottom <= warning.getBoundingClientRect().top &&
+      warning.getBoundingClientRect().bottom <= find("#workflow-summary").getBoundingClientRect().top, "Warning position")
+    const add = document.querySelectorAll("dialog fieldset > div > button")
+    for (const [index, button] of add.entries()) {
+      button.click()
+      await waitFor(() => document.querySelectorAll("dialog article").length === index + 1)
+      checkWorkflow()
+    }
+    check(document.querySelectorAll("aside li").length === 3, "Summary rule count")
+    check(find("aside li:last-child").textContent.includes("Các đơn còn lại"), "Fallback level")
+    check(warning.isConnected, "Keep routing warning with fallback")
+    const emphasis = [...warning.querySelectorAll("strong")]
+    check(emphasis.map(node => node.textContent).join("|") === "Điều kiện đầu tiên khớp|chỉ xét cấp", "Warning emphasis")
+    check(!find("aside li [aria-hidden]") && getComputedStyle(find("aside ol")).listStyleType === "none", "No step numbers")
+    const levels = [...document.querySelectorAll("aside li > span:last-child")]
+    check(levels.every(level => level.getBoundingClientRect().right === levels[0].getBoundingClientRect().right), "Aligned approval levels")
+    find("dialog article button").click()
+    await waitFor(() => find("aside li").textContent.includes("Số lần"))
+    find("dialog article button").click()
+    await waitFor(() => find("aside li").textContent.includes("Thời gian"))
+    check(document.querySelectorAll("dialog select").length === 6, "Rule selectors")
+    for (let count = 4; count <= 6; count++) {
+      add[0].click()
+      await waitFor(() => document.querySelectorAll("dialog article").length === count)
+    }
+    const dialog = find("dialog")
+    const footer = find("dialog footer")
+    check(dialog.scrollHeight > dialog.clientHeight, "Long workflow scrolls")
+    for (const fraction of [0, 0.5, 1]) {
+      dialog.scrollTop = (dialog.scrollHeight - dialog.clientHeight) * fraction
+      check(footer.getBoundingClientRect().top >= find("dialog fieldset").getBoundingClientRect().bottom, "Save overlaps rules")
+    }
+    check(footer.getBoundingClientRect().bottom <= dialog.getBoundingClientRect().bottom, "Save button reachable")
+    checkWorkflow()
+    const unit = 'dialog select[name="durationUnit"]'
+    const duration = () => find("dialog article input")
+    await select(unit, "minutes")
+    check(duration().value === "60", "Hours to minutes")
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(duration(), "5")
+    duration().dispatchEvent(new Event("input", { bubbles: true }))
+    await select(unit, "hours")
+    check(duration().value === "0.083333", "Minutes to decimal hours")
+    await select(unit, "minutes")
+    check(duration().value === "5", "Rounded minutes")
+    check(find("aside li").textContent.includes("5 phút"), "Edited duration summary")
+    find('dialog button[type="submit"]').click()
+    await waitFor(() => !find("dialog"))
+    check(workflow.rules[0].threshold === 0.083333, "Saved decimal hours")
+    check(workflow.rules.every(rule => !("durationUnit" in rule)), "No UI unit in API")
+    find('[role="article"] header button:last-child').click()
+    await waitFor(() => find(unit))
+    check(duration().value === "5" && find(unit).value === "minutes", "Restored minutes")
+    await select(unit, "days")
+    await select(unit, "minutes")
+    check(duration().value === "5", "Preserve minutes through days")
+    await select(unit, "days")
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(duration(), "0,5")
+    duration().dispatchEvent(new Event("input", { bubbles: true }))
+    await select(unit, "hours")
+    check(duration().value === "12", "Half a day in hours")
+    await select(unit, "days")
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(duration(), "2")
+    duration().dispatchEvent(new Event("input", { bubbles: true }))
+    await waitFor(() => duration().defaultValue === "2")
+    find('dialog button[type="submit"]').click()
+    await waitFor(() => !find("dialog"))
+    check(workflow.rules[0].threshold === 48, "Save two days as 48 hours")
+    find('[role="article"] header button:last-child').click()
+    await waitFor(() => find(unit))
+    check(duration().value === "2" && find(unit).value === "days", "Restored days")
+    return "PASS " + innerWidth
+  }
+  run().then(value => find("#result").textContent = value)
+       .catch(error => find("#result").textContent = error.message)
+</script>

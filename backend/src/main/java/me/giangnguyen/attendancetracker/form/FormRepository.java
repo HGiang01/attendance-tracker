@@ -1,7 +1,8 @@
 package me.giangnguyen.attendancetracker.form;
 
 import jakarta.persistence.LockModeType;
-import me.giangnguyen.attendancetracker.form.dto.FormResponse;
+import me.giangnguyen.attendancetracker.form.type.FormWithWorkflowStatus;
+import me.giangnguyen.attendancetracker.form.type.FormType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.NativeQuery;
@@ -13,18 +14,21 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface FormRepository extends JpaRepository<Form, UUID> {
+    boolean existsByTypeAndName(FormType type, String name);
+
+    boolean existsByTypeAndNameAndIdNot(FormType type, String name, UUID id);
+
     @NativeQuery("""
-            SELECT f.id, f.code, f.name, f.sub_name, w.id IS NOT NULL AS configured,
+            SELECT f.id, f.type, f.name, w.id IS NOT NULL AS configured,
                    CASE WHEN :showWorkflow THEN w.name END AS workflow_name
             FROM form f
             LEFT JOIN approval_workflows w ON w.form_id = f.id AND w.is_active
                 AND EXISTS (SELECT FROM approval_steps s WHERE s.workflow_id = w.id)
             WHERE (CAST(:id AS uuid) IS NULL OR f.id = :id)
-              AND (:search = '' OR unaccent(f.name) ILIKE CONCAT('%', unaccent(:#{escape(#search)}), '%')
-                   OR unaccent(f.sub_name) ILIKE CONCAT('%', unaccent(:#{escape(#search)}), '%'))
-            ORDER BY f.code, f.name, f.sub_name
+              AND (:search = '' OR unaccent(f.name) ILIKE CONCAT('%', unaccent(:#{escape(#search)}), '%'))
+            ORDER BY f.type, f.name
             """)
-    List<FormResponse> findFormsWithWorkflowStatus(
+    List<FormWithWorkflowStatus> findFormsWithWorkflowStatus(
             @Param("id") UUID id,
             @Param("search") String search,
             @Param("showWorkflow") boolean showWorkflow);
