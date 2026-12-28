@@ -84,7 +84,16 @@
     "worked": "Time worked",
     "duration": "{{hours}} h {{minutes}} min"
   },
-  "dayOff": "Today is a day off for your shift. No attendance is required.",
+  "dayOff": {
+    "leave": {
+      "title": "You are on leave today",
+      "text": "Your leave request was approved. You do not need to check in today."
+    },
+    "shift": {
+      "title": "Today is a day off",
+      "text": "Your shift does not work today. You do not need to check in."
+    }
+  },
   "title": "Location attendance",
   "idle": "Not clocked in",
   "in": "Clocked in",

@@ -38,6 +38,7 @@ import me.giangnguyen.attendancetracker.attendance.dto.AttendanceRequest;
 import me.giangnguyen.attendancetracker.attendance.dto.AttendanceResponse;
 import me.giangnguyen.attendancetracker.attendance.exception.AttendanceDayNotFoundException;
 import me.giangnguyen.attendancetracker.attendance.exception.InvalidWorkScheduleException;
+import me.giangnguyen.attendancetracker.attendance.exception.LeaveDayException;
 import me.giangnguyen.attendancetracker.attendance.exception.NonWorkingDayException;
 import me.giangnguyen.attendancetracker.attendance.schedule.WorkSchedule;
 import me.giangnguyen.attendancetracker.attendance.schedule.WorkScheduleRepository;
@@ -407,8 +408,8 @@ class AttendanceServiceTests {
         service.applyApprovedRequest(approvedRequest(FormType.LEAVE, "08:00", "17:00"));
         assertEquals("LEAVE", savedDay().getStatus());
         assertEquals((short) 480, savedDay().getWorkedMinutes());
-        assertThrows(InvalidWorkScheduleException.class, () -> service.getUserAttendanceByDate(id, date));
-        assertThrows(InvalidWorkScheduleException.class, () -> punchAt("08:00"));
+        assertThrows(LeaveDayException.class, () -> service.getUserAttendanceByDate(id, date));
+        assertThrows(LeaveDayException.class, () -> punchAt("08:00"));
     }
 
     @ParameterizedTest

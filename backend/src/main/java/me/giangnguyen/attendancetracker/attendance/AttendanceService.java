@@ -35,6 +35,7 @@ import me.giangnguyen.attendancetracker.attendance.dto.AttendanceMonthTotalsResp
 import me.giangnguyen.attendancetracker.attendance.exception.AttendanceDayNotFoundException;
 import me.giangnguyen.attendancetracker.attendance.exception.InvalidAttendancePeriodException;
 import me.giangnguyen.attendancetracker.attendance.exception.InvalidWorkScheduleException;
+import me.giangnguyen.attendancetracker.attendance.exception.LeaveDayException;
 import me.giangnguyen.attendancetracker.attendance.exception.NonWorkingDayException;
 import me.giangnguyen.attendancetracker.attendance.schedule.WorkSchedule;
 import me.giangnguyen.attendancetracker.attendance.schedule.WorkScheduleRepository;
@@ -436,6 +437,9 @@ public class AttendanceService {
     private AttendancePlan loadAttendancePlan(WorkDay workDay) {
         var schedules = findActiveSchedules(workDay);
         // A full day of leave cancels the regular schedules, so only overtime can remain.
+        if (schedules.isEmpty() && "LEAVE".equals(workDay.getStatus())) {
+            throw new LeaveDayException();
+        }
         if (schedules.isEmpty()) {
             throw new InvalidWorkScheduleException();
         }

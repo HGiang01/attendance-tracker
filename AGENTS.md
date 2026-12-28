@@ -40,6 +40,7 @@
 - When entering form policy limits, use direct decimal input instead of min/max controls with small step increments.
 - When saving form edits, update the detail cache from the PUT response and refresh the catalog instead of refetching the open form.
 - When handling LEAVE, FIELD and BUSINESS_TRIP requests, count calendar days from the first to the last date (1 to 3 is 3 days) and store them from midnight to midnight after the last day through RequestDuration instead of using the time of day.
+- When today is a day off or approved leave, show DayOffMessage (square icon, title, date and one message) centered on the page background without a card frame, buttons or links.
 - When evaluating workflow durations, use elapsed time from startAt to endAt and 24 hours per day instead of counting shift hours.
 - When editing workflow durations, offer minutes, hours and days without a conversion note below the selector and persist decimal hours instead of storing a separate unit.
 - When suggesting a new workflow name, prefix the form name with "Quy trình " instead of using the form name alone. Preserve saved workflow names.

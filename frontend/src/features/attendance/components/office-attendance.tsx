@@ -13,6 +13,7 @@ import {
 import { officeStatus } from "../office-status"
 import { attendanceColors, punchGrade, timingGrade } from "../attendance-colors"
 import { shiftPhase } from "../shift-phase"
+import { DayOffMessage } from "./day-off-message"
 import { PhotoAttendance } from "./photo-attendance"
 import { OfficeBuilding } from "./office-building"
 import { Button } from "@/components/ui/button"
@@ -96,15 +97,11 @@ export function OfficeAttendance({ userId }: { userId: string }) {
         {!fix && permission}
       </>
     )
-  if (
-    isAxiosError(day.error) &&
-    day.error.response?.data?.errorCode === "NON_WORKING_DAY"
-  )
-    return (
-      <section className={card}>
-        <p role="status">{t("dayOff")}</p>
-      </section>
-    )
+  const errorCode = isAxiosError(day.error)
+    ? day.error.response?.data?.errorCode
+    : undefined
+  if (errorCode === "NON_WORKING_DAY" || errorCode === "LEAVE_DAY")
+    return <DayOffMessage date={now} leave={errorCode === "LEAVE_DAY"} />
   if (!data || data.date !== date)
     return (
       <section className={card}>

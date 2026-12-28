@@ -84,7 +84,16 @@
     "worked": "Thời gian đã làm",
     "duration": "{{hours}} giờ {{minutes}} phút"
   },
-  "dayOff": "Hôm nay là ngày nghỉ theo ca của bạn. Bạn không cần chấm công.",
+  "dayOff": {
+    "leave": {
+      "title": "Hôm nay bạn nghỉ phép",
+      "text": "Đơn nghỉ của bạn đã được duyệt. Bạn không cần chấm công hôm nay."
+    },
+    "shift": {
+      "title": "Hôm nay là ngày nghỉ",
+      "text": "Ca của bạn không làm việc hôm nay. Bạn không cần chấm công."
+    }
+  },
   "title": "Chấm công vị trí",
   "idle": "Chưa vào ca",
   "in": "Đã vào ca",
