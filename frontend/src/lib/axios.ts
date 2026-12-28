@@ -6,10 +6,7 @@ export { isAxiosError } from "axios"
 const baseUrl = import.meta.env.VITE_API_BASE_URL || "/api/v1"
 
 export const api = axios.create({
-  baseURL:
-    import.meta.env.DEV && typeof window !== "undefined"
-      ? devApiBaseUrl(baseUrl, window.location.hostname)
-      : baseUrl,
+  baseURL: import.meta.env.DEV ? devApiBaseUrl(baseUrl) : baseUrl,
   // timeout: 35_000,
   withCredentials: true,
 })

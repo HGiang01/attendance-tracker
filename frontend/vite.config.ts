@@ -12,6 +12,16 @@ export default defineConfig({
     host: true,
     port: 5173,
     strictPort: true,
+    // Links created by the Ports panel in VS Code.
+    allowedHosts: [".devtunnels.ms"],
+    // Phones and tunnels reach the backend through this server.
+    proxy: {
+      "/api": {
+        target: "http://localhost:8080",
+        // The backend accepts this origin, not the changing tunnel address.
+        headers: { origin: "http://localhost:5173" },
+      },
+    },
   },
   plugins: [react(), tailwindcss()],
   resolve: {

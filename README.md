@@ -15,6 +15,13 @@ Use Node.js 26 and npm. Run these commands from the repository root.
 | `npm --prefix frontend run lint` | Run ESLint. |
 | `npm --prefix frontend run format` | Format TypeScript files with Prettier. |
 
+## Open the dev app on a phone
+
+Start the backend on port 8080 and the frontend. In VS Code open the Ports
+panel, forward port 5173 and open the HTTPS address on the phone. Vite passes
+`/api` to the backend, so do not forward port 8080. Keep the port visibility
+Private and sign in on the phone with the same account as VS Code.
+
 ## Attendance
 
 Set these values in `frontend/.env` before starting Vite.
