@@ -5,9 +5,12 @@ import me.giangnguyen.attendancetracker.common.util.ImageStorageUtil;
 import me.giangnguyen.attendancetracker.form.Form;
 import me.giangnguyen.attendancetracker.form.FormService;
 import me.giangnguyen.attendancetracker.form.type.FormType;
+import me.giangnguyen.attendancetracker.notification.NotificationService;
+import me.giangnguyen.attendancetracker.notification.type.NotificationType;
 import me.giangnguyen.attendancetracker.project.Project;
 import me.giangnguyen.attendancetracker.project.shift.Shift;
 import me.giangnguyen.attendancetracker.project.shift.ShiftService;
+import me.giangnguyen.attendancetracker.request.approval.RequestApproval;
 import me.giangnguyen.attendancetracker.request.approval.RequestApprovalRepository;
 import me.giangnguyen.attendancetracker.request.dto.CreateRequest;
 import me.giangnguyen.attendancetracker.request.dto.RequestPreviewRequest;
@@ -16,6 +19,7 @@ import me.giangnguyen.attendancetracker.user.Position;
 import me.giangnguyen.attendancetracker.user.User;
 import me.giangnguyen.attendancetracker.user.UserService;
 import me.giangnguyen.attendancetracker.workflow.WorkflowService;
+import me.giangnguyen.attendancetracker.workflow.step.ApprovalStep;
 import me.giangnguyen.attendancetracker.workflow.type.WorkflowMatch;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,6 +35,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -41,6 +46,7 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -54,6 +60,7 @@ class RequestServiceTests {
     @Mock ShiftService shiftService;
     @Mock WorkflowService workflowService;
     @Mock ImageStorageUtil imageStorageUtil;
+    @Mock NotificationService notificationService;
     @InjectMocks RequestService requestService;
 
     private final UUID formId = UUID.randomUUID();
@@ -105,6 +112,36 @@ class RequestServiceTests {
         assertSame(form, saved.getValue().getForm());
         assertSame(project, saved.getValue().getProject());
         assertSame(shift, saved.getValue().getShift());
+        verifyNotified(approver, NotificationType.APPROVAL_NEEDED);
+    }
+
+    @Test
+    void notifiesTheNextLevelThenTheRequester() {
+        RequestApproval first = pendingApproval(1);
+        RequestApproval second = pendingApproval(1);
+        RequestApproval last = pendingApproval(2);
+        UUID requestId = pendingRequest(first, second, last);
+
+        requestService.decide(first.getApprover().getId(), requestId, true);
+        verifyNoInteractions(notificationService);
+
+        requestService.decide(second.getApprover().getId(), requestId, true);
+        verifyNotified(last.getApprover(), NotificationType.APPROVAL_NEEDED);
+
+        requestService.decide(last.getApprover().getId(), requestId, true);
+        verifyNotified(requester, NotificationType.REQUEST_APPROVED);
+        verifyNoMoreInteractions(notificationService);
+    }
+
+    @Test
+    void notifiesOnlyTheRequesterOfARejection() {
+        RequestApproval first = pendingApproval(1);
+        UUID requestId = pendingRequest(first, pendingApproval(2));
+
+        requestService.decide(first.getApprover().getId(), requestId, false);
+
+        verifyNotified(requester, NotificationType.REQUEST_REJECTED);
+        verifyNoMoreInteractions(notificationService);
     }
 
     @ParameterizedTest
@@ -188,6 +225,34 @@ class RequestServiceTests {
                     () -> requestService.preview(requester.getId(), details));
             assertEquals(errorCode, error.getErrorCode());
         }
+    }
+
+    private RequestApproval pendingApproval(int level) {
+        User approver = new User();
+        approver.setId(UUID.randomUUID());
+        ApprovalStep step = new ApprovalStep();
+        step.setApprovalLevel((short) level);
+        RequestApproval approval = new RequestApproval();
+        approval.setApprover(approver);
+        approval.setStep(step);
+        approval.setStatus("PENDING");
+        return approval;
+    }
+
+    private UUID pendingRequest(RequestApproval... approvals) {
+        Request request = new Request();
+        request.setId(UUID.randomUUID());
+        request.setUser(requester);
+        request.setForm(form);
+        when(requestRepository.findPendingRequestForUpdate(request.getId())).thenReturn(Optional.of(request));
+        when(requestApprovalRepository.findApprovalsByRequests(List.of(request.getId())))
+                .thenReturn(List.of(approvals));
+        return request.getId();
+    }
+
+    private void verifyNotified(User recipient, NotificationType type) {
+        verify(notificationService).notifyAfterCommit(eq(recipient.getId()),
+                argThat(notification -> notification.type() == type));
     }
 
     private void assertInvalid(FormType type, RequestPreviewRequest details) {

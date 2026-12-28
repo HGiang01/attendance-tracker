@@ -39,6 +39,12 @@
   "help": "Trợ giúp",
   "attendance": "Chấm công nhân sự",
   "comingSoon": "Chức năng đang được phát triển",
+  "requestNotifications": {
+    "APPROVAL_NEEDED": "Chờ bạn duyệt",
+    "REQUEST_APPROVED": "Đã được duyệt",
+    "REQUEST_REJECTED": "Đã bị từ chối",
+    "close": "Đóng"
+  },
   "submission": {
     "sent": {
       "title": "Đơn đã gửi",

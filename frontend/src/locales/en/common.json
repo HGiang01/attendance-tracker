@@ -39,6 +39,12 @@
   "help": "Help",
   "attendance": "Attendance tracker",
   "comingSoon": "This feature is coming soon",
+  "requestNotifications": {
+    "APPROVAL_NEEDED": "Waiting for your approval",
+    "REQUEST_APPROVED": "Approved",
+    "REQUEST_REJECTED": "Rejected",
+    "close": "Close"
+  },
   "submission": {
     "sent": {
       "title": "Sent requests",

@@ -40,6 +40,9 @@
 - When entering form policy limits, use direct decimal input instead of min/max controls with small step increments.
 - When saving form edits, update the detail cache from the PUT response and refresh the catalog instead of refetching the open form.
 - When handling LEAVE, FIELD and BUSINESS_TRIP requests, count calendar days from the first to the last date (1 to 3 is 3 days) and store them from midnight to midnight after the last day through RequestDuration instead of using the time of day.
+- When showing request notifications, use RequestNotificationCard (square status icon, form type, one status line, the whole card opens the request) instead of the default toast with an action button.
+- When reading the notification stream, treat 60 seconds of silence or a return to the foreground as a dead connection and resume from Last-Event-ID instead of waiting for an error, because phones drop connections silently.
+- When a proxy such as a dev tunnel holds the notification stream back, switch to polling the same endpoint with poll=true instead of waiting for the stream.
 - When today is a day off or approved leave, show DayOffMessage (square icon, title, date and one message) centered on the page background without a card frame, buttons or links.
 - When evaluating workflow durations, use elapsed time from startAt to endAt and 24 hours per day instead of counting shift hours.
 - When editing workflow durations, offer minutes, hours and days without a conversion note below the selector and persist decimal hours instead of storing a separate unit.

@@ -7,6 +7,9 @@ import me.giangnguyen.attendancetracker.common.util.ImageStorageUtil;
 import me.giangnguyen.attendancetracker.form.Form;
 import me.giangnguyen.attendancetracker.form.FormService;
 import me.giangnguyen.attendancetracker.form.type.FormType;
+import me.giangnguyen.attendancetracker.notification.NotificationService;
+import me.giangnguyen.attendancetracker.notification.dto.RequestNotificationResponse;
+import me.giangnguyen.attendancetracker.notification.type.NotificationType;
 import me.giangnguyen.attendancetracker.project.Project;
 import me.giangnguyen.attendancetracker.project.shift.Shift;
 import me.giangnguyen.attendancetracker.project.shift.ShiftService;
@@ -62,6 +65,7 @@ public class RequestService {
     private final ShiftService shiftService;
     private final WorkflowService workflowService;
     private final ImageStorageUtil imageStorageUtil;
+    private final NotificationService notificationService;
 
     @Transactional(readOnly = true)
     public List<SentRequestResponse> getSentRequests(UUID userId) {
@@ -158,6 +162,7 @@ public class RequestService {
         approval.setApprover(approver);
         approval.setStatus("PENDING");
         requestApprovalRepository.saveAndFlush(approval);
+        notifyAfterCommit(approver, NotificationType.APPROVAL_NEEDED, request);
 
         return request.getId();
     }
@@ -171,10 +176,11 @@ public class RequestService {
         List<RequestApproval> pendingApprovals = requestApprovalRepository.findApprovalsByRequests(List.of(requestId))
                 .stream().filter(approval -> "PENDING".equals(approval.getStatus())).toList();
         // Approvals are ordered by level, so the first pending one tells whose turn it is.
+        Short currentLevel = pendingApprovals.isEmpty()
+                ? null : pendingApprovals.getFirst().getStep().getApprovalLevel();
         List<RequestApproval> decisions = pendingApprovals.stream()
                 .filter(approval -> approval.getApprover().getId().equals(approver)
-                        && approval.getStep().getApprovalLevel()
-                                .equals(pendingApprovals.getFirst().getStep().getApprovalLevel()))
+                        && approval.getStep().getApprovalLevel().equals(currentLevel))
                 .toList();
         if (decisions.isEmpty()) {
             throw new PendingApprovalNotFoundException();
@@ -195,6 +201,10 @@ public class RequestService {
             if (approve) {
                 unchangedDates = attendanceService.applyApprovedRequest(request);
             }
+            notifyAfterCommit(request.getUser(),
+                    approve ? NotificationType.REQUEST_APPROVED : NotificationType.REQUEST_REJECTED, request);
+        } else {
+            notifyNextLevel(request, pendingApprovals, currentLevel);
         }
         requestApprovalRepository.flush();
         return unchangedDates;
@@ -211,6 +221,27 @@ public class RequestService {
                 requestApprovalRepository.findApprovalsByRequests(List.of(requestId)));
         requestRepository.delete(request);
         request.getAttachmentKeys().forEach(imageStorageUtil::deleteImageAfterCommit);
+    }
+
+    /** Tells the next approvers it is their turn once nobody at the current level is left to decide. */
+    private void notifyNextLevel(Request request, List<RequestApproval> approvals, Short currentLevel) {
+        List<RequestApproval> remainingApprovals = approvals.stream()
+                .filter(approval -> "PENDING".equals(approval.getStatus())).toList();
+        Short nextLevel = remainingApprovals.getFirst().getStep().getApprovalLevel();
+        if (nextLevel.equals(currentLevel)) {
+            return;
+        }
+
+        remainingApprovals.stream()
+                .filter(approval -> approval.getStep().getApprovalLevel().equals(nextLevel))
+                .map(RequestApproval::getApprover)
+                .distinct()
+                .forEach(approver -> notifyAfterCommit(approver, NotificationType.APPROVAL_NEEDED, request));
+    }
+
+    private void notifyAfterCommit(User recipient, NotificationType type, Request request) {
+        notificationService.notifyAfterCommit(recipient.getId(), new RequestNotificationResponse(type,
+                request.getId(), request.getForm().getType(), request.getUser().getFullName()));
     }
 
     /** Groups the decision of every approver by request, lowest level first. */

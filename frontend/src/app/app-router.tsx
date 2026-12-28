@@ -12,6 +12,7 @@ import {
 import { LoaderCircle } from "lucide-react"
 import { logout, useCurrentUser } from "@/features/auth"
 import { AccountConsent } from "@/features/consent"
+import { useRequestNotifications } from "@/features/notification"
 import { ManagerAttendancePage } from "@/pages/manager/manager-attendance-page"
 import { ManagerPortalPage } from "@/pages/manager/manager-portal-page"
 import { RequestInboxPage } from "@/pages/manager/request-inbox-page"
@@ -30,6 +31,7 @@ import { AccountPage } from "@/pages/account-page"
 function PortalLayout() {
   const { pathname } = useLocation()
   const { user, checking } = useCurrentUser()
+  useRequestNotifications(user?.id)
 
   if (checking) {
     return (
