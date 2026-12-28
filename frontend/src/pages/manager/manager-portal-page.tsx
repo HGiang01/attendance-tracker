@@ -1,11 +1,10 @@
-import { useCachedApprovalCount } from "@/features/request"
+import { ApprovalList } from "@/features/request"
 import { Clock3, FolderKanban, Inbox, ListTree } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { SiteHeader } from "@/components/shared/site-header"
 import { Button } from "@/components/ui/button"
 import { useUserStore } from "@/features/auth"
-import { ManagerNotifications } from "@/features/manager"
-import { useNavigate } from "react-router"
+import { Link, useNavigate } from "react-router"
 
 const tools = [
   { key: "manager.attendance", icon: Clock3, path: "/manager/attendance" },
@@ -20,7 +19,6 @@ const tools = [
 
 export function ManagerPortalPage() {
   const managerId = useUserStore((state) => state.user?.id ?? "")
-  const requestTotal = useCachedApprovalCount(managerId)
   const navigate = useNavigate()
   const { t } = useTranslation("common")
 
@@ -48,7 +46,18 @@ export function ManagerPortalPage() {
           </Button>
         ))}
       </section>
-      <ManagerNotifications managerId={managerId} requestTotal={requestTotal} />
+      <section aria-labelledby="manager-notifications" className="grid gap-2">
+        <div className="flex items-center justify-between text-sm font-medium text-muted-foreground lg:text-base">
+          <h2 id="manager-notifications">{t("manager.notifications.title")}</h2>
+          <Link
+            to="/manager/requests"
+            className="underline underline-offset-4 hover:text-foreground"
+          >
+            {t("manager.notifications.viewAll")}
+          </Link>
+        </div>
+        <ApprovalList managerId={managerId} />
+      </section>
     </main>
   )
 }

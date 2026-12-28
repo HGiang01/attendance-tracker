@@ -1,7 +1,15 @@
 {
   "workingDays": "Working days",
-  "weekdays": ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"],
-  "shortWeekdays": ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"],
+  "weekdays": [
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+    "Sunday"
+  ],
+  "shortWeekdays": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
   "pickDate": "Pick a date",
   "back": "Back",
   "forward": "Forward",
@@ -32,6 +40,23 @@
   "attendance": "Attendance tracker",
   "comingSoon": "This feature is coming soon",
   "submission": {
+    "sent": {
+      "title": "Sent requests",
+      "ALL": "All",
+      "PENDING": "Pending",
+      "APPROVED": "Approved & attendance updated",
+      "REJECTED": "Rejected",
+      "waiting": "Awaiting level {{level}}",
+      "sentAt": "Sent: {{date}}",
+      "loading": "Loading sent requests…",
+      "loadFailed": "Unable to load sent requests.",
+      "retry": "Try again",
+      "empty": "No requests.",
+      "delete": "Delete",
+      "confirmDelete": "Delete this request and its attachment?",
+      "deleted": "Request deleted.",
+      "deleteFailed": "Unable to delete. The request may already have been reviewed."
+    },
     "section": "Requests",
     "title": "New request",
     "intro": "Choose a request type, fill in the details and select an approver.",
@@ -44,7 +69,10 @@
     "date": "Request date",
     "from": "Start date",
     "to": "End date",
-    "time": "Vietnam time",
+    "time": "Vietnam time, 24-hour format",
+    "hour": "Hour",
+    "minute": "Minute",
+    "projectsFailed": "Could not load projects. Reload the page.",
     "fromTime": "Start time",
     "toTime": "End time",
     "timeError": "The end must be later than the start.",
@@ -68,7 +96,17 @@
     "shift": "Shift",
     "reason": "Reason",
     "submittedOverLimit": "Period starting {{date}}: {{total}} {{unit}} requested, above the limit of {{limit}} {{unit}}.",
-    "limitExceeded": "Over the limit for the period starting {{date}}. Previously requested {{used}}, plus {{requested}} in this request, for a total of {{total}} {{unit}}. You can still submit.",
+    "limitOver": "Over the limit by {{amount}}",
+    "limitAmounts": {
+      "used": "Already requested",
+      "requested": "This request",
+      "total": "Total"
+    },
+    "limitFrom": "from {{date}}",
+    "fullShiftAbsence": "A late or early request cannot cover the whole shift. Request leave for a full day off.",
+    "overtimeDuringShift": "Overtime cannot overlap that day's shift.",
+    "limitLeaveUnpaid": "You can still submit, but time over the limit is unpaid.",
+    "limitStillAllowed": "You can still submit.",
     "limitUnavailable": "Could not check the limit. You can still submit.",
     "preview": "Find approvers",
     "approver": "Select one approver",
@@ -77,7 +115,7 @@
     "send": "Submit request",
     "success": "Request submitted.",
     "noMatch": "No matching workflow rule.",
-    "overlap": "Dates overlap an existing request.",
+    "overlap": "The selected dates conflict with an existing request. Only one late or early request is allowed per day.",
     "failed": "Unable to process request. Check the times, shift and approver."
   },
   "manager": {
@@ -164,16 +202,7 @@
     },
     "notifications": {
       "title": "Notifications",
-      "viewAll": "View all",
-      "unread": "Unread",
-      "requests": {
-        "title": "New requests received",
-        "description": "{{total}} requests awaiting review"
-      },
-      "accounts": {
-        "title": "New account registrations",
-        "description": "Awaiting account approval"
-      }
+      "viewAll": "View all"
     },
     "title": "Manager portal",
     "attendance": "Manage attendance",
@@ -226,7 +255,7 @@
       "removeItem": "Delete {{name}}",
       "edit": "Edit request type",
       "remove": "Delete request type?",
-      "confirm": "Delete “{{name}}”? This cannot be undone.",
+      "confirm": "Delete “{{name}}”? Its approval workflow will also be deleted. This cannot be undone.",
       "type": "Form type",
       "choose": "Choose a form type",
       "name": "Form name",
@@ -237,7 +266,7 @@
       "required": "Enter a name.",
       "saved": "Request type saved.",
       "removed": "Request type deleted.",
-      "inUse": "This request type is in use and cannot be deleted.",
+      "inUse": "This request type cannot be deleted because requests have been created with it.",
       "duplicate": "This name already exists for this form type.",
       "typeConflict": "This form is in use. Its type cannot be changed.",
       "forbidden": "Only level 2 managers can change the catalog.",
@@ -268,7 +297,17 @@
       "remaining": "Remaining requests",
       "missingThreshold": "Enter a value",
       "routing": "<emphasis>The first match</emphasis> sets the required level. The requester chooses one eligible approver. Add a <emphasis>level-only</emphasis> rule last to cover remaining requests. Unmatched requests cannot be submitted.",
-      "units": { "minutes": "minutes", "hours": "hours", "days": "days", "minutes_one": "minute", "minutes_other": "minutes", "hours_one": "hour", "hours_other": "hours", "days_one": "day", "days_other": "days" },
+      "units": {
+        "minutes": "minutes",
+        "hours": "hours",
+        "days": "days",
+        "minutes_one": "minute",
+        "minutes_other": "minutes",
+        "hours_one": "hour",
+        "hours_other": "hours",
+        "days_one": "day",
+        "days_other": "days"
+      },
       "name": "Workflow name",
       "level": "Level {{level}}",
       "up": "Move up",
@@ -326,6 +365,20 @@
       "failed": "Could not confirm the result. Check the pending list again."
     },
     "inbox": {
+      "unchangedDates": "Approved, but the schedule for {{dates}} is unchanged because the employee has already punched.",
+      "close": "Close",
+      "detailTitle": "Request details",
+      "notFound": "This request is no longer waiting for your decision.",
+      "type": "Request group",
+      "location": "Location",
+      "review": "Approve",
+      "details": "Details",
+      "period": "Period",
+      "approvers": "Approvers",
+      "level": "Level {{level}}",
+      "waiting": "Awaiting level {{level}}",
+      "undecided": "Pending",
+      "approved": "Approved",
       "approve": "Approve",
       "reject": "Reject",
       "failed": "Unable to process request. Reload the list.",

@@ -15,7 +15,8 @@ import { api, isAxiosError } from "@/lib/axios"
 import { formCategories, formTypeKey, type Form } from "@/lib/form-categories"
 import { RequestAttachment } from "./request-attachment"
 import { RequestLimitNotice } from "./request-limit-notice"
-import { RequestPeriodFields } from "./request-period"
+import { useProjectOptions } from "../use-project-options"
+import { RequestPeriodFields, type RequestPeriod } from "./request-period"
 
 type Option = { id: string; name: string }
 type Props = {
@@ -24,16 +25,25 @@ type Props = {
   loadFailed: boolean
   projectId: string
   canTravel: boolean
-  projects: (Option & { shifts: Option[] })[]
+  shiftStart: string
+  shiftEnd: string
 }
 type Preview = { hours: number; approvalLevel: number; approvers: Option[] }
 const selectStyle = "w-full min-w-0 [&_select]:h-10"
 const blankPeriod = { startDate: "", endDate: "", startTime: "", endTime: "" }
 
+const submitErrors = {
+  NO_MATCHING_WORKFLOW_RULE: "noMatch",
+  REQUEST_SCHEDULE_CONFLICT: "overlap",
+  FULL_SHIFT_ABSENCE: "fullShiftAbsence",
+  OVERTIME_DURING_SHIFT: "overtimeDuringShift",
+} as const
+
 export function RequestForm({
   projectId,
   canTravel,
-  projects,
+  shiftStart,
+  shiftEnd,
   forms,
   loading,
   loadFailed,
@@ -57,6 +67,38 @@ export function RequestForm({
   const assignment = type === "FIELD" || type === "BUSINESS_TRIP"
   const multiDay = assignment || type === "LEAVE"
   const needsProject = assignment || type === "OVERTIME"
+  const projectOptions = useProjectOptions(needsProject)
+  const projects = projectOptions.data ?? []
+  const shifts = projects.find((p) => p.id === project)?.shifts ?? []
+
+  function changePeriod(next: RequestPeriod) {
+    if (next.startDate && next.startDate !== period.startDate) {
+      const shift = assignment && shifts.find((s) => s.id === shiftId)
+      const opens = shift ? shift.startTime.slice(0, 5) : shiftStart
+      const closes = shift ? shift.endTime.slice(0, 5) : shiftEnd
+      // Overtime starts after the shift. A full shift would turn late or early into a day off.
+      const partial = type === "OVERTIME" || type === "LATE_EARLY"
+      next = {
+        startDate: next.startDate,
+        endDate: next.endDate > next.startDate ? next.endDate : next.startDate,
+        startTime: next.startTime || (type === "OVERTIME" ? closes : opens),
+        endTime: next.endTime || (partial ? "" : closes),
+      }
+    }
+    setPeriod(next)
+  }
+
+  function changeShift(id: string) {
+    setShiftId(id)
+    const shift = shifts.find((s) => s.id === id)
+    if (shift && period.startDate)
+      setPeriod({
+        ...period,
+        startTime: shift.startTime.slice(0, 5),
+        endTime: shift.endTime.slice(0, 5),
+      })
+  }
+
   const endDate = multiDay ? period.endDate : period.startDate
   const start =
     period.startDate && period.startTime
@@ -92,20 +134,16 @@ export function RequestForm({
         reason: data.get("reason"),
         approverId: data.get("approver"),
       }
+      const body = new FormData()
+      body.append(
+        "request",
+        new Blob([JSON.stringify(request)], { type: "application/json" })
+      )
       const file = data.get("file")
-      if (file instanceof File && file.size) {
-        const body = new FormData()
-        body.append(
-          "request",
-          new Blob([JSON.stringify(request)], { type: "application/json" })
-        )
-        body.append("file", file)
-        await api.post("/requests", body)
-      } else {
-        await api.post("/requests", request)
-      }
+      if (file instanceof File && file.size) body.append("file", file)
+      await api.post("/requests", body)
       toast.success(t("success"), { description: limitWarning.current })
-      navigate("/account")
+      navigate("/requests")
     } catch (err) {
       const response = isAxiosError<{ errorCode?: string }>(err)
         ? err.response
@@ -116,15 +154,8 @@ export function RequestForm({
       ) {
         setError(t("fileError"))
       } else {
-        setError(
-          t(
-            response?.status === 422
-              ? "noMatch"
-              : response?.status === 409
-                ? "overlap"
-                : "failed"
-          )
-        )
+        const code = response?.data?.errorCode as keyof typeof submitErrors
+        setError(t(submitErrors[code] ?? "failed"))
         setPreview(undefined)
       }
     } finally {
@@ -209,6 +240,7 @@ export function RequestForm({
                   id="project"
                   className={selectStyle}
                   value={project}
+                  disabled={!projectOptions.data}
                   required
                   onChange={(event) => {
                     setProject(event.target.value)
@@ -224,6 +256,9 @@ export function RequestForm({
                     </NativeSelectOption>
                   ))}
                 </NativeSelect>
+                {projectOptions.isError && (
+                  <FieldError>{t("projectsFailed")}</FieldError>
+                )}
               </Field>
             )}
             {assignment && (
@@ -235,29 +270,29 @@ export function RequestForm({
                   name="shift"
                   value={shiftId}
                   required
-                  onChange={(event) => setShiftId(event.target.value)}
+                  onChange={(event) => changeShift(event.target.value)}
                 >
                   <NativeSelectOption value="">
                     {t("chooseOption")}
                   </NativeSelectOption>
-                  {projects
-                    .find((p) => p.id === project)
-                    ?.shifts.map((s) => (
-                      <NativeSelectOption key={s.id} value={s.id}>
-                        {s.name}
-                      </NativeSelectOption>
-                    ))}
+                  {shifts.map((s) => (
+                    <NativeSelectOption key={s.id} value={s.id}>
+                      {s.name} ({s.startTime.slice(0, 5)}–
+                      {s.endTime.slice(0, 5)})
+                    </NativeSelectOption>
+                  ))}
                 </NativeSelect>
               </Field>
             )}
             <RequestPeriodFields
               period={period}
-              onChange={setPeriod}
+              onChange={changePeriod}
               multiDay={multiDay}
             />
             <RequestLimitNotice
               warning={limitWarning}
               id={id}
+              leave={type === "LEAVE"}
               start={start}
               end={end}
               projectId={assignment ? project : undefined}
@@ -317,7 +352,7 @@ export function RequestForm({
                 variant="outline"
                 className="h-11 px-5"
                 type="button"
-                onClick={() => navigate("/")}
+                onClick={() => navigate("/requests")}
               >
                 {t("cancel")}
               </Button>

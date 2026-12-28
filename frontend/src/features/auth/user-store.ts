@@ -15,6 +15,8 @@ export type User = {
   projectName: string
   shiftId: string
   shiftName: string
+  shiftStartTime: string
+  shiftEndTime: string
   role: "EMPLOYEE" | "FIELD_WORKER" | "MANAGER" | "ADMIN"
   defaultWorkMode: string
   isAttendanceRequired: boolean

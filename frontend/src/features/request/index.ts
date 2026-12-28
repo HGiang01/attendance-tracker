@@ -1,4 +1,5 @@
 export { RequestForm } from "./components/request-form"
 export { RequestInbox } from "./components/request-inbox"
+export { ApprovalDetail } from "./components/approval-detail"
 export { ApprovalList } from "./components/approval-list"
-export { useCachedApprovalCount } from "./request-categories"
+export { SentRequestList } from "./components/sent-request-list"

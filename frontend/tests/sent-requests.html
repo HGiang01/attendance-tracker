@@ -1,0 +1,86 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<div id="root"></div>
+<script type="module">
+  import "/src/index.css"
+  import "/src/lib/i18n"
+  import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+  import { createElement as h } from "react"
+  import { createRoot } from "react-dom/client"
+  import { MemoryRouter } from "react-router"
+  import { api } from "/src/lib/axios"
+  import { useUserStore } from "/src/features/auth"
+  import { ThemeProvider } from "/src/app/providers/theme-provider"
+  import { SentRequestsPage } from "/src/pages/sent-requests-page"
+
+  const base = { category: "Mẫu đơn", startAt: "2026-12-08T11:00:00Z", endAt: "2026-12-08T14:00:00Z",
+    project: null, location: null, attachmentUrls: [], createdAt: "2026-12-06T02:00:00Z" }
+  let rows = [
+    { ...base, id: "00000000-0000-0000-0000-000000abc041", type: "OVERTIME", project: "Dự án Hạ tầng", status: "APPROVED",
+      approvals: [{ level: 1, approver: "A", status: "APPROVED" }] },
+    { ...base, id: "two", type: "BUSINESS_TRIP", status: "PENDING", location: "Bình Dương", endAt: "2026-12-10T10:00:00Z",
+      approvals: [{ level: 1, approver: "A", status: "APPROVED" }, { level: 2, approver: "B", status: "PENDING" }] },
+    { ...base, id: "three", type: "LEAVE", status: "REJECTED", attachmentUrls: ["data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"], approvals: [{ level: 1, approver: "A", status: "REJECTED" }] },
+  ]
+  const deleted = []
+  api.defaults.adapter = async config => {
+    if (config.method === "delete") {
+      deleted.push(config.url)
+      rows = rows.filter(row => !config.url.endsWith(row.id))
+      return { config, status: 204 }
+    }
+    if (config.url !== "/requests") throw Error(config.url)
+    return { config, status: 200, data: rows }
+  }
+  useUserStore.setState({ user: { id: "me", positionLevel: 0, role: "EMPLOYEE" } })
+  const wait = () => new Promise(resolve => setTimeout(resolve, 150))
+  const cards = () => [...document.querySelectorAll("article")]
+  const checks = {}
+  try {
+    createRoot(document.querySelector("#root")).render(h(QueryClientProvider, { client: new QueryClient() },
+      h(ThemeProvider, null, h(MemoryRouter, { initialEntries: ["/requests"] }, h(SentRequestsPage)))))
+    await wait()
+    checks.oncePerRequest = cards().length === 3
+    checks.approved = ["Đã duyệt & Cập nhật công", "08/12/2026 • 18:00–21:00", "Dự án Hạ tầng", "Gửi: 06/12/2026", "OT-ABC041"]
+      .every(text => cards()[0].textContent.includes(text))
+    checks.waiting = ["Chờ duyệt cấp 2", "08/12/2026 – 10/12/2026"].every(text => cards()[1].textContent.includes(text))
+    checks.deleteOnlyPending = cards().map(card => card.querySelectorAll("footer button").length).join() === "0,1,0"
+    checks.photo = cards()[2].querySelector("figure img").naturalWidth === 1
+    const create = document.querySelector('a[href="/requests/new"]')
+    checks.sameRow = create.getBoundingClientRect().top === document.querySelector("[aria-pressed]").getBoundingClientRect().top
+    checks.fits = document.documentElement.scrollWidth <= innerWidth
+    Array.from(document.querySelectorAll("[aria-pressed]")).at(-1).click()
+    await wait()
+    checks.filter = cards().length === 1 && cards()[0].textContent.includes("Từ chối yêu cầu")
+    document.querySelector("[aria-pressed]").click()
+    await wait()
+    // The dialog leaves the page after its closing animation.
+    const closed = async () => {
+      const start = performance.now()
+      while (document.querySelector('[role="alertdialog"]') && performance.now() - start < 2000) await wait()
+      return !document.querySelector('[role="alertdialog"]')
+    }
+    const dialog = () => document.querySelector('[role="alertdialog"]')
+    cards()[1].querySelector("footer button").click()
+    await wait()
+    checks.confirmFits = dialog().textContent.includes("Tệp đính kèm") && dialog().getBoundingClientRect().left >= 0
+    if (new URLSearchParams(location.search).has("dialog")) await new Promise(() => {})
+    dialog().querySelector('[data-slot="alert-dialog-cancel"]').click()
+    checks.cancelKeeps = await closed() && !deleted.length && cards().length === 3
+    cards()[1].querySelector("footer button").click()
+    await wait()
+    dialog().querySelector('[data-slot="alert-dialog-action"]').click()
+    checks.dialogClosed = await closed()
+    await wait()
+    checks.deleted = deleted.join() === "/requests/two" && cards().length === 2
+    document.querySelector("header button[aria-haspopup]").click()
+    await wait()
+    checks.noSelfLink = !document.querySelector('[role="menuitem"][href^="/requests"]')
+    document.body.dataset.result = Object.values(checks).every(Boolean) ? "PASS" : "FAIL"
+  } catch (error) {
+    document.body.dataset.error = error.message
+  } finally {
+    document.body.dataset.checks = JSON.stringify(checks)
+  }
+</script>

@@ -73,7 +73,7 @@
       }
     }
     for (const index of [0, 2]) {
-      useUserStore.setState({ user: index === 0 ? { id: "demo" } : null })
+      useUserStore.setState({ user: index === 0 ? { id: "demo", positionLevel: 0 } : null })
       await pause()
       document.querySelector("#root button").click()
       await pause()
@@ -82,6 +82,8 @@
       if (index === 0 ? logout?.textContent !== i18n.t("common:logout") : logout) {
         throw Error("Sign out must only appear for signed-in users")
       }
+      const requests = Array.from(document.querySelectorAll('[role="menuitem"][href^="/requests"]'), link => link.getAttribute("href"))
+      if (requests.join() !== (index === 0 ? "/requests" : "")) throw Error("Expected one request link")
       if (index === 0 && item.textContent !== i18n.t("common:account")) {
         throw Error("Signed-in menu must show Account")
       }

@@ -26,7 +26,7 @@
   api.defaults.adapter=async config=>{
     const respond=(data,status=200)=>({config,status,data})
     const conflict=()=>{throw {isAxiosError:true,response:{status:409}}}
-    if(config.url==="/approvals"){approvalLoads++;return respond([])}
+    if(config.url==="/requests/approvals"){approvalLoads++;return respond([])}
     if(!config.url.startsWith("/forms"))throw Error(config.url)
     if(config.params?.search)searches.push(config.params.search)
     if(config.method==="get" && config.url==="/forms/a")return respond({...rows[0],workflowName:"Quy trình nghỉ phép"})
@@ -81,7 +81,7 @@
       )))))
     await wait()
     await click("main > section:first-of-type button:last-child")
-    checks.noApprovals=approvalLoads===0
+    checks.approvalsLoadedOnce=approvalLoads===1
     checks.cards=all("main [role=article]").length===3 && fits()
     const missing = get('[role=article][aria-labelledby="form-b"]')
     checks.status=missing.classList.contains("border-destructive/35") &&

@@ -1,5 +1,6 @@
 import { FormsPage } from "@/pages/manager/forms-page"
 import { RequestPage } from "@/pages/request-page"
+import { SentRequestsPage } from "@/pages/sent-requests-page"
 import {
   BrowserRouter,
   Navigate,
@@ -13,6 +14,7 @@ import { useCurrentUser } from "@/features/auth"
 import { ManagerAttendancePage } from "@/pages/manager/manager-attendance-page"
 import { ManagerPortalPage } from "@/pages/manager/manager-portal-page"
 import { RequestInboxPage } from "@/pages/manager/request-inbox-page"
+import { RequestDetailPage } from "@/pages/manager/request-detail-page"
 import { ProjectListPage } from "@/pages/manager/project-list-page"
 import { ProjectFormPage } from "@/pages/manager/project-form-page"
 import { portalRedirect } from "./portal-redirect"
@@ -50,6 +52,7 @@ export function AppRouter() {
       <Routes>
         <Route element={<PortalLayout />}>
           <Route path="/" element={<IntroductionPage />} />
+          <Route path="/requests" element={<SentRequestsPage />} />
           <Route path="/requests/new" element={<RequestPage />} />
           <Route path="/account" element={<AccountPage />} />
           <Route path="/attendance" element={<Navigate to="/" replace />} />
@@ -61,6 +64,7 @@ export function AppRouter() {
             element={<ManagerAttendancePage />}
           />
           <Route path="/manager/requests" element={<RequestInboxPage />} />
+          <Route path="/manager/requests/:id" element={<RequestDetailPage />} />
           <Route path="/manager/forms" element={<FormsPage />} />
           <Route path="/manager/projects" element={<ProjectListPage />} />
           <Route

@@ -12,7 +12,7 @@
   useUserStore.setState({user:{id:"director",positionLevel:2,role:"MANAGER"}})
   const saved = {}
   api.defaults.adapter = async config => {
-    if(config.url === "/approvals") return {config,status:200,data:[]}
+    if(config.url === "/requests/approvals") return {config,status:200,data:[]}
     if(config.method === "put") saved[config.url] = JSON.parse(config.data).rules
     if(config.url==="/forms") return {config,status:200,data:[{id:"annual",code:"LEAVE",name:"Leave",subName:"Annual",configured:true}]}
     return {config,status:200,data:{workflowId:"wf",name:"Annual",rules:saved[config.url]??[]}}

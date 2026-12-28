@@ -1,7 +1,15 @@
 {
   "workingDays": "Ngày làm việc",
-  "weekdays": ["Thứ Hai","Thứ Ba","Thứ Tư","Thứ Năm","Thứ Sáu","Thứ Bảy","Chủ nhật"],
-  "shortWeekdays": ["T2","T3","T4","T5","T6","T7","CN"],
+  "weekdays": [
+    "Thứ Hai",
+    "Thứ Ba",
+    "Thứ Tư",
+    "Thứ Năm",
+    "Thứ Sáu",
+    "Thứ Bảy",
+    "Chủ nhật"
+  ],
+  "shortWeekdays": ["T2", "T3", "T4", "T5", "T6", "T7", "CN"],
   "pickDate": "Chọn ngày",
   "back": "Quay lại",
   "forward": "Tiến tới",
@@ -32,6 +40,23 @@
   "attendance": "Chấm công nhân sự",
   "comingSoon": "Chức năng đang được phát triển",
   "submission": {
+    "sent": {
+      "title": "Đơn đã gửi",
+      "ALL": "Tất cả",
+      "PENDING": "Chờ duyệt",
+      "APPROVED": "Đã duyệt & Cập nhật công",
+      "REJECTED": "Từ chối yêu cầu",
+      "waiting": "Chờ duyệt cấp {{level}}",
+      "sentAt": "Gửi: {{date}}",
+      "loading": "Đang tải đơn đã gửi…",
+      "loadFailed": "Không thể tải danh sách đơn đã gửi.",
+      "retry": "Thử lại",
+      "empty": "Không có đơn nào.",
+      "delete": "Xóa đơn",
+      "confirmDelete": "Xóa đơn này? Tệp đính kèm cũng sẽ bị xóa.",
+      "deleted": "Đã xóa đơn.",
+      "deleteFailed": "Không thể xóa đơn. Đơn có thể đã được xử lý."
+    },
     "section": "Đơn từ",
     "title": "Đăng ký đơn từ",
     "intro": "Chọn loại đơn, điền thông tin và chọn người duyệt để gửi yêu cầu.",
@@ -44,7 +69,10 @@
     "date": "Ngày đăng ký",
     "from": "Từ ngày",
     "to": "Đến ngày",
-    "time": "Giờ Việt Nam",
+    "time": "Giờ Việt Nam, định dạng 24 giờ",
+    "hour": "Giờ",
+    "minute": "Phút",
+    "projectsFailed": "Không tải được danh sách dự án. Hãy tải lại trang.",
     "fromTime": "Từ giờ",
     "toTime": "Đến giờ",
     "timeError": "Thời điểm kết thúc phải sau thời điểm bắt đầu.",
@@ -68,7 +96,17 @@
     "shift": "Ca làm việc",
     "reason": "Lý do",
     "submittedOverLimit": "Kỳ từ {{date}}: tổng đã đăng ký {{total}} {{unit}}, vượt hạn mức {{limit}} {{unit}}.",
-    "limitExceeded": "Vượt hạn mức trong kỳ từ {{date}}. Đã đăng ký {{used}}, đơn này thêm {{requested}}, tổng cộng {{total}} {{unit}}. Bạn vẫn có thể gửi đơn.",
+    "limitOver": "Vượt hạn mức {{amount}}",
+    "limitAmounts": {
+      "used": "Đã đăng ký",
+      "requested": "Đơn này",
+      "total": "Tổng cộng"
+    },
+    "limitFrom": "từ {{date}}",
+    "fullShiftAbsence": "Đơn đi muộn, về sớm không được phủ trọn ca. Hãy gửi đơn xin nghỉ nếu nghỉ cả ngày.",
+    "overtimeDuringShift": "Giờ làm thêm không được trùng với ca làm việc của ngày đó.",
+    "limitLeaveUnpaid": "Bạn vẫn có thể gửi đơn, nhưng phần vượt hạn mức sẽ không được tính công.",
+    "limitStillAllowed": "Bạn vẫn có thể gửi đơn.",
     "limitUnavailable": "Chưa kiểm tra được hạn mức. Bạn vẫn có thể gửi đơn.",
     "preview": "Tìm người duyệt",
     "approver": "Chọn một người duyệt",
@@ -77,7 +115,7 @@
     "send": "Gửi yêu cầu xét duyệt",
     "success": "Đã gửi đơn.",
     "noMatch": "Không có điều kiện phù hợp trong quy trình.",
-    "overlap": "Thời gian trùng với đơn đã gửi.",
+    "overlap": "Ngày đã chọn có đơn trùng lịch. Mỗi ngày chỉ được gửi một đơn đi muộn, về sớm.",
     "failed": "Không thể xử lý đơn. Kiểm tra thời gian, ca làm việc và người duyệt."
   },
   "manager": {
@@ -163,16 +201,7 @@
     },
     "notifications": {
       "title": "Thông báo",
-      "viewAll": "Xem tất cả",
-      "unread": "Chưa đọc",
-      "requests": {
-        "title": "Đơn từ mới được tiếp nhận",
-        "description": "{{total}} đơn chờ xét duyệt"
-      },
-      "accounts": {
-        "title": "Tài khoản đăng ký mới",
-        "description": "Chờ xác nhận vào hệ thống"
-      }
+      "viewAll": "Xem tất cả"
     },
     "title": "Cổng quản lý",
     "attendance": "Quản lý chấm công",
@@ -225,7 +254,7 @@
       "removeItem": "Xóa {{name}}",
       "edit": "Sửa loại đơn",
       "remove": "Xóa loại đơn?",
-      "confirm": "Bạn có muốn xóa đơn “{{name}}”? Thao tác này không thể hoàn tác.",
+      "confirm": "Bạn có muốn xóa đơn “{{name}}”? Quy trình duyệt của đơn cũng sẽ bị xóa. Thao tác này không thể hoàn tác.",
       "type": "Loại đơn",
       "choose": "Chọn loại đơn",
       "name": "Tên đơn",
@@ -236,7 +265,7 @@
       "required": "Vui lòng nhập tên đơn.",
       "saved": "Đã lưu loại đơn.",
       "removed": "Đã xóa loại đơn.",
-      "inUse": "Loại đơn đã được sử dụng nên không thể xóa.",
+      "inUse": "Không thể xóa vì đã có đơn từ được tạo từ loại đơn này.",
       "duplicate": "Tên đơn đã tồn tại trong loại đơn này.",
       "typeConflict": "Không thể đổi loại vì đơn này đang được sử dụng.",
       "forbidden": "Chỉ quản lý cấp 2 được thay đổi danh mục.",
@@ -325,6 +354,20 @@
       "failed": "Không thể xác nhận kết quả. Hãy kiểm tra lại danh sách."
     },
     "inbox": {
+      "unchangedDates": "Đã duyệt đơn nhưng lịch ngày {{dates}} giữ nguyên vì nhân viên đã chấm công.",
+      "close": "Đóng",
+      "detailTitle": "Chi tiết đơn",
+      "notFound": "Đơn này không còn chờ bạn duyệt.",
+      "type": "Nhóm đơn",
+      "location": "Địa điểm",
+      "review": "Xét duyệt",
+      "details": "Chi tiết",
+      "period": "Thời gian",
+      "approvers": "Người duyệt",
+      "level": "Cấp {{level}}",
+      "waiting": "Chờ Cấp {{level}}",
+      "undecided": "Chờ duyệt",
+      "approved": "Đã duyệt",
       "approve": "Duyệt đơn",
       "reject": "Từ chối",
       "failed": "Không thể xử lý đơn. Vui lòng tải lại danh sách.",

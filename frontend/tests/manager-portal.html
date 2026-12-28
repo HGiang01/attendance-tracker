@@ -12,12 +12,16 @@
   import i18n from "i18next"
   import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
   import { api } from "/src/lib/axios"
+  import { toast } from "/src/components/ui/sonner"
   import { RequestInboxPage } from "/src/pages/manager/request-inbox-page"
   import { ThemeProvider } from "/src/app/providers/theme-provider"
   import { ManagerPortalPage } from "/src/pages/manager/manager-portal-page"
+  import { RequestDetailPage } from "/src/pages/manager/request-detail-page"
 
   const patches = []
   let pendingLoads = 0
+  let approvalLoads = 0
+  let approvals = []
   let pending = ["a","b","c"].map(id => ({
     id,
     personal: {fullName:"Test " + id, email:id+"@example.com", phoneNumber:null, citizenId:id === "c" ? "222":"111"},
@@ -40,7 +44,15 @@
   import {useUserStore} from "/src/features/auth"
   useUserStore.setState({user:{id:"director",positionLevel:2,role:"MANAGER"}})
   api.defaults.adapter = async config => {
-    if (config.url === "/approvals") return {config,status:200,data:[]}
+    if (config.url === "/requests/approvals") {
+      approvalLoads++
+      return {config,status:200,data:approvals}
+    }
+    if (config.url.startsWith("/requests/")) {
+      patches.push(config.url)
+      approvals = []
+      return {config, status:200, data:{unchangedDates:["2026-01-01"]}}
+    }
     if (config.method === "patch") {
       patches.push(config.url)
       pending = config.url === "/users/a/activate" ? pending.slice(2) : []
@@ -54,7 +66,8 @@
   flushSync(() => root.render(h(QueryClientProvider,{client:new QueryClient()},h(ThemeProvider, null,
     h(MemoryRouter, {initialEntries:["/manager"]}, h(Routes, null,
       h(Route, {path:"/manager", element:h(ManagerPortalPage)}),
-      h(Route, {path:"/manager/requests", element:h(RequestInboxPage)})
+      h(Route, {path:"/manager/requests", element:h(RequestInboxPage)}),
+      h(Route, {path:"/manager/requests/:id", element:h(RequestDetailPage)})
     ))
   ))))
   await document.fonts.ready
@@ -71,7 +84,6 @@
   }
 
   const desktop = matchMedia("(min-width: 64rem)").matches
-  const cards = [...notifications.querySelectorAll(":scope > button")]
   const passed =
     document.querySelector("header a[aria-label='DiG Trần Vương']")?.getAttribute("href") === "/" &&
     tilesAlign() &&
@@ -80,13 +92,7 @@
     third.offsetTop > first.offsetTop &&
     first.offsetHeight <= 180 &&
     notifications.offsetTop - tools.offsetTop - tools.offsetHeight <= 24 &&
-    cards.length === 2 &&
-    (cards[0].offsetTop === cards[1].offsetTop) === desktop &&
-    cards.every((card, index) =>
-      card.querySelector("svg").getBoundingClientRect().width === (desktop ? 28 : 16) &&
-      card.offsetHeight >= (desktop ? 96 : 68) &&
-      card.offsetWidth === (desktop ? tools.children[index].offsetWidth : tools.offsetWidth)
-    ) &&
+    !notifications.querySelector("button") &&
     document.documentElement.scrollWidth <= innerWidth
   tools.style.width = "320px"
   document.documentElement.style.fontSize = "125%"
@@ -123,7 +129,7 @@
   document.querySelector('header a[href="/manager"]').click()
   await wait()
   const back = document.querySelectorAll("main > section").length === 2
-  document.querySelector("main > section:last-child > button").click()
+  document.querySelector("main > section:last-of-type a").click()
   await wait()
   const checks = {passed, alignedWithLargeText, inbox, translated, back, notification: inboxFits()}
   async function click(selector) {
@@ -164,6 +170,42 @@
   checks.reject = patches[1] === "/users/c/reject" && !!document.querySelector("main [role=status]")
   await click('header a[href="/manager/requests"]')
   checks.updated = pendingLoads === 3 && document.querySelector('button[value="activation"] .tabular-nums')?.textContent === "00"
+  approvals = [{id:"r1",type:"LEAVE",requester:"Requester",position:"Engineer",project:"Site",location:"Hanoi",approvals:[{level:1,approver:"A",status:"APPROVED"},{level:2,approver:"B",status:"PENDING"}],category:"Annual",startAt:"2026-01-01T01:00:00Z",
+    endAt:"2026-01-01T10:00:00Z",reason:"Family",attachmentUrls:["https://example.test/proof.pdf?signature=1", "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"]}]
+  await click('header a[href="/manager"]')
+  const listed = document.querySelector("main > section:last-of-type article")
+  checks.portalList = !!listed && listed.textContent.includes("Requester") &&
+    ["Engineer", "Site", "Hanoi"].every(text => listed.textContent.includes(text)) && new Set([...listed.querySelectorAll("footer > *")].map(button => button.offsetWidth + "x" + button.offsetHeight)).size === 1 &&
+    document.documentElement.scrollWidth <= innerWidth
+  if (new URLSearchParams(location.search).has("card")) await new Promise(() => {})
+  await click("main article footer a")
+  await click("main article header a")
+  checks.closeDetails = document.querySelectorAll("main > section").length === 2
+  await click("main article footer a")
+  checks.portalDetails = document.querySelector("main article dd a").href.startsWith("https://example.test/proof.pdf") &&
+    document.querySelector("main article figure img").naturalWidth === 1 &&
+    document.querySelectorAll("main article li").length === 2 &&
+    document.querySelector("main article").textContent.includes("Family")
+  if (new URLSearchParams(location.search).has("detail")) await new Promise(() => {})
+  // The dialog leaves the page after its closing animation.
+  const closed = async () => {
+    const start = performance.now()
+    while (document.querySelector('[role="alertdialog"]') && performance.now() - start < 2000) await wait()
+    return !document.querySelector('[role="alertdialog"]')
+  }
+  await click("main article footer button:first-child")
+  await click('[data-slot="alert-dialog-cancel"]')
+  checks.cancelDecision = await closed() && !patches.includes("/requests/r1/reject")
+  await click("main article footer button:last-of-type")
+  checks.confirmDecision = document.querySelector('[role="alertdialog"]').textContent.includes("Requester")
+  const loads = approvalLoads
+  await click('[data-slot="alert-dialog-action"]')
+  checks.dialogClosed = await closed()
+  await wait()
+  checks.portalApprove = patches.at(-1) === "/requests/r1/approve" && !document.querySelector("main article") &&
+    document.querySelectorAll("main > section").length === 2
+  checks.unchangedNotice = toast.getHistory().some(entry => String(entry.title).includes("01/01/2026"))
+  checks.oneReload = approvalLoads === loads + 1
   document.body.dataset.checks = JSON.stringify(checks)
   document.body.dataset.result = Object.values(checks).every(Boolean) ? "PASS" : "FAIL"
 </script>

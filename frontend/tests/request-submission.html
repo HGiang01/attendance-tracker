@@ -15,20 +15,32 @@
   import { useForms } from "/src/features/form"
   function SubmissionPage(){
     const forms = useForms()
-    return h(RequestForm,{projectId:"p",canTravel:true,projects:[],forms:forms.data??[],loadFailed:forms.isError})
+    return h(RequestForm,{projectId:"p",canTravel:true,shiftStart:"08:15",shiftEnd:"17:15",forms:forms.data??[],loadFailed:forms.isError})
   }
   const checks = {}
+  let optionLoads = 0
+  const times = () => ["startTime","endTime"].map(id => get("#"+id).value + ":" + get("#"+id+"-minute").value).join()
   const withFile = location.search === "?file"
   if (withFile) document.documentElement.classList.add("dark")
   api.defaults.adapter = async config => {
     const respond = data => ({config,status:200,data})
     if(config.url==="/forms") return respond([
       {id:"disabled",type:"FIELD",name:"Field",configured:false},
+      {id:"trip",type:"BUSINESS_TRIP",name:"Trip",configured:true},
+      {id:"overtime",type:"OVERTIME",name:"OT",configured:true},
       {id:"annual",type:"LEAVE",name:"Phép năm",configured:true},
       {id:"adjustment",type:"ATTENDANCE_ADJUSTMENT",name:"Cập nhật công",configured:true}
     ])
+    if(config.url==="/projects/options"){
+      optionLoads++
+      return respond([{id:"p",name:"Site",shifts:[{id:"s",name:"Ca 1",startTime:"07:00:00",endTime:"16:00:00"}]}])
+    }
     if(config.url==="/requests/limit") {
       checks.limitGet=config.method==="get" && !!config.params.formId && !config.data
+      if(config.params.formId==="annual") return respond({
+        policy:{limitValue:3,limitUnit:"DAY",limitPeriod:"PER_YEAR",description:"Đơn xin nghỉ dành cho phép năm",legalBasis:"Điều 113"},
+        exceeded:true,used:2.5313,requested:4.000000000001,periodStart:"2040-01-01"
+      })
       return respond({
       policy:{limitValue:3,limitUnit:"COUNT",limitPeriod:"PER_MONTH"},
       exceeded:true,used:3,requested:1,periodStart:"2040-02-01"
@@ -37,10 +49,10 @@
     if(config.url==="/requests/preview")return respond({hours:8,approvalLevel:2,
       approvers:[{id:"first",name:"A"},{id:"chosen",name:"B"}]})
     if(config.url==="/requests"){
-      if(withFile) checks.multipart=config.data instanceof FormData && config.data.get("request")?.type==="application/json"
-      const draft=withFile ? JSON.parse(await config.data.get("request").text()) : JSON.parse(config.data)
+      checks.multipart=config.data instanceof FormData && config.data.get("request")?.type==="application/json"
+      const draft=JSON.parse(await config.data.get("request").text())
       checks.selected = draft.approverId==="chosen"
-      checks.attachment = withFile ? config.data.get("file").name === "proof.pdf" : !draft.evidenceUrls
+      checks.attachment = withFile ? config.data.get("file").name === "proof.pdf" : !config.data.has("file")
       checks.formId = draft.formId === (withFile ? "annual" : "adjustment")
       checks.dates = draft.startAt==="2040-02-01T08:00:00+07:00" && draft.endAt==="2040-02-01T17:00:00+07:00"
       return respond("new")
@@ -59,15 +71,30 @@
     createRoot(get("#root")).render(h(QueryClientProvider,{client:new QueryClient()},
       h(MemoryRouter,null,h(Routes,null,
         h(Route,{path:"/",element:h(SubmissionPage)}),
-        h(Route,{path:"/account",element:h("p",{id:"done"})})
+        h(Route,{path:"/requests",element:h("p",{id:"done"})})
       ))))
     await wait()
     checks.disabled=get("option[value=disabled]").disabled
+    await input("select","annual")
+    checks.noProjectLoad=optionLoads===0
+    await input("#startDate","2040-02-01")
+    checks.defaults=times()==="08:15,17:15" && get("#endDate").value==="2040-02-01"
+    await input("select","overtime")
+    await input("#startDate","2040-02-01")
+    checks.overtime=times()==="17:15,:" && optionLoads===1
+    await input("select","trip")
+    await input("#startDate","2040-02-01")
+    await input("#shift","s")
+    checks.shiftTimes=times()==="07:00,16:00"
+    if(location.search==="?shot") await new Promise(()=>{})
     await input("select",withFile ? "annual" : "adjustment")
     await input("#startDate","2040-02-01")
     if(withFile) await input("#endDate","2040-02-01")
-    await input("#startTime","08:00")
-    await input("#endTime","17:00")
+    await input("#startTime","08")
+    await input("#startTime-minute","00")
+    await input("#endTime","17")
+    await input("#endTime-minute","00")
+    checks.hours24=get("#startTime").options.length===25
     checks.optional=!get("#request-file").required
     checks.fits=document.documentElement.scrollWidth<=innerWidth
     if(withFile){
@@ -80,7 +107,10 @@
     }
     await wait()
     await wait()
-    checks.warning=get('[role=status]')?.textContent.includes("4 lần") ?? false
+    const total = withFile ? "7 ngày" : "4 lần"
+    checks.warning=[...document.querySelectorAll("[role=status] dd")].at(-1)?.textContent===total
+    if(withFile) checks.wholeDays=[...document.querySelectorAll("[role=status] dd")].map(dd=>dd.textContent).join()==="3 ngày,4 ngày,7 ngày"
+    if(window.stopAtNotice) await new Promise(()=>{})
     get("form").requestSubmit()
     await wait()
     checks.required=!get("form").checkValidity() && !get("[name=approver]").multiple
@@ -88,7 +118,7 @@
     get("form").requestSubmit()
     for(let i=0;i<25 && !get("#done");i++) await wait()
     checks.done=!!get("#done")
-    checks.notification=toast.getHistory().some(entry => entry.description?.includes("4 lần"))
+    checks.notification=toast.getHistory().some(entry => entry.description?.includes(total))
     document.body.dataset.result=checks.selected && Object.values(checks).every(Boolean)?"PASS":"FAIL"
   } catch(error) {
     document.body.dataset.error=error.message

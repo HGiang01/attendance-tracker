@@ -9,8 +9,9 @@ import {
 } from "lucide-react"
 
 import { api } from "@/lib/axios"
-import { formCategories } from "@/lib/form-categories"
-import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { formCategories, type Form } from "@/lib/form-categories"
+import { useQuery } from "@tanstack/react-query"
+import type { Decision } from "./request-display"
 
 const attendance = [
   { key: "leave", icon: CalendarOff },
@@ -24,26 +25,26 @@ const assignments = [
   { key: "travel", icon: Plane },
 ] as const
 
-type Approval = {
+export type Approval = {
   id: string
-  type: string
+  type: Form["type"]
   requester: string
+  position: string
   category: string
   startAt: string
   endAt: string
   reason: string | null
-  evidenceUrls: string[]
-}
-
-export function useCachedApprovalCount(managerId: string) {
-  return useQueryClient().getQueryData<Approval[]>(["approvals", managerId])
-    ?.length
+  project: string | null
+  location: string | null
+  attachmentUrls: string[]
+  approvals: Decision[]
 }
 
 export function useApprovals(managerId: string) {
   return useQuery({
     queryKey: ["approvals", managerId],
-    queryFn: async () => (await api.get<Approval[]>("/approvals")).data,
+    queryFn: async () =>
+      (await api.get<Approval[]>("/requests/approvals")).data,
     enabled: !!managerId,
   })
 }

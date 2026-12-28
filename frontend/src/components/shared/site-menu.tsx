@@ -1,6 +1,6 @@
 import {
   CircleHelp,
-  FilePlus,
+  FileClock,
   Clock3,
   LayoutGrid,
   Languages,
@@ -76,13 +76,13 @@ export function SiteMenu() {
           )}
           {user &&
             (user.positionLevel === 0 || user.positionLevel === 1) &&
-            pathname !== "/requests/new" && (
+            pathname !== "/requests" && (
               <DropdownMenuItem
                 className={menuItemClass}
-                render={<Link to="/requests/new" />}
+                render={<Link to="/requests" />}
               >
-                <FilePlus className="size-4.5" />
-                {t("submission.title")}
+                <FileClock className="size-4.5" />
+                {t("submission.section")}
               </DropdownMenuItem>
             )}
           {user?.isAttendanceRequired &&

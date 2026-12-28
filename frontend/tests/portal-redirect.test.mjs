@@ -12,6 +12,13 @@ test("only guests can open login and signup routes", () => {
   }
 })
 
+test("request pages are available to all signed-in roles", () => {
+  for (const path of ["/requests", "/requests/new"]) {
+    assert.equal(portalRedirect(path), "/login")
+    assert.equal(portalRedirect(path, "EMPLOYEE", true), null)
+  }
+})
+
 test("account is available to all signed-in roles", () => {
   assert.equal(portalRedirect("/account"), "/login")
   for (const role of ["EMPLOYEE", "FIELD_WORKER", "MANAGER", "ADMIN"]) {
