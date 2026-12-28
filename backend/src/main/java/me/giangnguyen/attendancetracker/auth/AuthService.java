@@ -7,6 +7,8 @@ import me.giangnguyen.attendancetracker.auth.dto.LoginResponse;
 import me.giangnguyen.attendancetracker.auth.dto.SignupRequest;
 import me.giangnguyen.attendancetracker.auth.exception.InvalidCredentialsException;
 import me.giangnguyen.attendancetracker.auth.exception.InvalidSignupException;
+import me.giangnguyen.attendancetracker.consent.ConsentService;
+import me.giangnguyen.attendancetracker.consent.type.ConsentPurpose;
 import me.giangnguyen.attendancetracker.project.ProjectService;
 import me.giangnguyen.attendancetracker.user.User;
 import me.giangnguyen.attendancetracker.user.UserService;
@@ -24,19 +26,22 @@ public class AuthService {
     private final UserService userService;
     private final ProjectService projectService;
     private final TokenService tokenService;
+    private final ConsentService consentService;
 
     public SignupOptionsResponse getSignupOptions() {
         var options = userService.getSignupOptions();
         return new SignupOptionsResponse(options.managers(), options.positions(), projectService.getProjectOptions());
     }
 
+    @Transactional
     public void signup(SignupRequest request) {
         if (exceedsBcryptLimit(request.password())) {
             throw new InvalidSignupException();
         }
 
         String passwordHash = tokenService.hashPassword(request.password());
-        userService.createInactiveUser(request, passwordHash);
+        User user = userService.createInactiveUser(request, passwordHash);
+        consentService.saveConsent(user, ConsentPurpose.ACCOUNT, request.consentVersion());
     }
 
     @Transactional

@@ -114,7 +114,7 @@ public class UserService {
     }
 
     @Transactional
-    public void createInactiveUser(SignupRequest request, String passwordHash) {
+    public User createInactiveUser(SignupRequest request, String passwordHash) {
         String email = request.email().strip().toLowerCase(Locale.ROOT);
         if (userRepository.existsActiveAccount(email, request.citizenId(), request.phoneNumber())) {
             throw new DuplicateAccountException();
@@ -161,7 +161,7 @@ public class UserService {
         user.setIsAttendanceRequired(level != 2);
         user.setIsActive(false);
 
-        userRepository.save(user);
+        return userRepository.save(user);
     }
 
     @Transactional(readOnly = true)

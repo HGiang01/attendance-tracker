@@ -8,6 +8,8 @@ import me.giangnguyen.attendancetracker.auth.exception.InvalidCredentialsExcepti
 import me.giangnguyen.attendancetracker.auth.exception.InvalidSignupException;
 import me.giangnguyen.attendancetracker.user.User;
 import me.giangnguyen.attendancetracker.user.UserRepository;
+import me.giangnguyen.attendancetracker.consent.ConsentService;
+import me.giangnguyen.attendancetracker.consent.type.ConsentPurpose;
 import me.giangnguyen.attendancetracker.project.ProjectService;
 import me.giangnguyen.attendancetracker.user.UserService;
 import me.giangnguyen.attendancetracker.user.exception.InactiveUserException;
@@ -35,9 +37,10 @@ class AuthServiceTests {
     private final ShiftRepository shiftRepository = mock(ShiftRepository.class);
     private final PositionRepository positions = mock(PositionRepository.class);
     private final UserService userService = new UserService(users, shiftRepository, positions);
-    private final AuthService service = new AuthService(userService, mock(ProjectService.class), tokens);
+    private final ConsentService consentService = mock(ConsentService.class);
+    private final AuthService service = new AuthService(userService, mock(ProjectService.class), tokens, consentService);
     private final SignupRequest signup = new SignupRequest("An", "secret", "012345678901", "An@example.com", "0912345678",
-            UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), SignupRequest.WorkMode.OFFICE);
+            UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), SignupRequest.WorkMode.OFFICE, 1);
 
     @Test
     void refreshUsesCurrentRoleAndLogoutRevokesOnlyTheMatchingHash() {
@@ -84,6 +87,7 @@ class AuthServiceTests {
         when(shiftRepository.findByIdAndProjectId(signup.defaultShiftId(), signup.defaultProjectId()))
                 .thenReturn(Optional.of(shift));
 
+        when(users.save(any())).thenAnswer(call -> call.getArgument(0));
         service.signup(signup);
 
         var saved = ArgumentCaptor.forClass(User.class);
@@ -100,6 +104,7 @@ class AuthServiceTests {
         assertTrue(user.getIsAttendanceRequired());
         assertEquals(signup.defaultShiftId(), user.getDefaultShift().getId());
         assertFalse(user.getIsActive());
+        verify(consentService).saveConsent(user, ConsentPurpose.ACCOUNT, 1);
     }
 
     @Test
@@ -130,7 +135,7 @@ class AuthServiceTests {
     void fieldWorkersMustHaveLevelZeroAndCanOnlyChooseLevelOneManagers() {
         var request = new SignupRequest(signup.fullName(), signup.password(), signup.citizenId(), signup.email(),
                 signup.phoneNumber(), signup.positionId(), signup.managerId(), signup.defaultProjectId(),
-                signup.defaultShiftId(), SignupRequest.WorkMode.FIELD);
+                signup.defaultShiftId(), SignupRequest.WorkMode.FIELD, 1);
         Position position = new Position();
         Position managerPosition = new Position();
         managerPosition.setLevel((short) 2);
@@ -146,7 +151,7 @@ class AuthServiceTests {
         position.setLevel((short) 2);
         var withoutManager = new SignupRequest(request.fullName(), request.password(), request.citizenId(),
                 request.email(), request.phoneNumber(), request.positionId(), null, request.defaultProjectId(),
-                request.defaultShiftId(), request.defaultWorkMode());
+                request.defaultShiftId(), request.defaultWorkMode(), 1);
         assertThrows(InvalidSignupException.class, () -> service.signup(withoutManager));
         position.setLevel((short) 0);
         assertThrows(InvalidSignupException.class, () -> service.signup(request));
@@ -162,7 +167,7 @@ class AuthServiceTests {
     void createsInactiveUserWithoutManager() {
         var request = new SignupRequest(signup.fullName(), signup.password(), signup.citizenId(), signup.email(),
                 signup.phoneNumber(), signup.positionId(), null, signup.defaultProjectId(), signup.defaultShiftId(),
-                signup.defaultWorkMode());
+                signup.defaultWorkMode(), 1);
         Position position = new Position();
         position.setLevel((short) 2);
         when(positions.findById(request.positionId())).thenReturn(Optional.of(position));

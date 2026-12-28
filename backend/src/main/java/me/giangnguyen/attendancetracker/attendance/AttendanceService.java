@@ -40,6 +40,7 @@ import me.giangnguyen.attendancetracker.attendance.schedule.WorkSchedule;
 import me.giangnguyen.attendancetracker.attendance.schedule.WorkScheduleRepository;
 import me.giangnguyen.attendancetracker.common.exception.InvalidImageException;
 import me.giangnguyen.attendancetracker.common.util.ImageStorageUtil;
+import me.giangnguyen.attendancetracker.consent.ConsentService;
 import me.giangnguyen.attendancetracker.form.type.FormType;
 import me.giangnguyen.attendancetracker.project.Project;
 import me.giangnguyen.attendancetracker.project.shift.Shift;
@@ -62,6 +63,7 @@ public class AttendanceService {
     private final RequestLimitService requestLimitService;
     private final ShiftService shiftService;
     private final UserService userService;
+    private final ConsentService consentService;
     private final ImageStorageUtil imageStorage;
 
     @Value("${app.attendance.punch-window-minutes}")
@@ -334,6 +336,7 @@ public class AttendanceService {
     public AttendanceResponse recordAttendance(UUID userId, AttendanceRequest request, MultipartFile file) {
         User user = userService.lockActiveUser(userId);
         requireAttendance(user);
+        consentService.requireLocationPhotoConsent(userId);
         return recordAttendanceAt(user, request, file, OffsetDateTime.now(ZONE));
     }
 

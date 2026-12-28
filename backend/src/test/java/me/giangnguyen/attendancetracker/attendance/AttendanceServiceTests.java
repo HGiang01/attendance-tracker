@@ -41,6 +41,7 @@ import me.giangnguyen.attendancetracker.attendance.exception.InvalidWorkSchedule
 import me.giangnguyen.attendancetracker.attendance.exception.NonWorkingDayException;
 import me.giangnguyen.attendancetracker.attendance.schedule.WorkSchedule;
 import me.giangnguyen.attendancetracker.attendance.schedule.WorkScheduleRepository;
+import me.giangnguyen.attendancetracker.consent.ConsentService;
 import me.giangnguyen.attendancetracker.project.Project;
 import me.giangnguyen.attendancetracker.project.shift.Shift;
 import me.giangnguyen.attendancetracker.project.shift.ShiftService;
@@ -66,7 +67,7 @@ class AttendanceServiceTests {
     private final ImageStorageUtil storage = mock(ImageStorageUtil.class);
     private final AttendanceService service = new AttendanceService(
             workDayRepository, workScheduleRepository, attendanceEventRepository, requestRepository, requestLimitService,
-            shiftService, userService, storage);
+            shiftService, userService, mock(ConsentService.class), storage);
 
     private AttendanceResponse punchAt(String time) {
         var now = date.atTime(LocalTime.parse(time)).atZone(ZoneId.of("Asia/Ho_Chi_Minh")).toOffsetDateTime();

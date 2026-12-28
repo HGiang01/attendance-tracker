@@ -18,7 +18,8 @@ public record SignupRequest(
         @JsonProperty("manager_id") UUID managerId,
         @JsonProperty("default_project_id") @NotNull UUID defaultProjectId,
         @JsonProperty("default_shift_id") @NotNull UUID defaultShiftId,
-        @JsonProperty("default_work_mode") @NotNull WorkMode defaultWorkMode
+        @JsonProperty("default_work_mode") @NotNull WorkMode defaultWorkMode,
+        @JsonProperty("consent_version") @NotNull Integer consentVersion
 ) {
     public SignupRequest {
         if (phoneNumber != null) {

@@ -178,6 +178,8 @@ class ProjectServiceTests {
         assertEquals(4, fieldDay.schedules().size());
         assertEquals(officeDay.shift(), fieldDay.shift());
         assertFalse(attendance.hasAttendanceForProject(project.id()));
+        jdbc.update("insert into user_consents(user_id, purpose, version) values (?, 'LOCATION_PHOTO', 1)",
+                office.getId());
         attendance.recordAttendance(office.getId(), new AttendanceRequest(BigDecimal.TEN, BigDecimal.ONE), null);
         entityManager.flush();
         entityManager.clear();
