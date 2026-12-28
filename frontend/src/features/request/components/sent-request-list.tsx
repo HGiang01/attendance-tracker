@@ -80,11 +80,10 @@ export function SentRequestList({ userId }: { userId: string }) {
         <Button
           nativeButton={false}
           render={<Link to="/requests/new" />}
-          className="h-10 max-md:w-10"
-          aria-label={submission("title")}
+          className="h-10"
         >
           <FilePlus />
-          <span className="max-md:hidden">{submission("title")}</span>
+          {submission("title")}
         </Button>
       </div>
       {isError ? (
