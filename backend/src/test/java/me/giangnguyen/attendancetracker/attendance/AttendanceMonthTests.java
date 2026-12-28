@@ -197,9 +197,11 @@ class AttendanceMonthTests {
                         .param("projectId", UUID.randomUUID().toString()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totals").isEmpty());
         mvc.perform(get(path).header("Authorization", token).param("dates", "2040-03-01"))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("INVALID_ATTENDANCE_PERIOD"));
         mvc.perform(get(path).header("Authorization", token).param("from", "2040-02-02").param("to", "2040-02-01"))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("INVALID_ATTENDANCE_PERIOD"));
 
         jdbc.update("update users set manager_id = null where id = ?", employee);
         jdbc.update("update positions set level = 2 where id = (select position_id from users where id = ?)", manager);

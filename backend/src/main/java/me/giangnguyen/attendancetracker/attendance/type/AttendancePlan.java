@@ -1,4 +1,4 @@
-package me.giangnguyen.attendancetracker.attendance.dto;
+package me.giangnguyen.attendancetracker.attendance.type;
 
 import me.giangnguyen.attendancetracker.attendance.day.WorkDay;
 import me.giangnguyen.attendancetracker.attendance.schedule.WorkSchedule;

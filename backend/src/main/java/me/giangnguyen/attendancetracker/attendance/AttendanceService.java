@@ -18,9 +18,7 @@ import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -32,10 +30,11 @@ import me.giangnguyen.attendancetracker.attendance.day.WorkDayRepository;
 import me.giangnguyen.attendancetracker.attendance.dto.AttendanceMonthResponse;
 import me.giangnguyen.attendancetracker.attendance.dto.AttendanceMonthSummaryResponse;
 import me.giangnguyen.attendancetracker.attendance.dto.AttendanceRequest;
-import me.giangnguyen.attendancetracker.attendance.dto.AttendancePlan;
+import me.giangnguyen.attendancetracker.attendance.type.AttendancePlan;
 import me.giangnguyen.attendancetracker.attendance.dto.AttendanceResponse;
 import me.giangnguyen.attendancetracker.attendance.dto.AttendanceMonthTotalsResponse;
 import me.giangnguyen.attendancetracker.attendance.exception.AttendanceDayNotFoundException;
+import me.giangnguyen.attendancetracker.attendance.exception.InvalidAttendancePeriodException;
 import me.giangnguyen.attendancetracker.attendance.exception.InvalidWorkScheduleException;
 import me.giangnguyen.attendancetracker.attendance.exception.NonWorkingDayException;
 import me.giangnguyen.attendancetracker.attendance.schedule.WorkSchedule;
@@ -115,7 +114,7 @@ public class AttendanceService {
         if (dates != null) {
             if (dates.isEmpty() || from != null || to != null
                     || dates.stream().anyMatch(date -> date == null || !YearMonth.from(date).equals(month))) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Select dates within the requested month");
+                throw new InvalidAttendancePeriodException();
             }
             return dates.stream().distinct().toList();
         }
@@ -124,7 +123,7 @@ public class AttendanceService {
         }
         if (from == null || to == null || from.isAfter(to)
                 || !YearMonth.from(from).equals(month) || !YearMonth.from(to).equals(month)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid attendance date range");
+            throw new InvalidAttendancePeriodException();
         }
         return from.datesUntil(to.plusDays(1)).toList();
     }
