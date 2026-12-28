@@ -7,6 +7,7 @@ import me.giangnguyen.attendancetracker.project.dto.CreateProjectRequest;
 import me.giangnguyen.attendancetracker.project.dto.UpdateProjectRequest;
 import me.giangnguyen.attendancetracker.project.dto.ProjectListItem;
 import me.giangnguyen.attendancetracker.project.dto.ProjectEditResponse;
+import me.giangnguyen.attendancetracker.project.dto.ProjectOption;
 import me.giangnguyen.attendancetracker.project.dto.ProjectResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -27,6 +28,11 @@ public class ProjectController {
             @RequestParam(name = "search", defaultValue = "") String search,
             @RequestParam(name = "tag", defaultValue = "ALL") ProjectTag tag) {
         return ResponseEntity.ok(projectService.list(search, tag));
+    }
+
+    @GetMapping("/options")
+    public ResponseEntity<List<ProjectOption>> getProjectOptions() {
+        return ResponseEntity.ok(projectService.getProjectOptions());
     }
 
     @GetMapping("/{id}")

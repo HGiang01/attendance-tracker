@@ -51,6 +51,21 @@ class ProjectControllerTests {
             .setControllerAdvice(new GlobalExceptionHandler()).build();
 
     @Test
+    void listsProjectOptionsWithShiftTimes() throws Exception {
+        Shift shift = new Shift();
+        shift.setName("Morning");
+        shift.setStartTime(LocalTime.of(8, 15));
+        shift.setEndTime(LocalTime.of(17, 15));
+        Project project = new Project();
+        project.setName("Site");
+        project.setShifts(java.util.List.of(shift));
+        when(projects.findAllByOrderByNameAsc()).thenReturn(java.util.List.of(project));
+        mvc.perform(get(URL + "/options")).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name").value("Site"))
+                .andExpect(jsonPath("$[0].shifts[0].startTime").value("08:15:00"));
+    }
+
+    @Test
     void rejectsUpdateWithNoShifts() throws Exception {
         String body = """
                 {"name":"Project","location":"Office","startDate":"2026-12-01",

@@ -10,7 +10,7 @@ import me.giangnguyen.attendancetracker.project.dto.UpdateProjectRequest;
 import me.giangnguyen.attendancetracker.project.dto.UpdateShiftRequest;
 import me.giangnguyen.attendancetracker.project.dto.ProjectRequest;
 import me.giangnguyen.attendancetracker.project.dto.ProjectListItem;
-import me.giangnguyen.attendancetracker.project.dto.SignupProject;
+import me.giangnguyen.attendancetracker.project.dto.ProjectOption;
 import me.giangnguyen.attendancetracker.project.dto.ProjectEditResponse;
 import me.giangnguyen.attendancetracker.project.dto.ProjectResponse;
 import me.giangnguyen.attendancetracker.project.dto.ShiftRequest;
@@ -42,11 +42,11 @@ public class ProjectService {
     private final UserService userService;
     private final AttendanceService attendanceService;
 
-    public List<SignupProject> getSignupProjects() {
+    public List<ProjectOption> getProjectOptions() {
         return projectRepository.findAllByOrderByNameAsc().stream()
-                .map(project -> new SignupProject(project.getId(), project.getName(),
+                .map(project -> new ProjectOption(project.getId(), project.getName(),
                         project.getShifts().stream()
-                                .map(shift -> new SignupProject.ShiftOption(shift.getId(), shift.getName(),
+                                .map(shift -> new ProjectOption.ShiftOption(shift.getId(), shift.getName(),
                                         shift.getStartTime(), shift.getEndTime(), shift.getWorkingDays()))
                                 .toList()))
                 .toList();

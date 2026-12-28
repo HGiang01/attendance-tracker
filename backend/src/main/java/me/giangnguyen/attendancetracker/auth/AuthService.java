@@ -27,7 +27,7 @@ public class AuthService {
 
     public SignupOptionsResponse getSignupOptions() {
         var options = userService.getSignupOptions();
-        return new SignupOptionsResponse(options.managers(), options.positions(), projectService.getSignupProjects());
+        return new SignupOptionsResponse(options.managers(), options.positions(), projectService.getProjectOptions());
     }
 
     public void signup(SignupRequest request) {
