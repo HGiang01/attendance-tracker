@@ -13,8 +13,8 @@ export function locationAllowed(
 ) {
   if (!(Math.abs(point.latitude) <= 90 && Math.abs(point.longitude) <= 180))
     return false
-  if (mode === "FIELD" || mode === "BUSINESS_TRIP") return true
-  return mode === "OFFICE" && !!office && meters(office, point) <= office.radius
+  if (mode !== "OFFICE") return true
+  return !!office && meters(office, point) <= office.radius
 }
 
 export function officeConfig(lat?: string, lng?: string, buffer?: string) {

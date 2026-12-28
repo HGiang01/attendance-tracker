@@ -43,6 +43,7 @@
       schedules: slots.map((hours, i) => ({
         workMode: mode, eventType: i % 2 ? "CHECK_OUT" : "CHECK_IN",
         scheduledTime: new Date(now + hours * 3600000).toISOString(),
+        expectedTime: new Date(now + hours * 3600000).toISOString(),
         status: "WAITING", event: null,
       })),
     }}
@@ -56,7 +57,8 @@
   }
   try {
     const punch = () => document.querySelector("#root > button")
-    for (mode of ["FIELD", "BUSINESS_TRIP"]) {
+    // Neighbouring modes need different marker counts so the wait cannot match the previous screen.
+    for (mode of ["BUSINESS_TRIP", "FIELD", "OVERTIME"]) {
       accuracy = 100000
       sent = null
       root.render(h(QueryClientProvider, { client }, h(OfficeAttendance, { key: mode, userId: mode })))

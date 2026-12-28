@@ -28,7 +28,8 @@ export function AttendanceDayDetails({
   loadingMonth,
 }: DayDetailsProps) {
   const { t } = useTranslation("attendance")
-  const leave = summary?.status === "LEAVE"
+  // Overtime can still be recorded on a day of leave.
+  const leave = summary?.status === "LEAVE" && !summary.workMode
   const { data, error, refetch } = useQuery({
     ...attendanceDayOptions(userId, date),
     enabled: !leave && !loadingMonth,
@@ -85,9 +86,10 @@ export function AttendanceDayDetails({
           <div className="grid grid-cols-2 gap-3">
             {data.schedules.map((slot, index) => {
               const grade = punchGrade(slot)
-              const action = t(
-                slot.eventType === "CHECK_IN" ? "entry" : "leave"
-              )
+              const action =
+                (slot.workMode === "OVERTIME" && mode !== "OVERTIME"
+                  ? t("calendar.mode.OVERTIME") + " · "
+                  : "") + t(slot.eventType === "CHECK_IN" ? "entry" : "leave")
               const time = slot.event
                 ? clock.format(new Date(slot.event.time))
                 : "—"
@@ -105,7 +107,7 @@ export function AttendanceDayDetails({
                   >
                     {time}
                   </strong>
-                  {(mode === "FIELD" || mode === "BUSINESS_TRIP") && (
+                  {slot.workMode !== "OFFICE" && (
                     <figure className="my-1 aspect-video w-full bg-muted/40">
                       <PunchPhoto
                         key={slot.event?.photoUrl}

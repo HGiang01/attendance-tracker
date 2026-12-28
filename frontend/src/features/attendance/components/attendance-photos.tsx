@@ -11,7 +11,8 @@ type PhotoProps = {
 export function PunchPhoto({ url, label, retry }: PhotoProps) {
   const { t } = useTranslation("attendance")
   const dialog = useRef<HTMLDialogElement>(null)
-  const [failed, setFailed] = useState(false)
+  // Signed links change on every load, so a new link gets another attempt.
+  const [failedUrl, setFailedUrl] = useState<string>()
   const [open, setOpen] = useState(false)
 
   if (!url)
@@ -22,7 +23,7 @@ export function PunchPhoto({ url, label, retry }: PhotoProps) {
       </div>
     )
 
-  if (failed)
+  if (failedUrl === url)
     return (
       <Button
         variant="outline"
@@ -51,7 +52,7 @@ export function PunchPhoto({ url, label, retry }: PhotoProps) {
           src={url}
           alt={label}
           className="absolute inset-0 size-full object-cover"
-          onError={() => setFailed(true)}
+          onError={() => setFailedUrl(url)}
         />
         <Maximize2 className="absolute right-1.5 bottom-1.5 size-5 bg-background/80 p-1" />
       </button>
@@ -77,7 +78,7 @@ export function PunchPhoto({ url, label, retry }: PhotoProps) {
             src={url}
             alt={label}
             className="max-h-[78dvh] max-w-full object-contain"
-            onError={() => setFailed(true)}
+            onError={() => setFailedUrl(url)}
           />
         )}
       </dialog>

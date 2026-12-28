@@ -23,7 +23,7 @@
       const schedules = (count === 4 ? ["08", "12", "13", "17"] : ["08", "17"]).map((hour, i) => {
         const scheduledTime = date + "T" + hour + ":00:00+07:00"
         return {
-          workMode, scheduledTime, eventType: i % 2 ? "CHECK_OUT" : "CHECK_IN",
+          workMode, scheduledTime, expectedTime: scheduledTime, eventType: i % 2 ? "CHECK_OUT" : "CHECK_IN",
           status: i ? "WAITING" : "EARLY",
           event: i ? null : { time: scheduledTime, photoUrl },
         }

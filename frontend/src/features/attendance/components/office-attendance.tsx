@@ -11,7 +11,7 @@ import {
   LoaderCircle,
 } from "lucide-react"
 import { officeStatus } from "../office-status"
-import { attendanceColors, timingGrade } from "../attendance-colors"
+import { attendanceColors, punchGrade, timingGrade } from "../attendance-colors"
 import { shiftPhase } from "../shift-phase"
 import { PhotoAttendance } from "./photo-attendance"
 import { OfficeBuilding } from "./office-building"
@@ -116,11 +116,13 @@ export function OfficeAttendance({ userId }: { userId: string }) {
       </section>
     )
 
-  const { activeScheduleIndex, punchTimes, canRecord } = officeStatus(
+  const { activeScheduleIndex, punchTimes, canRecord, finished } = officeStatus(
     data.schedules,
     now,
     punchWindowMinutes
   )
+  const punchMode = data.schedules[activeScheduleIndex].workMode
+  const needsPhoto = punchMode !== "OFFICE"
   const phase = shiftPhase(
     data,
     clock.format(now),
@@ -130,37 +132,45 @@ export function OfficeAttendance({ userId }: { userId: string }) {
     punchWindowMinutes
   )
   const grades = data.schedules.map((slot, index) =>
-    timingGrade(slot.eventType, phase.grades[index])
+    slot.workMode === "OVERTIME" || slot.expectedTime !== slot.scheduledTime
+      ? slot.status === "WAITING"
+        ? null
+        : punchGrade(slot)
+      : timingGrade(slot.eventType, phase.grades[index])
   )
-  const badgeColor = {
-    beforeShift: undefined,
-    earlyCheckIn: attendanceColors.earlyArrivalHours,
-    checkInWindow: attendanceColors.regularHours,
-    working: attendanceColors.regularHours,
-    onBreak: attendanceColors.breakHours,
-    endingSoon: attendanceColors.earlyDepartureHours,
-    checkOutWindow: attendanceColors.regularHours,
-    afterShift: undefined,
-  }[phase.label]
+  const badgeColor =
+    punchMode === "OVERTIME"
+      ? attendanceColors.overtimeHours
+      : {
+          beforeShift: undefined,
+          earlyCheckIn: attendanceColors.earlyArrivalHours,
+          checkInWindow: attendanceColors.regularHours,
+          working: attendanceColors.regularHours,
+          onBreak: attendanceColors.breakHours,
+          endingSoon: attendanceColors.earlyDepartureHours,
+          checkOutWindow: attendanceColors.regularHours,
+          afterShift: undefined,
+        }[phase.label]
   const mode =
     data.workMode === "FIELD"
       ? "field"
       : data.workMode === "BUSINESS_TRIP"
         ? "trip"
-        : "office"
+        : data.workMode === "OVERTIME"
+          ? "calendar.mode.OVERTIME"
+          : "office"
   // The GPS callback may run between clock ticks.
   const current =
     fix && fresh(fix.timestamp, Math.max(now.getTime(), fix.timestamp))
-  const distance =
-    mode === "office" && office && fix ? meters(office, fix) : null
-  const inside = current && locationAllowed(data.workMode, fix, office)
+  const distance = !needsPhoto && office && fix ? meters(office, fix) : null
+  const inside = current && locationAllowed(punchMode, fix, office)
   const accurate = fix && accuracyAllowed(fix.accuracy, accuracyLimit)
   const canPunch =
     inside && accurate && canRecord && !recordAttendance.isPending
   function submit(photo?: Blob) {
     const submittedAt = new Date()
     if (
-      (mode !== "office" && !photo) ||
+      (needsPhoto && !photo) ||
       !canRecord ||
       !canPunch ||
       !fix ||
@@ -207,7 +217,7 @@ export function OfficeAttendance({ userId }: { userId: string }) {
             (badgeColor ? "text-black" : "bg-muted text-muted-foreground")
           }
         >
-          {t(phase.label)}
+          {t(punchMode === "OVERTIME" ? "calendar.mode.OVERTIME" : phase.label)}
         </span>
       </div>
       {day.isError && <p role="alert">{t("loadError")}</p>}
@@ -226,11 +236,15 @@ export function OfficeAttendance({ userId }: { userId: string }) {
               <li
                 key={scheduleIndex}
                 aria-label={
+                  (data.schedules[scheduleIndex].workMode === "OVERTIME"
+                    ? t("calendar.mode.OVERTIME") + " · "
+                    : "") +
                   t(
                     data.schedules[scheduleIndex].eventType === "CHECK_IN"
                       ? "entry"
                       : "leave"
-                  ) + (grade ? " · " + t(grade.label) : "")
+                  ) +
+                  (grade ? " · " + t(grade.label) : "")
                 }
                 aria-current={
                   activeScheduleIndex === scheduleIndex ? "step" : undefined
@@ -260,9 +274,7 @@ export function OfficeAttendance({ userId }: { userId: string }) {
   const details = (
     <div
       className={
-        mode === "office"
-          ? "flex flex-col gap-2 border-t pt-3"
-          : "flex flex-col gap-2"
+        needsPhoto ? "flex flex-col gap-2" : "flex flex-col gap-2 border-t pt-3"
       }
     >
       <div className="flex flex-wrap items-baseline justify-between gap-1">
@@ -303,10 +315,8 @@ export function OfficeAttendance({ userId }: { userId: string }) {
                   (inside && accurate ? "bg-green-600" : "bg-orange-500")
                 }
               />
-              {t(
-                mode !== "office" ? "gpsReady" : inside ? "inside" : "outside"
-              )}{" "}
-              • ±{Number(fix.accuracy.toFixed(2))} m
+              {t(needsPhoto ? "gpsReady" : inside ? "inside" : "outside")} • ±
+              {Number(fix.accuracy.toFixed(2))} m
             </span>
           </div>
           <div className="flex flex-wrap justify-between gap-1 text-[11px] text-muted-foreground">
@@ -339,16 +349,16 @@ export function OfficeAttendance({ userId }: { userId: string }) {
     </div>
   )
 
-  if (mode !== "office") {
+  if (needsPhoto) {
     return (
       <PhotoAttendance
-        key={date + mode}
+        key={date + punchMode}
         header={header}
         details={details}
         permission={!current && permission}
         enabled={!!canPunch}
         pending={recordAttendance.isPending}
-        finished={!!punchTimes.at(-1)}
+        finished={finished}
         index={activeScheduleIndex}
         submit={submit}
       />
@@ -364,7 +374,7 @@ export function OfficeAttendance({ userId }: { userId: string }) {
             <div className="flex h-[clamp(5rem,17dvh,9rem)] justify-center">
               <OfficeBuilding inside={!!inside && !!accurate} />
             </div>
-            {mode === "office" && !office && <p role="alert">{t("config")}</p>}
+            {!office && <p role="alert">{t("config")}</p>}
             {current ? (
               <div className="flex items-center gap-2 rounded border bg-background px-2 py-1 font-mono text-[11px] text-muted-foreground sm:text-xs">
                 <span className="size-2 shrink-0 rounded-full bg-green-600" />
@@ -384,7 +394,7 @@ export function OfficeAttendance({ userId }: { userId: string }) {
       >
         {recordAttendance.isPending ? (
           <LoaderCircle className="size-6 animate-spin" />
-        ) : punchTimes.every(Boolean) ? (
+        ) : finished ? (
           <Check className="size-6" />
         ) : (
           <MapPinCheck className="size-6" />

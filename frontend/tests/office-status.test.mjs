@@ -1,7 +1,13 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { officeStatus } from "../src/features/attendance/office-status.ts"
+import { officeStatus as status } from "../src/features/attendance/office-status.ts"
 
+// Without an approved absence the expected time is the scheduled time.
+const officeStatus = (slots, ...rest) =>
+  status(
+    slots.map((slot) => ({ expectedTime: slot.scheduledTime, ...slot })),
+    ...rest
+  )
 const time = (clock) => "2026-12-18T" + clock + "+07:00"
 const entry = {
   workMode: "OFFICE",
@@ -34,6 +40,7 @@ test("office changes to checkout at shift end even without an entry", () => {
     activeScheduleIndex: 1,
     canRecord: true,
     punchTimes: [null, null],
+    finished: false,
   })
 })
 
@@ -85,6 +92,42 @@ test("trip checkout opens one window before shift end and cannot repeat", () => 
   assert.equal(at("16:50").canRecord, true)
   plan[1].event = { time: time("16:50") }
   assert.equal(at("16:51").canRecord, false)
+})
+
+test("approved absences move punch windows without moving the schedule", () => {
+  const late = [{ ...entry, expectedTime: time("09:00") }, exit]
+  const at = (plan, clock) => officeStatus(plan, new Date(time(clock)))
+  assert.equal(at(late, "09:30").canRecord, true)
+  assert.equal(at(late, "09:30:01").canRecord, false)
+  const early = [entry, { ...exit, expectedTime: time("15:00") }]
+  assert.equal(at(early, "14:59").canRecord, false)
+  assert.equal(at(early, "15:00").canRecord, true)
+  const afternoonOff = [
+    entry,
+    { ...exit, scheduledTime: time("12:00"), event: { time: time("12:00") } },
+    { ...entry, scheduledTime: time("13:00"), expectedTime: null },
+    { ...exit, expectedTime: null },
+  ].map((slot) => ({ ...slot, workMode: "FIELD" }))
+  assert.equal(at(afternoonOff, "17:00").activeScheduleIndex, 1)
+  assert.equal(at(afternoonOff, "17:00").finished, true)
+})
+
+test("overtime opens after the regular checkout", () => {
+  const overtime = { workMode: "OVERTIME" }
+  const plan = [
+    { ...entry, status: "EARLY", event: { time: time("08:00") } },
+    { ...exit },
+    { ...entry, ...overtime, scheduledTime: time("17:30") },
+    { ...exit, ...overtime, scheduledTime: time("19:30") },
+  ]
+  const at = (clock) => officeStatus(plan, new Date(time(clock)))
+  assert.equal(at("10:00").activeScheduleIndex, 0)
+  assert.equal(at("17:10").activeScheduleIndex, 1)
+  Object.assign(plan[1], { status: "LATE", event: { time: time("17:10") } })
+  assert.equal(at("17:11").activeScheduleIndex, 2)
+  assert.equal(at("17:11").canRecord, true)
+  assert.equal(at("19:00").activeScheduleIndex, 3)
+  assert.equal(at("19:00").finished, false)
 })
 
 test("field keeps four scheduled punches and business trips keep two", () => {
