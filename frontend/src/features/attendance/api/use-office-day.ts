@@ -66,7 +66,7 @@ export function useOfficeDay(userId: string, date: string) {
       client.setQueryData(queryKey, data)
     },
     onError: (error) => {
-      // Consent may have been withdrawn in another tab.
+      // The consent version may have been raised since this page loaded.
       if (consentRequired(error))
         void client.invalidateQueries({ queryKey: ["consents"] })
       return client.invalidateQueries({ queryKey })

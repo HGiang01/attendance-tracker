@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next"
 import { SiteHeader } from "@/components/shared/site-header"
 import { AccountProfile, useUserStore } from "@/features/auth"
-import { ConsentHistory } from "@/features/consent"
+import { PrivacyNotice } from "@/features/consent"
 import {
   AttendanceCalendar,
   AttendanceMonthSummary,
@@ -19,7 +19,7 @@ export function AccountPage() {
         <AccountProfile
           key={user.id}
           user={user}
-          consents={<ConsentHistory userId={user.id} />}
+          privacyNotice={<PrivacyNotice />}
           schedule={
             user.isAttendanceRequired && <AttendanceCalendar userId={user.id} />
           }

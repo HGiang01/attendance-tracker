@@ -9,7 +9,6 @@ export type Consent = {
   purpose: ConsentPurpose
   version: number
   grantedAt: string
-  withdrawnAt: string | null
   active: boolean
 }
 
@@ -28,17 +27,20 @@ export function useConsents(userId: string) {
   })
 }
 
-function useConsentMutation(
-  userId: string,
-  send: () => Promise<{ data: Consent[] }>
-) {
+export function useGrantConsent(userId: string, purpose: ConsentPurpose) {
   const client = useQueryClient()
   const { t } = useTranslation("consent")
   const queryKey = consentsKey(userId)
   return useMutation({
-    mutationFn: async () => (await send()).data,
+    mutationFn: async () =>
+      (
+        await api.post<Consent[]>(path, {
+          purpose,
+          version: consentVersions[purpose],
+        })
+      ).data,
     onSuccess: async (consents) => {
-      // An older response must not bring back a withdrawn consent.
+      // An older response must not undo the agreement just saved.
       await client.cancelQueries({ queryKey })
       client.setQueryData(queryKey, consents)
     },
@@ -49,16 +51,4 @@ function useConsentMutation(
       toast.error(t(outdated ? "outdated" : "failed"))
     },
   })
-}
-
-export function useGrantConsent(userId: string, purpose: ConsentPurpose) {
-  return useConsentMutation(userId, () =>
-    api.post<Consent[]>(path, { purpose, version: consentVersions[purpose] })
-  )
-}
-
-export function useWithdrawConsent(userId: string) {
-  return useConsentMutation(userId, () =>
-    api.patch<Consent[]>(`${path}/location-photo/withdraw`)
-  )
 }

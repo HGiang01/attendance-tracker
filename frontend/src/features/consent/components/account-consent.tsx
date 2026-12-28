@@ -33,7 +33,11 @@ function AccountPrompt({ userId, onLogout }: Omit<Props, "children">) {
     <main className="site-page">
       <title>{`${t("account.title")} | DiG Trần Vương`}</title>
       <SiteHeader />
-      <ConsentCard title={t("account.title")} text={t("account.text")}>
+      <ConsentCard
+        title={t("account.title")}
+        subtitle={t("account.subtitle")}
+        text={t("account.text")}
+      >
         <Button variant="outline" disabled={busy} onClick={() => void leave()}>
           {t("account.logout")}
         </Button>

@@ -1,7 +1,7 @@
 {
   "agree": "Đồng ý",
   "decline": "Không đồng ý",
-  "details": "Xem chi tiết",
+  "details": "Xem chi tiết chính sách dữ liệu",
   "loading": "Đang tải…",
   "loadError": "Không tải được lựa chọn của bạn.",
   "retry": "Thử lại",
@@ -9,58 +9,50 @@
   "outdated": "Nội dung đã thay đổi. Hãy tải lại trang.",
   "account": {
     "title": "Xác nhận dùng dữ liệu cá nhân",
+    "subtitle": "Quyền riêng tư & tài khoản",
     "text": "Tôi đồng ý cho công ty dùng họ tên, CCCD, email và số điện thoại để quản lý tài khoản và chấm công.",
     "logout": "Đăng xuất",
-    "logoutFailed": "Chưa đăng xuất được. Vui lòng thử lại."
+    "logoutFailed": "Chưa đăng xuất được. Vui lòng thử lại.",
+    "agreed": "Bạn đã đồng ý cho công ty dùng dữ liệu cá nhân."
   },
   "location": {
     "title": "Cho phép dùng vị trí và ảnh?",
+    "subtitle": "Quyền riêng tư & chấm công",
     "text": "Vị trí là dữ liệu nhạy cảm. App chỉ lấy vị trí khi bạn mở trang chấm công, và chỉ chụp ảnh khi bạn bấm chụp. Tọa độ làm tròn được gửi tới OpenStreetMap để hiện địa chỉ.",
     "declinedTitle": "Bạn chưa đồng ý dùng vị trí và ảnh",
     "declinedText": "App không lấy vị trí và không mở camera. Bạn có thể gửi đơn cập nhật công.",
     "sendRequest": "Gửi đơn cập nhật công",
     "review": "Xem lại lựa chọn"
   },
-  "history": {
-    "title": "Đồng ý dùng dữ liệu",
-    "ACCOUNT": "Họ tên, CCCD, email và số điện thoại",
-    "LOCATION_PHOTO": "Vị trí và ảnh chấm công",
-    "version": "Phiên bản {{version}}",
-    "granted": "Đồng ý lúc {{time}}",
-    "withdrawn": "Đã rút lúc {{time}}",
-    "empty": "Bạn chưa đồng ý nội dung nào.",
-    "withdraw": "Rút đồng ý vị trí và ảnh",
-    "withdrawText": "App sẽ dừng lấy vị trí và ảnh ngay. Bạn sẽ không chấm công được trên app cho đến khi đồng ý lại. Dữ liệu cũ vẫn được giữ.",
-    "withdrawSuccess": "Đã rút đồng ý",
-    "kept": "Khi bạn rút đồng ý, app dừng thu thập ngay. Vị trí và ảnh đã lưu trước đó vẫn được giữ."
-  },
   "privacy": {
     "title": "Dữ liệu cá nhân của bạn",
+    "intro": "Những dữ liệu công ty dùng để quản lý tài khoản và chấm công của bạn.",
     "data": "Dữ liệu",
     "purpose": "Mục đích",
     "viewers": "Ai xem được",
     "retention": "Lưu bao lâu",
     "contact": "Liên hệ",
     "account": {
+      "title": "Thông tin tài khoản",
       "data": "Họ tên, CCCD, email, số điện thoại",
       "purpose": "Quản lý tài khoản và chấm công",
       "viewers": "Bạn, quản lý và người quản trị hệ thống",
       "retention": "Thông tin tài khoản được giữ trong suốt thời gian bạn còn tài khoản. Dữ liệu sẽ được xóa trong vòng 75 ngày kể từ khi bạn xóa tài khoản."
     },
     "location": {
+      "title": "Vị trí chấm công",
       "data": "Vị trí khi chấm công (dữ liệu nhạy cảm)",
       "purpose": "Xác nhận nơi bạn chấm công. Tọa độ làm tròn được gửi tới OpenStreetMap để hiện địa chỉ",
       "viewers": "Bạn và người quản trị hệ thống",
       "retention": "Vị trí được lưu trong vòng 75 ngày kể từ khi bạn chấm công."
     },
     "photo": {
+      "title": "Ảnh chấm công",
       "data": "Ảnh chấm công khi đi công tác, ngoại nghiệp hoặc làm thêm",
       "purpose": "Xác nhận bạn có mặt tại nơi làm việc",
       "viewers": "Bạn và người quản trị hệ thống",
       "retention": "Ảnh được lưu trong vòng 75 ngày kể từ khi bạn chấm công."
     },
-    "withdrawTitle": "Rút đồng ý",
-    "withdrawText": "Bạn có thể rút đồng ý về vị trí và ảnh trong trang Tài khoản. App dừng thu thập ngay. Dữ liệu cũ vẫn được giữ.",
     "storageTitle": "Cookie và bộ nhớ trình duyệt",
     "storageText": "App dùng một cookie tên refresh_token để giữ đăng nhập. Bộ nhớ trình duyệt lưu token đăng nhập, giao diện và ngôn ngữ."
   }

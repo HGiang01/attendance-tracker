@@ -43,12 +43,7 @@
       const { purpose, version } = JSON.parse(config.data)
       if (version !== 1) throw Error("version")
       consents.unshift({ id: String(consents.length), purpose, version, active: true,
-        grantedAt: new Date().toISOString(), withdrawnAt: null })
-      return reply(consents)
-    }
-    if (config.url === "/consents/me/location-photo/withdraw") {
-      const item = consents.find(item => item.purpose === "LOCATION_PHOTO" && item.active)
-      Object.assign(item, { active: false, withdrawnAt: new Date().toISOString() })
+        grantedAt: new Date().toISOString() })
       return reply(consents)
     }
     if (config.url === "/forms") return reply([
@@ -123,21 +118,8 @@
 
     document.querySelector("header button[aria-haspopup]").click()
     ;(await until(() => document.querySelector('a[href="/account"]'), "account link")).click()
-    const withdraw = ["Rút đồng ý vị trí và ảnh", "Withdraw location and photo consent"]
-    await click(...withdraw)
-    const dialog = await until(() => document.querySelector('[role="alertdialog"]'), "confirmation")
-    if (!/Dữ liệu cũ vẫn được giữ|Old data is kept/.test(dialog.innerText)) throw Error("old data notice")
-    await click(...withdraw)
-    await until(() => text("Đã rút lúc", "Withdrawn at"), "withdrawal time")
-    await expectNoCollection("after withdrawing")
-
-    history.back()
-    await until(() => button("Không đồng ý", "Do not agree"), "prompt after withdrawing")
-    await expectNoCollection("on attendance after withdrawing")
-    const before = calls.gps
-    await click("Đồng ý", "Agree")
-    await until(() => calls.gps > before, "attendance did not restart")
-    if (consents.length !== 3 || !consents[1].withdrawnAt) throw Error("history overwritten")
+    await until(() => text("Bạn đã đồng ý cho công ty", "You have agreed that the company"), "privacy notice")
+    if (consents.length !== 2) throw Error("each consent must be saved once")
     document.body.dataset.result = "ok"
   } catch (error) {
     document.body.dataset.result = error.message

@@ -16,6 +16,7 @@ function LocationPhotoPrompt({ userId }: { userId: string }) {
     return (
       <ConsentCard
         title={t("location.declinedTitle")}
+        subtitle={t("location.subtitle")}
         text={t("location.declinedText")}
       >
         <Button variant="outline" onClick={() => setDeclined(false)}>
@@ -29,7 +30,11 @@ function LocationPhotoPrompt({ userId }: { userId: string }) {
       </ConsentCard>
     )
   return (
-    <ConsentCard title={t("location.title")} text={t("location.text")}>
+    <ConsentCard
+      title={t("location.title")}
+      subtitle={t("location.subtitle")}
+      text={t("location.text")}
+    >
       <Button
         variant="outline"
         disabled={grant.isPending}

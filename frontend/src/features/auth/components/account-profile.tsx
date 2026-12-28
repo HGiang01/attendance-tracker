@@ -24,12 +24,12 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
 
 export function AccountProfile({
   user,
-  consents,
+  privacyNotice,
   schedule,
   summary,
 }: {
   user: User
-  consents: ReactNode
+  privacyNotice: ReactNode
   schedule: ReactNode
   summary: ReactNode
 }) {
@@ -170,7 +170,7 @@ export function AccountProfile({
               </Detail>
             </dl>
           </section>
-          <div className="min-w-0 lg:col-span-2">{consents}</div>
+          <div className="min-w-0 lg:col-span-2">{privacyNotice}</div>
         </Tabs.Panel>
         {schedule && (
           <Tabs.Panel value="daily" className="mt-4">

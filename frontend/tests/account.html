@@ -57,7 +57,7 @@
       }}
     }
     if (config.url === "/consents/me") return {status:200, config, headers:{}, data:
-      ["ACCOUNT","LOCATION_PHOTO"].map(purpose => ({id:purpose, purpose, version:1, active:true, grantedAt:"2026-12-20T04:00:00Z", withdrawnAt:null}))}
+      ["ACCOUNT","LOCATION_PHOTO"].map(purpose => ({id:purpose, purpose, version:1, active:true, grantedAt:"2026-12-20T04:00:00Z"}))}
     if (config.url !== "/users/me") throw Error(config.url)
     return {status: 200, data: user, config, headers: {}}
   }
