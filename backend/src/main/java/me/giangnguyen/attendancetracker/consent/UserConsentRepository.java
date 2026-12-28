@@ -10,9 +10,7 @@ import me.giangnguyen.attendancetracker.consent.type.ConsentPurpose;
 public interface UserConsentRepository extends JpaRepository<UserConsent, UUID> {
     List<UserConsent> findByUserIdOrderByGrantedAtDesc(UUID userId);
 
-    List<UserConsent> findByUserIdAndPurposeAndWithdrawnAtIsNull(UUID userId, ConsentPurpose purpose);
-
-    boolean existsByUserIdAndPurposeAndVersionAndWithdrawnAtIsNull(
+    boolean existsByUserIdAndPurposeAndVersion(
             UUID userId,
             ConsentPurpose purpose,
             Integer version);

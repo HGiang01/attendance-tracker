@@ -22,7 +22,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -44,7 +43,7 @@ class ConsentControllerTests extends RequestTestUsers {
     }
 
     @Test
-    void withdrawingBlocksAttendanceAndAgreeingAgainKeepsTheHistory() throws Exception {
+    void attendanceNeedsTheLocationPhotoConsent() throws Exception {
         expectAttendanceBlocked();
 
         grant("ACCOUNT", 1).andExpect(status().isOk());
@@ -56,20 +55,6 @@ class ConsentControllerTests extends RequestTestUsers {
         // The time of day decides the result here, but it is never the consent error.
         recordAttendance().andExpect(result -> assertEquals(false,
                 result.getResponse().getContentAsString().contains("LOCATION_PHOTO_CONSENT_REQUIRED")));
-
-        mvc.perform(patch(URL + "/location-photo/withdraw").header("Authorization", token))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].withdrawnAt").isNotEmpty())
-                .andExpect(jsonPath("$[0].active").value(false))
-                .andExpect(jsonPath("$[1].active").value(true));
-        expectAttendanceBlocked();
-
-        grant("LOCATION_PHOTO", 1).andExpect(status().isOk());
-        mvc.perform(get(URL).header("Authorization", token))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(3)))
-                .andExpect(jsonPath("$[0].active").value(true))
-                .andExpect(jsonPath("$[1].withdrawnAt").isNotEmpty());
     }
 
     @Test

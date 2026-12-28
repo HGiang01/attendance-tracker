@@ -54,17 +54,6 @@ public class ConsentService {
         userConsentRepository.save(consent);
     }
 
-    // Locking the user makes a punch in progress finish before the withdrawal takes effect.
-    @Transactional
-    public List<ConsentResponse> withdrawLocationPhotoConsent(UUID userId) {
-        userService.lockActiveUser(userId);
-        OffsetDateTime withdrawnAt = OffsetDateTime.now();
-        userConsentRepository.findByUserIdAndPurposeAndWithdrawnAtIsNull(userId, ConsentPurpose.LOCATION_PHOTO)
-                .forEach(consent -> consent.setWithdrawnAt(withdrawnAt));
-
-        return getUserConsents(userId);
-    }
-
     @Transactional(readOnly = true)
     public void requireLocationPhotoConsent(UUID userId) {
         if (!hasActiveConsent(userId, ConsentPurpose.LOCATION_PHOTO)) {
@@ -73,14 +62,13 @@ public class ConsentService {
     }
 
     private boolean hasActiveConsent(UUID userId, ConsentPurpose purpose) {
-        return userConsentRepository.existsByUserIdAndPurposeAndVersionAndWithdrawnAtIsNull(
+        return userConsentRepository.existsByUserIdAndPurposeAndVersion(
                 userId, purpose, purpose.getCurrentVersion());
     }
 
     private ConsentResponse toConsentResponse(UserConsent consent) {
-        boolean active = consent.getWithdrawnAt() == null
-                && consent.getVersion() == consent.getPurpose().getCurrentVersion();
+        boolean active = consent.getVersion() == consent.getPurpose().getCurrentVersion();
         return new ConsentResponse(consent.getId(), consent.getPurpose(), consent.getVersion(),
-                consent.getGrantedAt(), consent.getWithdrawnAt(), active);
+                consent.getGrantedAt(), active);
     }
 }

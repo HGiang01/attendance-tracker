@@ -47,7 +47,4 @@ public class UserConsent {
     @NotNull
     @Column(name = "granted_at", nullable = false)
     private OffsetDateTime grantedAt;
-
-    @Column(name = "withdrawn_at")
-    private OffsetDateTime withdrawnAt;
 }
