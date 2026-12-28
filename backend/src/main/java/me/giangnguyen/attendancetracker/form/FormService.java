@@ -105,7 +105,7 @@ public class FormService {
     public void delete(UUID userId, UUID id) {
         requireLevelTwo(userId);
         Form form = lockForUpdate(id);
-        if (formRepository.isInUse(id)) {
+        if (formRepository.hasRequests(id)) {
             throw new FormInUseException();
         }
 

@@ -46,4 +46,7 @@ public interface FormRepository extends JpaRepository<Form, UUID> {
                 OR EXISTS (SELECT FROM approval_workflows WHERE form_id = :id)
             """)
     boolean isInUse(@Param("id") UUID id);
+
+    @NativeQuery("SELECT EXISTS (SELECT FROM requests WHERE form_id = :id)")
+    boolean hasRequests(@Param("id") UUID id);
 }

@@ -235,15 +235,32 @@ class FormControllerTests extends RequestTestUsers {
     }
 
     @Test
-    void doesNotDeleteUsedType() throws Exception {
+    void deletesWorkflowsAndStepsWithFormUnlessRequestsExist() throws Exception {
         UUID id = jdbc.queryForObject("INSERT INTO form(type, name) VALUES ('LEAVE', ?) RETURNING id",
                 UUID.class, "Leave " + employee);
-        jdbc.update("INSERT INTO approval_workflows(form_id, name, created_by_id) VALUES (?, 'Test', ?)", id, director);
+        UUID workflow = jdbc.queryForObject("""
+                INSERT INTO approval_workflows(form_id, name, created_by_id) VALUES (?, 'Test', ?) RETURNING id
+                """, UUID.class, id, director);
+        jdbc.update("""
+                INSERT INTO approval_steps(workflow_id, step_order, step_type, approval_level)
+                VALUES (?, 1, 'LEVEL', 1)
+                """, workflow);
         mvc.perform(put(URL + "/" + id).header("Authorization", authorization)
                         .contentType("application/json").content(body.replace("LEAVE", "FIELD")))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.errorCode").value("FORM_IN_USE"));
+        UUID request = jdbc.queryForObject("""
+                INSERT INTO requests(user_id, form_id, start_at, end_at)
+                VALUES (?, ?, now(), now() + interval '1 hour') RETURNING id
+                """, UUID.class, employee, id);
         mvc.perform(delete(URL + "/" + id).header("Authorization", authorization))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.errorCode").value("FORM_IN_USE"));
+
+        jdbc.update("DELETE FROM requests WHERE id = ?", request);
+        mvc.perform(delete(URL + "/" + id).header("Authorization", authorization)).andExpect(status().isNoContent());
+        assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM approval_workflows WHERE id = ?",
+                Integer.class, workflow));
+        assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM approval_steps WHERE workflow_id = ?",
+                Integer.class, workflow));
     }
 
     @Test
