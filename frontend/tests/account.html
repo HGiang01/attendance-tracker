@@ -171,6 +171,12 @@
       const chart = document.querySelector('[data-slot="chart"]')
       if (!chart || summaries[0] !== months[0] || !/NN|FLD/.test(chart.textContent))
         throw Error("summary date or mode")
+      const scroller = chart.parentElement
+      const axis = scroller.previousElementSibling
+      const axisLeft = axis.getBoundingClientRect().left
+      scroller.scrollLeft = 200
+      if (width < 640 && !scroller.scrollLeft) throw Error("chart does not scroll")
+      if (!axis.textContent.includes("24h") || axis.getBoundingClientRect().left !== axisLeft) throw Error("hour axis moved")
       const summary = chart.closest('[data-slot="card"]')
       const counts = [...summary.querySelectorAll("dl dd")].map(el => Number(el.textContent))
       const [year, month] = summaries[0].split("-").map(Number)

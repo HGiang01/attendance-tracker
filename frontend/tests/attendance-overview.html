@@ -17,8 +17,8 @@
     calls.push(config.params)
     return {config, status:200, data:{
       projects:[{id:"p",name:"Long project name for mobile layout testing"}],
-      users:[{id:"first",fullName:"Alex"},{id:"second",fullName:"Alex"}],
-      totals:[{userId:"second",workDays:3,overtimeHours:2.5}]
+      users:[{id:"first",fullName:"Alex"},{id:"second",fullName:"Alex"},{id:"third",fullName:"Binh"},{id:"fourth",fullName:"Chi"}],
+      totals:["second","third","fourth"].map(userId => ({userId,workDays:3,overtimeHours:2.5}))
     }}
   }
   const wait = () => new Promise(resolve => setTimeout(resolve,100))
@@ -47,6 +47,12 @@
     check(top(project) === top(user), "dropdown alignment")
     check(innerWidth < 768 ? top(calendar) < top(user) : top(calendar) === top(user), "calendar alignment")
     check(user.options[1].label !== user.options[2].label,"duplicate names")
+    const scroller = cards[2].querySelector(".overflow-x-auto")
+    const axis = scroller.previousElementSibling
+    const axisLeft = axis.getBoundingClientRect().left
+    scroller.scrollLeft = 200
+    check(innerWidth >= 640 || scroller.scrollLeft > 0, "chart scrolls")
+    check(axis.getBoundingClientRect().left === axisLeft, "axis stays in place")
     await select(project,"p")
     await select(user,"second")
     await click(calendar)
