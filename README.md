@@ -39,6 +39,12 @@ for office work only. Accuracy must be positive and strictly below
 change. The backend stores submitted coordinates and does not read the
 frontend environment or verify the device's location.
 
+Attendance starts only after the user agrees to the use of location and photos.
+Agreements are stored in `user_consents` and `POST /api/v1/attendance/me` returns
+`LOCATION_PHOTO_CONSENT_REQUIRED` without an active one. When the text in
+`frontend/src/locales/*/consent.json` changes, raise the version in both
+`ConsentPurpose` and `frontend/src/features/consent/api/consents.ts`.
+
 Use HTTPS or localhost and grant location access. The browser requests GPS
 once per second while visible, with one request in flight. Address lookup sends
 coordinates rounded to four decimals to Nominatim. Set `VITE_NOMINATIM_URL`

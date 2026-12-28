@@ -14,7 +14,7 @@
 - When choosing request times, use 24-hour selects and prefill from the shift once a date is picked instead of native time inputs. Leave the end time of overtime and late or early requests empty.
 - When showing stored request images, render the signed URL of the object key as an image and keep a download link only for PDF files.
 - When a request decision navigates to a list, invalidate approvals without refetching instead of loading them twice.
-- When asking for confirmation, use frontend/src/components/ui/alert-dialog.tsx (ConfirmDialog in features/request) instead of window.confirm or alert.
+- When asking for confirmation, use frontend/src/components/ui/alert-dialog.tsx (ConfirmDialog in components/shared) instead of window.confirm or alert.
 - When opening the manager portal, list the pending approval cards directly under the notifications heading instead of separate count cards.
 - When handling approvals, treat request_approvals as one or more approvers per request: return each request once with its approvals, let level 2 decide only after level 1 and approve the request only when every approver has approved.
 - When validating requests, allow one pending or approved LATE_EARLY request per day, reject LATE_EARLY that covers the whole shift and overtime that overlaps the planned shift instead of crediting the same time twice.
@@ -114,7 +114,9 @@ There are currently no build, test, or local startup commands. When adding tooli
 - When retrying location access, preserve the permission message and button position instead of clearing the UI while the request is pending.
 - When explaining blocked location access, show the device-specific browser settings path and include Privacy and security on desktop instead of using one generic path.
 
-- When opening attendance, request location immediately and offer a direct retry button instead of waiting for shift data or relying solely on automatic prompts.
+- When opening attendance, keep OfficeAttendance unmounted until the user has an active LOCATION_PHOTO consent, then request location immediately and offer a direct retry button instead of calling geolocation, Nominatim or the camera first or waiting for shift data.
+- When storing consent, add a user_consents row per agreement and fill withdrawn_at on withdrawal instead of overwriting earlier rows. Deleting a user deletes their consents.
+- When changing consent text, raise the version in both ConsentPurpose and consentVersions so users are asked again instead of editing the text alone.
 
 - When selecting or displaying office checkout, open it at the scheduled end time instead of subtracting the punch grading window.
 - When grading office checkout, use DEDICATED from shift end through one punch window and LATE afterward. Leave forgotten punches to the existing scheduler.
