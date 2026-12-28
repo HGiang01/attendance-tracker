@@ -9,15 +9,16 @@ import me.giangnguyen.attendancetracker.workflow.approval.ApprovalWorkflowReposi
 import me.giangnguyen.attendancetracker.workflow.dto.UpdateWorkflowRequest;
 import me.giangnguyen.attendancetracker.workflow.dto.WorkflowResponse;
 import me.giangnguyen.attendancetracker.workflow.dto.WorkflowRule;
+import me.giangnguyen.attendancetracker.workflow.exception.InvalidWorkflowException;
+import me.giangnguyen.attendancetracker.workflow.exception.NoMatchingWorkflowRuleException;
+import me.giangnguyen.attendancetracker.workflow.exception.WorkflowConflictException;
 import me.giangnguyen.attendancetracker.workflow.step.ApprovalStep;
 import me.giangnguyen.attendancetracker.workflow.step.ApprovalStepRepository;
 import me.giangnguyen.attendancetracker.workflow.type.WorkflowMatch;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -46,10 +47,10 @@ public class WorkflowService {
         Form form = formService.lockForUpdate(formId);
         var current = approvalWorkflowRepository.findByFormIdAndIsActiveTrue(formId);
         if (!Objects.equals(current.map(ApprovalWorkflow::getId).orElse(null), update.workflowId())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT);
+            throw new WorkflowConflictException();
         }
         if (update.rules().isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+            throw new InvalidWorkflowException();
         }
 
         current.ifPresent(previous -> {
@@ -68,11 +69,11 @@ public class WorkflowService {
             order++;
             if ("LEVEL".equals(rule.stepType())) {
                 if (order != update.rules().size() || rule.threshold() != null || rule.compareOperator() != null) {
-                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+                    throw new InvalidWorkflowException();
                 }
             } else if (rule.threshold() == null || rule.compareOperator() == null
                     || ("COUNT".equals(rule.stepType()) && rule.threshold().stripTrailingZeros().scale() > 0)) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+                throw new InvalidWorkflowException();
             }
             var step = new ApprovalStep();
             step.setApprovalWorkflow(workflow);
@@ -93,7 +94,7 @@ public class WorkflowService {
                 .filter(step -> matches(step, count, hours))
                 .findFirst()
                 .map(step -> new WorkflowMatch(step.getId(), step.getApprovalLevel(), hours))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT));
+                .orElseThrow(NoMatchingWorkflowRuleException::new);
     }
 
     private WorkflowResponse getWorkflowResponse(Form form) {
