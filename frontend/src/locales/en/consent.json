@@ -1,0 +1,67 @@
+{
+  "agree": "Agree",
+  "decline": "Do not agree",
+  "details": "See details",
+  "loading": "Loading…",
+  "loadError": "Your choices could not be loaded.",
+  "retry": "Try again",
+  "failed": "Your choice was not saved. Please try again.",
+  "outdated": "This text has changed. Please reload the page.",
+  "account": {
+    "title": "Confirm the use of your personal data",
+    "text": "I agree that the company may use my full name, citizen ID, email and phone number to manage my account and attendance.",
+    "logout": "Log out",
+    "logoutFailed": "Could not log out. Please try again."
+  },
+  "location": {
+    "title": "Allow location and photos?",
+    "text": "Location is sensitive data. The app only gets your location when you open the attendance page, and only takes a photo when you press the button. Rounded coordinates are sent to OpenStreetMap to show the address.",
+    "declinedTitle": "You have not agreed to location and photos",
+    "declinedText": "The app does not get your location or open the camera. You can send an attendance update request.",
+    "sendRequest": "Send an attendance update request",
+    "review": "Review my choice"
+  },
+  "history": {
+    "title": "Data use agreements",
+    "ACCOUNT": "Full name, citizen ID, email and phone number",
+    "LOCATION_PHOTO": "Attendance location and photos",
+    "version": "Version {{version}}",
+    "granted": "Agreed at {{time}}",
+    "withdrawn": "Withdrawn at {{time}}",
+    "empty": "You have not agreed to anything yet.",
+    "withdraw": "Withdraw location and photo consent",
+    "withdrawText": "The app will stop getting your location and photos right away. You cannot record attendance in the app until you agree again. Old data is kept.",
+    "withdrawSuccess": "Consent withdrawn",
+    "kept": "When you withdraw, the app stops collecting right away. Location and photos already saved are kept."
+  },
+  "privacy": {
+    "title": "Your personal data",
+    "data": "Data",
+    "purpose": "Purpose",
+    "viewers": "Who can see it",
+    "retention": "How long it is kept",
+    "contact": "Contact",
+    "account": {
+      "data": "Full name, citizen ID, email, phone number",
+      "purpose": "Manage your account and attendance",
+      "viewers": "You, managers and system administrators",
+      "retention": "Account information is kept as long as you have an account. Data will be deleted within 75 days after you delete your account."
+    },
+    "location": {
+      "data": "Location when you record attendance (sensitive data)",
+      "purpose": "Confirm where you record attendance. Rounded coordinates are sent to OpenStreetMap to show the address",
+      "viewers": "You and system administrators",
+      "retention": "Location is kept for 75 days after you record attendance."
+    },
+    "photo": {
+      "data": "Attendance photos for business trips, field work or overtime",
+      "purpose": "Confirm that you are at the workplace",
+      "viewers": "You and system administrators",
+      "retention": "Photos are kept for 75 days after you record attendance."
+    },
+    "withdrawTitle": "Withdraw consent",
+    "withdrawText": "You can withdraw consent for location and photos on the Account page. The app stops collecting right away. Old data is kept.",
+    "storageTitle": "Cookies and browser storage",
+    "storageText": "The app uses one cookie named refresh_token to keep you logged in. Browser storage keeps the login token, theme and language."
+  }
+}

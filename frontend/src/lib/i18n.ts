@@ -7,12 +7,14 @@ import viAuth from "@/locales/vi/auth.json"
 import viIntroduction from "@/locales/vi/introduction.json"
 import viAttendance from "@/locales/vi/attendance.json"
 import viEmployee from "@/locales/vi/employee.json"
+import viConsent from "@/locales/vi/consent.json"
 import enCommon from "@/locales/en/common.json"
 import enHelp from "@/locales/en/help.json"
 import enAuth from "@/locales/en/auth.json"
 import enIntroduction from "@/locales/en/introduction.json"
 import enAttendance from "@/locales/en/attendance.json"
 import enEmployee from "@/locales/en/employee.json"
+import enConsent from "@/locales/en/consent.json"
 
 const vi = {
   common: viCommon,
@@ -21,6 +23,7 @@ const vi = {
   introduction: viIntroduction,
   attendance: viAttendance,
   employee: viEmployee,
+  consent: viConsent,
 }
 
 const en = {
@@ -30,6 +33,7 @@ const en = {
   introduction: enIntroduction,
   attendance: enAttendance,
   employee: enEmployee,
+  consent: enConsent,
 } satisfies typeof vi
 
 export const resources = { vi, en }

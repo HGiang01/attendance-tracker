@@ -18,7 +18,7 @@ import { OfficeBuilding } from "./office-building"
 import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/sonner"
 import { useOfficeLocation } from "../hooks/use-office-location"
-import { useOfficeDay } from "../api/use-office-day"
+import { consentRequired, useOfficeDay } from "../api/use-office-day"
 import {
   fresh,
   accuracyAllowed,
@@ -189,7 +189,8 @@ export function OfficeAttendance({ userId }: { userId: string }) {
           recordAttendance.reset()
           if (photo) toast.success(t("photoSaved"))
         },
-        onError: () => toast.error(t("failed")),
+        onError: (error) =>
+          toast.error(t(consentRequired(error) ? "consentRequired" : "failed")),
       }
     )
   }

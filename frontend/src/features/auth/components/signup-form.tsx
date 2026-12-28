@@ -1,7 +1,7 @@
 import { useWorkingDays } from "@/lib/use-working-days"
 import { Select } from "@base-ui/react/select"
 import { useTranslation } from "react-i18next"
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import {
   Building2,
   ChevronDown,
@@ -199,7 +199,7 @@ function PersonalInfo() {
   )
 }
 
-export function SignupForm() {
+export function SignupForm({ consent }: { consent: ReactNode }) {
   const { t } = useTranslation("auth", { keyPrefix: "signup" })
   const { formatDays } = useWorkingDays()
   const [pending, setPending] = useState(false)
@@ -263,8 +263,12 @@ export function SignupForm() {
             .promise(signup(data), {
               loading: t("pending"),
               success: t("success"),
-              error: (error: unknown) =>
-                apiErrorToast(error, t(signupErrorKey(error))),
+              error: (error: unknown) => {
+                const key = signupErrorKey(error)
+                return key === "consentOutdated"
+                  ? { message: t(key) }
+                  : apiErrorToast(error, t(key))
+              },
             })
             .unwrap()
           form.reset()
@@ -463,6 +467,8 @@ export function SignupForm() {
             </Field>
           </FieldGroup>
         </fieldset>
+        <Separator />
+        {consent}
       </fieldset>
       <Button
         type="submit"

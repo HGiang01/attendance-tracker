@@ -1,5 +1,5 @@
 import { useForms } from "@/features/form"
-import { Navigate } from "react-router"
+import { Navigate, useSearchParams } from "react-router"
 import { useTranslation } from "react-i18next"
 import { SiteHeader } from "@/components/shared/site-header"
 import { useUserStore } from "@/features/auth"
@@ -7,6 +7,7 @@ import { RequestForm } from "@/features/request"
 
 export function RequestPage() {
   const user = useUserStore((state) => state.user)
+  const [params] = useSearchParams()
   const forms = useForms(user?.positionLevel !== 2)
   const { t } = useTranslation("common")
   if (!user || user.positionLevel === 2) return <Navigate to="/" replace />
@@ -17,6 +18,7 @@ export function RequestPage() {
         <RequestForm
           key={user.id}
           forms={forms.data ?? []}
+          initialType={params.get("type")}
           loading={forms.isPending}
           loadFailed={forms.isError}
           projectId={user.projectId}

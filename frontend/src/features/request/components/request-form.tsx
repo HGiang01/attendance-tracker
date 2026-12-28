@@ -21,6 +21,7 @@ import { RequestPeriodFields, type RequestPeriod } from "./request-period"
 type Option = { id: string; name: string }
 type Props = {
   forms: Form[]
+  initialType?: string | null
   loading?: boolean
   loadFailed: boolean
   projectId: string
@@ -45,13 +46,14 @@ export function RequestForm({
   shiftStart,
   shiftEnd,
   forms,
+  initialType,
   loading,
   loadFailed,
 }: Props) {
   const { t } = useTranslation("common", { keyPrefix: "submission" })
   const { t: inbox } = useTranslation("common", { keyPrefix: "manager.inbox" })
   const navigate = useNavigate()
-  const [id, setId] = useState("")
+  const [chosenId, setId] = useState<string>()
   const [project, setProject] = useState(projectId)
   const [period, setPeriod] = useState(blankPeriod)
   const [shiftId, setShiftId] = useState("")
@@ -62,6 +64,10 @@ export function RequestForm({
   const options = forms.filter(
     (item) => canTravel || !["FIELD", "BUSINESS_TRIP"].includes(item.type)
   )
+  const id =
+    chosenId ??
+    options.find((item) => item.type === initialType && item.configured)?.id ??
+    ""
   const selected = options.find((item) => item.id === id)
   const type = selected?.type
   const assignment = type === "FIELD" || type === "BUSINESS_TRIP"

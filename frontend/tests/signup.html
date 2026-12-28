@@ -135,6 +135,14 @@
       get("#password").value = "Test123456"
       const confirmation = get("#confirmPassword")
       check(confirmation.validity.valueMissing && confirmation.type === "password", "confirmation required and independently hidden")
+      confirmation.value = get("#password").value
+      const consent = get("#consent_version")
+      check(!consent.checked && !consent.checkValidity(), "consent starts unticked and is required")
+      get("form").requestSubmit()
+      await wait()
+      check(!app.requests.includes("/auth/signup"), "missing consent blocks signup")
+      check(get('form a[href="/privacy"]').target === "_blank", "details keep the form open")
+      get("label[for=consent_version]").click()
       confirmation.value = "Different"
       get("form").requestSubmit()
       check(confirmation.validity.customError && !app.requests.includes("/auth/signup"), "mismatch blocks signup")
@@ -150,6 +158,7 @@
         sent?.position_id === payload.get("position_id") &&
         sent?.default_shift_id === payload.get("default_shift_id") &&
         sent?.default_work_mode === "FIELD", "signup request")
+      check(sent?.consent_version === "1" && !consent.checked, "consent version sent and reset")
       check(!position.value && manager.disabled && !project.value && get("#default_shift_id").disabled && get('[value="OFFICE"]').checked, "reset after signup")
       get('header a[href="/"]').click()
       await new Promise((resolve) => setTimeout(resolve, 100))

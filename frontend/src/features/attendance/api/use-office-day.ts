@@ -4,7 +4,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query"
-import { api } from "@/lib/axios"
+import { api, isAxiosError } from "@/lib/axios"
 import type { Point } from "../location"
 import type { ShiftTimes } from "../shift-phase"
 import type { Schedule, WorkMode } from "../office-status"
@@ -23,6 +23,13 @@ type Day = ShiftTimes & {
   schedules: Schedule[]
 }
 const path = "/attendance/me"
+
+export function consentRequired(error: unknown) {
+  return (
+    isAxiosError(error) &&
+    error.response?.data?.errorCode === "LOCATION_PHOTO_CONSENT_REQUIRED"
+  )
+}
 
 export function attendanceDayOptions(userId: string, date: string) {
   return queryOptions({
@@ -58,7 +65,12 @@ export function useOfficeDay(userId: string, date: string) {
       await client.cancelQueries({ queryKey })
       client.setQueryData(queryKey, data)
     },
-    onError: () => client.invalidateQueries({ queryKey }),
+    onError: (error) => {
+      // Consent may have been withdrawn in another tab.
+      if (consentRequired(error))
+        void client.invalidateQueries({ queryKey: ["consents"] })
+      return client.invalidateQueries({ queryKey })
+    },
   })
   return { day, recordAttendance }
 }

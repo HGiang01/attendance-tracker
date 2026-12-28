@@ -1,0 +1,148 @@
+<!doctype html>
+<meta charset="utf-8" />
+<div id="root"></div>
+<script type="module">
+  import { api } from "/src/lib/axios"
+
+  // Runs the real app and counts every call that would collect or share data.
+  const calls = { gps: 0, camera: 0, address: 0 }
+  const streams = []
+  const camera = document.createElement("canvas")
+  camera.getContext("2d")
+  navigator.mediaDevices.getUserMedia = async () => {
+    calls.camera++
+    streams.push(camera.captureStream())
+    return streams.at(-1)
+  }
+  navigator.geolocation.getCurrentPosition = success => {
+    calls.gps++
+    success({ coords: { latitude: 45, longitude: 60, accuracy: 1 }, timestamp: Date.now() })
+  }
+  const fetchOriginal = window.fetch
+  window.fetch = (url, ...args) => {
+    if (!(url instanceof URL && url.searchParams.has("lat"))) return fetchOriginal(url, ...args)
+    calls.address++
+    return Promise.resolve(Response.json({ display_name: "Test address" }))
+  }
+
+  const consents = []
+  let failConsents = true
+  api.defaults.adapter = async config => {
+    const reply = data => ({ status: 200, config, headers: {}, data: structuredClone(data) })
+    if (config.url === "/users/me") return reply({
+      id: "test", fullName: "Nguyễn Hoàng Anh", role: "EMPLOYEE", positionLevel: 0, positionName: "Kỹ thuật",
+      citizenId: "012345678910", email: "employee@example.com", projectId: "p", projectName: "Site A",
+      shiftName: "Morning", shiftStartTime: "08:00:00", shiftEndTime: "17:00:00",
+      defaultWorkMode: "FIELD", isAttendanceRequired: true, createdAt: "2026-12-20T04:00:00Z",
+    })
+    if (config.url === "/consents/me" && config.method === "get") {
+      if (failConsents) throw Error("offline")
+      return reply(consents)
+    }
+    if (config.url === "/consents/me") {
+      const { purpose, version } = JSON.parse(config.data)
+      if (version !== 1) throw Error("version")
+      consents.unshift({ id: String(consents.length), purpose, version, active: true,
+        grantedAt: new Date().toISOString(), withdrawnAt: null })
+      return reply(consents)
+    }
+    if (config.url === "/consents/me/location-photo/withdraw") {
+      const item = consents.find(item => item.purpose === "LOCATION_PHOTO" && item.active)
+      Object.assign(item, { active: false, withdrawnAt: new Date().toISOString() })
+      return reply(consents)
+    }
+    if (config.url === "/forms") return reply([
+      { id: "leave", name: "Leave", type: "LEAVE", configured: true },
+      { id: "adjust", name: "Adjustment", type: "ATTENDANCE_ADJUSTMENT", configured: true },
+    ])
+    if (config.url.startsWith("/attendance/me/days/")) {
+      const now = Date.now()
+      return reply({
+        date: config.url.split("/").at(-1), shift: "Morning", workingDays: [1], workMode: "FIELD",
+        start: "08:00", end: "17:00", breakStartTime: "12:00", breakEndTime: "13:00",
+        schedules: [0, 4, 5, 9].map((hours, i) => ({
+          workMode: "FIELD", eventType: i % 2 ? "CHECK_OUT" : "CHECK_IN", status: "WAITING", event: null,
+          scheduledTime: new Date(now + hours * 3600000).toISOString(),
+          expectedTime: new Date(now + hours * 3600000).toISOString(),
+        })),
+      })
+    }
+    throw Error("Unexpected request " + config.url)
+  }
+
+  const token = sessionStorage.getItem("access_token")
+  sessionStorage.setItem("access_token", "test")
+  history.replaceState(null, "", "/")
+  const pause = ms => new Promise(resolve => setTimeout(resolve, ms))
+  async function until(find, message) {
+    for (let i = 0; i < 100; i++) {
+      const found = find()
+      if (found) return found
+      await pause(50)
+    }
+    throw Error(message)
+  }
+  const button = (...labels) => [...document.querySelectorAll("button")]
+    .findLast(item => labels.includes(item.textContent.trim()) && !item.disabled)
+  const click = async (...labels) => (await until(() => button(...labels), "missing " + labels[0])).click()
+  const text = (...parts) => parts.some(part => document.body.innerText.includes(part))
+  // GPS is polled every second, so a leak shows up within this pause.
+  async function expectNoCollection(step) {
+    const before = JSON.stringify(calls)
+    await pause(1300)
+    if (JSON.stringify(calls) !== before) throw Error("collected data " + step + ": " + JSON.stringify(calls))
+    if (streams.some(stream => stream.active)) throw Error("camera on " + step)
+    if (document.documentElement.scrollWidth > innerWidth) throw Error("horizontal overflow " + step)
+  }
+  try {
+    await import("/src/main.tsx")
+    await until(() => button("Thử lại", "Try again"), "consent loading error")
+    await expectNoCollection("after a loading error")
+    failConsents = false
+    await click("Thử lại", "Try again")
+
+    await until(() => button("Đăng xuất", "Log out"), "existing user prompt")
+    await expectNoCollection("before the account consent")
+    await click("Đồng ý", "Agree")
+
+    await until(() => text("Cho phép dùng vị trí và ảnh?", "Allow location and photos?"), "location prompt")
+    await expectNoCollection("before the location consent")
+    await click("Không đồng ý", "Do not agree")
+    await until(() => button("Xem lại lựa chọn", "Review my choice"), "declined screen")
+    await expectNoCollection("after declining")
+    if (calls.gps || calls.camera || calls.address) throw Error("collected without consent")
+
+    await click("Gửi đơn cập nhật công", "Send an attendance update request")
+    const form = await until(() => document.querySelector("#request-form:not(:disabled)"), "request form")
+    if (form.value !== "adjust") throw Error("adjustment form not selected")
+    history.back()
+    await click("Không đồng ý", "Do not agree")
+    await click("Xem lại lựa chọn", "Review my choice")
+    await click("Đồng ý", "Agree")
+    await until(() => calls.gps && calls.camera && calls.address, "attendance did not start")
+
+    document.querySelector("header button[aria-haspopup]").click()
+    ;(await until(() => document.querySelector('a[href="/account"]'), "account link")).click()
+    const withdraw = ["Rút đồng ý vị trí và ảnh", "Withdraw location and photo consent"]
+    await click(...withdraw)
+    const dialog = await until(() => document.querySelector('[role="alertdialog"]'), "confirmation")
+    if (!/Dữ liệu cũ vẫn được giữ|Old data is kept/.test(dialog.innerText)) throw Error("old data notice")
+    await click(...withdraw)
+    await until(() => text("Đã rút lúc", "Withdrawn at"), "withdrawal time")
+    await expectNoCollection("after withdrawing")
+
+    history.back()
+    await until(() => button("Không đồng ý", "Do not agree"), "prompt after withdrawing")
+    await expectNoCollection("on attendance after withdrawing")
+    const before = calls.gps
+    await click("Đồng ý", "Agree")
+    await until(() => calls.gps > before, "attendance did not restart")
+    if (consents.length !== 3 || !consents[1].withdrawnAt) throw Error("history overwritten")
+    document.body.dataset.result = "ok"
+  } catch (error) {
+    document.body.dataset.result = error.message
+  } finally {
+    if (token) sessionStorage.setItem("access_token", token)
+    else sessionStorage.removeItem("access_token")
+  }
+</script>

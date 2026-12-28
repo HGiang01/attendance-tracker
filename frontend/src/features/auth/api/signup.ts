@@ -37,7 +37,8 @@ export function signupErrorKey(error: unknown) {
   if (!isAxiosError(error)) return "invalid"
   if (error.code === "ECONNABORTED") return "timeout"
   if (!error.response) return "offline"
-  const { status } = error.response
+  const { status, data } = error.response
+  if (data?.errorCode === "CONSENT_VERSION_OUTDATED") return "consentOutdated"
   if (status >= 500) return "server"
   if (status === 409) return "duplicate"
   return "check"

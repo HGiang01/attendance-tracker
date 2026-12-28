@@ -124,6 +124,7 @@
   "entry": "Clocked in",
   "leave": "Clocked out",
   "retry": "Retry",
+  "consentRequired": "Agree to use location and photos before recording attendance.",
   "failed": "Attendance could not be confirmed. Check your punches and location before retrying.",
   "loadError": "Could not load today’s office shift.",
   "stale": "Waiting for a fresh location…",

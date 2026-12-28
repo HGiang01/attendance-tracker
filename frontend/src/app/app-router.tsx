@@ -10,7 +10,8 @@ import {
   useLocation,
 } from "react-router"
 import { LoaderCircle } from "lucide-react"
-import { useCurrentUser } from "@/features/auth"
+import { logout, useCurrentUser } from "@/features/auth"
+import { AccountConsent } from "@/features/consent"
 import { ManagerAttendancePage } from "@/pages/manager/manager-attendance-page"
 import { ManagerPortalPage } from "@/pages/manager/manager-portal-page"
 import { RequestInboxPage } from "@/pages/manager/request-inbox-page"
@@ -22,6 +23,7 @@ import { IntroductionPage } from "@/pages/introduction-page"
 import { SignupPage } from "@/pages/signup-page"
 import { LoginPage } from "@/pages/login-page"
 import { HelpPage } from "@/pages/help-page"
+import { PrivacyPage } from "@/pages/privacy-page"
 import { AttendancePage } from "@/pages/attendance-page"
 import { AccountPage } from "@/pages/account-page"
 
@@ -37,13 +39,25 @@ function PortalLayout() {
     )
   }
 
-  if (pathname === "/" && user?.isAttendanceRequired) return <AttendancePage />
   const redirect = portalRedirect(
     pathname,
     user?.role,
     user?.isAttendanceRequired
   )
-  return redirect ? <Navigate to={redirect} replace /> : <Outlet />
+  const page =
+    pathname === "/" && user?.isAttendanceRequired ? (
+      <AttendancePage />
+    ) : redirect ? (
+      <Navigate to={redirect} replace />
+    ) : (
+      <Outlet />
+    )
+  if (!user) return page
+  return (
+    <AccountConsent userId={user.id} onLogout={logout}>
+      {page}
+    </AccountConsent>
+  )
 }
 
 export function AppRouter() {
@@ -74,6 +88,7 @@ export function AppRouter() {
           <Route path="/manager/projects/new" element={<ProjectFormPage />} />
         </Route>
         <Route path="/help" element={<HelpPage />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
       </Routes>
     </BrowserRouter>
   )
