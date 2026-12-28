@@ -9,4 +9,6 @@ import java.util.UUID;
 public interface ShiftRepository extends JpaRepository<Shift, UUID> {
     @EntityGraph(attributePaths = "project")
     Optional<Shift> findByIdAndProjectId(UUID shiftId, UUID projectId);
+
+    Optional<Shift> findFirstByProjectIdOrderByStartTimeAscIdAsc(UUID projectId);
 }

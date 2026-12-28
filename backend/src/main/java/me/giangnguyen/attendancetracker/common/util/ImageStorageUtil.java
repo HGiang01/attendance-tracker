@@ -4,10 +4,15 @@ import lombok.RequiredArgsConstructor;
 import me.giangnguyen.attendancetracker.common.exception.InvalidImageException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.DeleteMarkerEntry;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
+import software.amazon.awssdk.services.s3.model.ListObjectVersionsRequest;
+import software.amazon.awssdk.services.s3.model.ObjectVersion;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 
@@ -26,10 +31,16 @@ import java.awt.image.IndexColorModel;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.text.Normalizer;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Component
 @RequiredArgsConstructor
@@ -51,32 +62,67 @@ public class ImageStorageUtil {
                 .url().toExternalForm();
     }
 
-    /** Returns the S3 object key to persist in the database and pass to deleteImage. */
-    public String uploadImage(MultipartFile file, String fileName) throws IOException {
+    /** Skips legacy values that are not object keys created by uploadRequestAttachment. */
+    public List<String> getRequestAttachmentUrls(List<String> keys) {
+        return keys.stream()
+                .filter(key -> key.startsWith("requests/"))
+                .map(this::getUrl)
+                .toList();
+    }
+
+    /** Joins parts such as "Nguyễn Văn A" into an ASCII file name: NguyenVanA_20261130. */
+    public static String buildFileName(String... parts) {
+        return Arrays.stream(parts).map(ImageStorageUtil::toPascalCase).collect(Collectors.joining("_"));
+    }
+
+    private static String toPascalCase(String text) {
+        String ascii = Normalizer.normalize(text, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "").replace('đ', 'd').replace('Đ', 'D');
+        String name = Arrays.stream(ascii.split("[^A-Za-z0-9]+"))
+                .filter(word -> !word.isEmpty())
+                .map(word -> word.substring(0, 1).toUpperCase(Locale.ROOT) + word.substring(1))
+                .collect(Collectors.joining());
+        // Object keys have a length limit, while names in the database do not.
+        return name.substring(0, Math.min(name.length(), 60));
+    }
+
+    /** Returns the S3 object key to persist. The object is removed if the current transaction rolls back. */
+    public String uploadImage(MultipartFile file, String fileName) {
         // Reject path separators and control characters in the supplied name.
         if (fileName == null || fileName.isBlank() || fileName.matches("(?s).*[\\\\/\\p{Cntrl}].*")) {
             throw new InvalidImageException("Invalid image file name.");
         }
 
-        if (file.getSize() > MAX_BYTES) {
-            byte[] jpeg = compressJpeg(file);
-            return upload(fileName, "jpeg", RequestBody.fromBytes(jpeg));
-        }
+        try {
+            if (file.getSize() > MAX_BYTES) {
+                byte[] jpeg = compressJpeg(file);
+                return upload(fileName, "jpeg", RequestBody.fromBytes(jpeg));
+            }
 
-        String format = validateImage(file);
-        try (InputStream stream = file.getInputStream()) {
-            return upload(fileName, format, RequestBody.fromInputStream(stream, file.getSize()));
+            String format = validateImage(file);
+            try (InputStream stream = file.getInputStream()) {
+                return upload(fileName, format, RequestBody.fromInputStream(stream, file.getSize()));
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
         }
     }
 
-    public String uploadRequestAttachment(MultipartFile file) throws IOException {
-        String key = "requests/" + UUID.randomUUID();
+    /** Returns the S3 object key to persist. The object is removed if the current transaction rolls back. */
+    public String uploadRequestAttachment(MultipartFile file, String fileName) {
+        if (file.getSize() > MAX_BYTES) {
+            throw new InvalidImageException("Request attachment exceeds 5 MB.");
+        }
+
+        String key = "requests/" + UUID.randomUUID() + "_" + fileName;
         String contentType;
         if ("application/pdf".equals(file.getContentType())) {
             try (InputStream stream = file.getInputStream()) {
                 if (!java.util.Arrays.equals(stream.readNBytes(5), "%PDF-".getBytes(java.nio.charset.StandardCharsets.US_ASCII))) {
                     throw new InvalidImageException("Invalid PDF attachment.");
                 }
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
             }
             key += ".pdf";
             contentType = "application/pdf";
@@ -96,23 +142,56 @@ public class ImageStorageUtil {
                 .contentDisposition("attachment")
                 .build();
         try (InputStream stream = file.getInputStream()) {
-            s3Client.putObject(upload, RequestBody.fromInputStream(stream, file.getSize()));
+            putObject(upload, RequestBody.fromInputStream(stream, file.getSize()));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
         }
         return key;
     }
 
+    /** Backblaze keeps old versions, so deleting without a version ID would only hide the file. */
     public void deleteImage(String key) {
-        s3Client.deleteObject(DeleteObjectRequest.builder().bucket(bucket).key(key).build());
+        var stored = s3Client.listObjectVersions(
+                ListObjectVersionsRequest.builder().bucket(bucket).prefix(key).build());
+        Stream.concat(
+                stored.versions().stream().filter(version -> version.key().equals(key)).map(ObjectVersion::versionId),
+                stored.deleteMarkers().stream().filter(marker -> marker.key().equals(key)).map(DeleteMarkerEntry::versionId)
+        ).forEach(versionId -> s3Client.deleteObject(
+                DeleteObjectRequest.builder().bucket(bucket).key(key).versionId(versionId).build()));
+    }
+
+    /** Keeps the object when the transaction that removes its key rolls back. */
+    public void deleteImageAfterCommit(String key) {
+        deleteWhenTransactionEnds(key, TransactionSynchronization.STATUS_COMMITTED);
+    }
+
+    // Object storage does not participate in the database transaction.
+    private void deleteWhenTransactionEnds(String key, int expectedStatus) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status == expectedStatus) {
+                    deleteImage(key);
+                }
+            }
+        });
+    }
+
+    private void putObject(PutObjectRequest request, RequestBody body) {
+        s3Client.putObject(request, body);
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            deleteWhenTransactionEnds(request.key(), TransactionSynchronization.STATUS_ROLLED_BACK);
+        }
     }
 
     private String upload(String fileName, String format, RequestBody body) {
-        String key = UUID.randomUUID() + "-" + withImageExtension(fileName, format);
+        String key = "attendance/" + UUID.randomUUID() + "_" + fileName + ("jpeg".equals(format) ? ".jpg" : "." + format);
         PutObjectRequest request = PutObjectRequest.builder()
                 .bucket(bucket)
                 .key(key)
                 .contentType("image/" + format)
                 .build();
-        s3Client.putObject(request, body);
+        putObject(request, body);
         return key;
     }
 
@@ -152,19 +231,6 @@ public class ImageStorageUtil {
             reader.dispose();
             throw e;
         }
-    }
-
-    // Match the suffix to the stored format, including images converted to JPEG.
-    private String withImageExtension(String name, String format) {
-        int dot = name.lastIndexOf('.');
-        String extension = name.substring(dot + 1);
-        if (dot > 0 && (format.equalsIgnoreCase(extension)
-                || ("jpeg".equals(format) && "jpg".equalsIgnoreCase(extension)))) {
-            return name;
-        }
-
-        String base = dot > 0 ? name.substring(0, dot) : name;
-        return base + ("jpeg".equals(format) ? ".jpg" : "." + format);
     }
 
     private byte[] compressJpeg(MultipartFile file) throws IOException {

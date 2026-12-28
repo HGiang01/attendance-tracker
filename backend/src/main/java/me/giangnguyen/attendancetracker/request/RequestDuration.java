@@ -10,8 +10,8 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 
-final class RequestDuration {
-    static final ZoneId VIETNAM = ZoneId.of("Asia/Ho_Chi_Minh");
+public final class RequestDuration {
+    public static final ZoneId VIETNAM = ZoneId.of("Asia/Ho_Chi_Minh");
 
     private RequestDuration() {}
 
@@ -21,7 +21,7 @@ final class RequestDuration {
                 .divide(BigDecimal.valueOf(3600), 6, RoundingMode.HALF_UP);
     }
 
-    static long seconds(LocalDateTime start, LocalDateTime end, FormType type, Shift shift) {
+    public static long seconds(LocalDateTime start, LocalDateTime end, FormType type, Shift shift) {
         long seconds = 0;
         if (type == FormType.OVERTIME) {
             seconds = Duration.between(start, end).getSeconds();

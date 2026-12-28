@@ -3,15 +3,21 @@ package me.giangnguyen.attendancetracker.workflow;
 import me.giangnguyen.attendancetracker.support.RequestTestUsers;
 import me.giangnguyen.attendancetracker.form.FormService;
 import me.giangnguyen.attendancetracker.request.dto.RequestLimitQuery;
-import me.giangnguyen.attendancetracker.request.RequestLimitService;
+import me.giangnguyen.attendancetracker.request.limit.RequestLimitService;
 import me.giangnguyen.attendancetracker.request.RequestService;
-import me.giangnguyen.attendancetracker.request.approval.ApprovalInboxService;
 import me.giangnguyen.attendancetracker.workflow.dto.WorkflowRule;
 import me.giangnguyen.attendancetracker.workflow.dto.UpdateWorkflowRequest;
 import me.giangnguyen.attendancetracker.request.dto.RequestPreviewRequest;
 import me.giangnguyen.attendancetracker.request.dto.CreateRequest;
+import me.giangnguyen.attendancetracker.request.exception.InvalidApproverException;
+import me.giangnguyen.attendancetracker.request.exception.PendingApprovalNotFoundException;
+import me.giangnguyen.attendancetracker.request.exception.RequestScheduleConflictException;
+import me.giangnguyen.attendancetracker.workflow.exception.InvalidWorkflowException;
+import me.giangnguyen.attendancetracker.workflow.exception.NoMatchingWorkflowRuleException;
+import me.giangnguyen.attendancetracker.workflow.exception.WorkflowConflictException;
 import me.giangnguyen.attendancetracker.auth.token.TokenService;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
@@ -20,6 +26,7 @@ import java.time.OffsetDateTime;
 
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import org.junit.jupiter.api.BeforeEach;
@@ -29,7 +36,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -41,7 +47,6 @@ import static org.junit.jupiter.api.Assertions.*;
 @Transactional
 @WithMockUser(roles = "MANAGER")
 class WorkflowTests extends RequestTestUsers {
-    @Autowired ApprovalInboxService inbox;
     @Autowired WorkflowService workflows;
     @Autowired RequestService requestService;
     @Autowired FormService forms;
@@ -84,7 +89,7 @@ class WorkflowTests extends RequestTestUsers {
         assertFalse(limits.getLimit(employee, check).exceeded());
         requestService.create(employee, createRequest(first, manager), null);
         assertTrue(limits.getLimit(employee, check).exceeded());
-        inbox.decide(manager, inbox.pending(manager).getFirst().id(), true);
+        requestService.decide(manager, requestService.getPendingApprovals(manager).getFirst().id(), true);
         var warning = limits.getLimit(employee, check);
         assertEquals(BigDecimal.ONE, warning.used());
         assertEquals(BigDecimal.ONE, warning.requested());
@@ -94,7 +99,7 @@ class WorkflowTests extends RequestTestUsers {
                 next.endAt().plusDays(1), null, null));
         assertEquals(BigDecimal.ZERO, march.used());
         assertFalse(march.exceeded());
-        inbox.decide(manager, inbox.pending(manager).getFirst().id(), false);
+        requestService.decide(manager, requestService.getPendingApprovals(manager).getFirst().id(), false);
         assertEquals(BigDecimal.ONE, limits.getLimit(employee, check).used());
     }
 
@@ -127,6 +132,47 @@ class WorkflowTests extends RequestTestUsers {
         assertEquals(0, BigDecimal.valueOf(2).compareTo(warning.requested()));
     }
 
+    private List<Integer> approveLeave(int firstDay, int lastDay) {
+        var request = new RequestPreviewRequest(leave, draft().startAt().withDayOfMonth(firstDay),
+                draft().endAt().withDayOfMonth(lastDay), null, null);
+        requestService.create(employee, createRequest(request, manager), null);
+        requestService.decide(manager, requestService.getPendingApprovals(manager).getFirst().id(), true);
+        return jdbc.queryForList("""
+                select worked_minutes from work_days
+                where user_id = ? and extract(day from work_date) between ? and ? order by work_date
+                """, Integer.class, employee, firstDay, lastDay);
+    }
+
+    @Test
+    void creditsLeaveOnlyUntilTheLimitIsUsedUp() {
+        publish(new WorkflowRule("LEVEL", null, null, 1));
+        jdbc.update("""
+                insert into form_policy(form_id, limit_value, limit_unit, limit_period)
+                values (?, 2.5, 'DAY', 'PER_MONTH')
+                """, leave);
+        // The later dates are approved first, so they use the limit first.
+        assertEquals(List.of(480), approveLeave(9, 9));
+        assertEquals(List.of(480, 240, 0), approveLeave(6, 8));
+        assertEquals(List.of(0), approveLeave(1, 1));
+    }
+
+    @Test
+    void creditsWholeRequestsWithinACountLimit() {
+        publish(new WorkflowRule("LEVEL", null, null, 1));
+        jdbc.update("""
+                insert into form_policy(form_id, limit_value, limit_unit, limit_period)
+                values (?, 1, 'COUNT', 'PER_MONTH')
+                """, leave);
+        assertEquals(List.of(480, 480), approveLeave(1, 2));
+        assertEquals(List.of(0), approveLeave(6, 6));
+    }
+
+    @Test
+    void creditsAllLeaveWithoutALimit() {
+        publish(new WorkflowRule("LEVEL", null, null, 1));
+        assertEquals(List.of(480, 480), approveLeave(1, 2));
+    }
+
     @Test
     void overLimitWarningDoesNotPreventSubmission(@Autowired RequestLimitService limits) {
         publish(new WorkflowRule("LEVEL", null, null, 1));
@@ -146,10 +192,10 @@ class WorkflowTests extends RequestTestUsers {
         assertEquals(0, BigDecimal.ONE.compareTo(warning.requested()));
         assertFalse(limits.getLimit(employee, new RequestLimitQuery(leave,
                 first.startAt().plusMonths(1), first.endAt().plusMonths(1), null, null)).exceeded());
-        inbox.decide(manager, inbox.pending(manager).getFirst().id(), true);
+        requestService.decide(manager, requestService.getPendingApprovals(manager).getFirst().id(), true);
         assertTrue(limits.getLimit(employee, check).exceeded());
         assertNotNull(requestService.create(employee, createRequest(next, manager), null));
-        inbox.decide(manager, inbox.pending(manager).getFirst().id(), false);
+        requestService.decide(manager, requestService.getPendingApprovals(manager).getFirst().id(), false);
         assertEquals(0, BigDecimal.ONE.compareTo(limits.getLimit(employee, check).used()));
     }
 
@@ -179,7 +225,7 @@ class WorkflowTests extends RequestTestUsers {
         var type = forms.list("").stream().filter(t -> t.id().equals(leave)).findFirst().orElseThrow();
         assertEquals("LEAVE", type.type());
         assertFalse(type.configured());
-        assertThrows(ResponseStatusException.class, () -> requestService.preview(employee, draft()));
+        assertThrows(NoMatchingWorkflowRuleException.class, () -> requestService.preview(employee, draft()));
     }
 
     @Test
@@ -209,9 +255,9 @@ class WorkflowTests extends RequestTestUsers {
         UUID request = requestService.create(employee, createRequest(draft(), director), null);
         assertEquals(1, jdbc.queryForObject("select count(*) from request_approvals where request_id = ?", Integer.class, request));
         publish(new WorkflowRule("LEVEL", null, null, 1));
-        assertTrue(inbox.pending(manager).isEmpty());
-        inbox.decide(director, inbox.pending(director).getFirst().id(), true);
-        assertTrue(inbox.pending(director).isEmpty());
+        assertTrue(requestService.getPendingApprovals(manager).isEmpty());
+        requestService.decide(director, requestService.getPendingApprovals(director).getFirst().id(), true);
+        assertTrue(requestService.getPendingApprovals(director).isEmpty());
         assertEquals("APPROVED", jdbc.queryForObject("select status from requests where id = ? and closed_at is not null", String.class, request));
     }
 
@@ -220,20 +266,37 @@ class WorkflowTests extends RequestTestUsers {
         publish(new WorkflowRule("LEVEL", null, null, 1));
         assertEquals(1, requestService.preview(employee, draft()).approvalLevel());
         publish(new WorkflowRule("LEVEL", null, null, 2));
-        assertThrows(ResponseStatusException.class, () -> requestService.create(employee, createRequest(draft(), manager), null));
+        assertThrows(InvalidApproverException.class, () -> requestService.create(employee, createRequest(draft(), manager), null));
         assertEquals(0, jdbc.queryForObject("select count(*) from requests where user_id = ?", Integer.class, employee));
     }
 
     @Test
     void cannotSelectSelf() {
         publish(new WorkflowRule("LEVEL", null, null, 1));
-        assertThrows(ResponseStatusException.class, () -> requestService.create(manager, createRequest(draft(), manager), null));
+        assertThrows(InvalidApproverException.class, () -> requestService.create(manager, createRequest(draft(), manager), null));
+    }
+
+    @Test
+    void rejectsStaleWorkflowAndInvalidRuleOrder() {
+        var level = new WorkflowRule("LEVEL", null, null, 1);
+        var count = new WorkflowRule("COUNT", ">", BigDecimal.ONE, 2);
+        assertThrows(WorkflowConflictException.class, () -> workflows.save(director, leave,
+                new UpdateWorkflowRequest(UUID.randomUUID(), "Test", List.of(level))));
+        assertThrows(InvalidWorkflowException.class, () -> workflows.save(director, leave,
+                new UpdateWorkflowRequest(null, "Test", List.of(level, count))));
+    }
+
+    @Test
+    void rejectsOverlappingRequest() {
+        publish(new WorkflowRule("LEVEL", null, null, 1));
+        requestService.create(employee, createRequest(draft(), manager), null);
+        assertThrows(RequestScheduleConflictException.class, () -> requestService.preview(employee, draft()));
     }
 
     @Test
     void unmatchedRulesBlockSubmission() {
         publish(new WorkflowRule("DURATION", ">", BigDecimal.TEN, 2));
-        assertThrows(ResponseStatusException.class, () -> requestService.create(employee, createRequest(draft(), manager), null));
+        assertThrows(NoMatchingWorkflowRuleException.class, () -> requestService.create(employee, createRequest(draft(), manager), null));
     }
 
     @Test
@@ -248,9 +311,9 @@ class WorkflowTests extends RequestTestUsers {
                 """, other, other + "@example.test", "%012d".formatted(Math.floorMod(other.getLeastSignificantBits(),
                         1_000_000_000_000L)), manager);
         requestService.create(employee, createRequest(draft(), other), null);
-        assertTrue(inbox.pending(manager).isEmpty());
-        UUID approval = inbox.pending(other).getFirst().id();
-        assertThrows(ResponseStatusException.class, () -> inbox.decide(manager, approval, true));
+        assertTrue(requestService.getPendingApprovals(manager).isEmpty());
+        UUID request = requestService.getPendingApprovals(other).getFirst().id();
+        assertThrows(PendingApprovalNotFoundException.class, () -> requestService.decide(manager, request, true));
     }
 
     @Test
@@ -262,9 +325,9 @@ class WorkflowTests extends RequestTestUsers {
     void countIncludesCurrentRequestAndRejectionIsFinal() {
         publish(new WorkflowRule("COUNT", "=", BigDecimal.ONE, 2), new WorkflowRule("LEVEL", null, null, 1));
         UUID id = requestService.create(employee, createRequest(draft(), director), null);
-        inbox.decide(director, inbox.pending(director).getFirst().id(), false);
+        requestService.decide(director, requestService.getPendingApprovals(director).getFirst().id(), false);
         assertEquals("REJECTED", jdbc.queryForObject("select status from requests where id = ?", String.class, id));
-        assertTrue(inbox.pending(manager).isEmpty());
+        assertTrue(requestService.getPendingApprovals(manager).isEmpty());
     }
 
     @Test
@@ -290,13 +353,13 @@ class WorkflowTests extends RequestTestUsers {
         mvc.perform(post("/api/v1/requests/preview").header("Authorization", token)
                         .contentType("application/json").content(draft))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.approvalLevel").value(1));
-        mvc.perform(post("/api/v1/requests").header("Authorization", token)
-                        .contentType("application/json").content("""
-                                {"formId":"%s","startAt":"2040-02-01T08:00:00+07:00",
-                                 "endAt":"2040-02-01T17:00:00+07:00","approverId":"%s"}
-                                """.formatted(leave, manager)))
+        var request = new MockMultipartFile("request", "request.json", "application/json", """
+                {"formId":"%s","startAt":"2040-02-01T08:00:00+07:00",
+                 "endAt":"2040-02-01T17:00:00+07:00","approverId":"%s"}
+                """.formatted(leave, manager).getBytes(StandardCharsets.UTF_8));
+        mvc.perform(multipart("/api/v1/requests").file(request).header("Authorization", token))
                 .andExpect(status().isCreated());
-        mvc.perform(get("/api/v1/approvals").header("Authorization", "Bearer " + tokens.generateToken(manager, "MANAGER")))
+        mvc.perform(get("/api/v1/requests/approvals").header("Authorization", "Bearer " + tokens.generateToken(manager, "MANAGER")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].type").value("LEAVE"));
     }

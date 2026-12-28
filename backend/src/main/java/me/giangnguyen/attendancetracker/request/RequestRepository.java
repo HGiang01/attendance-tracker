@@ -1,6 +1,9 @@
 package me.giangnguyen.attendancetracker.request;
 
+import me.giangnguyen.attendancetracker.project.Project;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.NativeQuery;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -13,21 +16,30 @@ import java.util.UUID;
 
 public interface RequestRepository extends JpaRepository<Request, UUID> {
     @Query("""
-            select r from Request r join fetch r.form t
-            where r.user.id = :userId and r.startAt < :until and r.endAt > :since
-              and r.status = 'APPROVED' and t.type in (LEAVE, FIELD, BUSINESS_TRIP)
-            order by r.startAt, r.id
+            SELECT r FROM Request r JOIN FETCH r.form LEFT JOIN FETCH r.project
+            WHERE r.user.id = :userId
+            ORDER BY r.createdAt DESC, r.id
             """)
-    List<Request> findApprovedRequests(
-            @Param("userId") UUID userId,
-            @Param("since") OffsetDateTime since,
-            @Param("until") OffsetDateTime until);
+    List<Request> findSentRequestsByUser(@Param("userId") UUID userId);
 
-    default Optional<Request> findApprovedRequestForDate(UUID userId, LocalDate date) {
-        var start = date.atStartOfDay(java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
-        return findApprovedRequests(userId, start.toOffsetDateTime(), start.plusDays(1).toOffsetDateTime())
-                .stream().findFirst();
-    }
+    // Level 2 sees a request only after every level 1 approver has decided.
+    @Query("""
+            SELECT r FROM Request r
+            JOIN FETCH r.user u JOIN FETCH u.position JOIN FETCH r.form LEFT JOIN FETCH r.project
+            WHERE r.status = 'PENDING' AND EXISTS (
+                SELECT a.id FROM RequestApproval a
+                WHERE a.request = r AND a.approver.id = :approver AND a.status = 'PENDING'
+                  AND NOT EXISTS (
+                      SELECT earlier.id FROM RequestApproval earlier
+                      WHERE earlier.request = r AND earlier.status = 'PENDING'
+                        AND earlier.step.approvalLevel < a.step.approvalLevel))
+            ORDER BY r.createdAt, r.id
+            """)
+    List<Request> findRequestsAwaitingApprover(@Param("approver") UUID approver);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT r FROM Request r WHERE r.id = :id AND r.status = 'PENDING'")
+    Optional<Request> findPendingRequestForUpdate(@Param("id") UUID id);
 
     @Query("""
             SELECT count(r) FROM Request r WHERE r.user.id = :userId AND r.form.id = :formId
@@ -51,12 +63,35 @@ public interface RequestRepository extends JpaRepository<Request, UUID> {
             @Param("since") OffsetDateTime since,
             @Param("until") OffsetDateTime until);
 
+    @Query("""
+            SELECT r FROM Request r JOIN FETCH r.form f
+            WHERE r.user.id = :userId AND r.status = 'APPROVED'
+              AND f.type IN ('LEAVE', 'LATE_EARLY', 'ATTENDANCE_ADJUSTMENT')
+              AND r.startAt < :until AND r.endAt > :since
+            ORDER BY r.startAt
+            """)
+    List<Request> findApprovedTimeCreditsByUser(
+            @Param("userId") UUID userId,
+            @Param("since") OffsetDateTime since,
+            @Param("until") OffsetDateTime until);
+
+    @Query("""
+            SELECT p FROM Request r JOIN r.project p
+            WHERE r.user.id = :userId AND r.status = 'APPROVED' AND r.form.type = 'OVERTIME'
+              AND r.startAt >= :since AND r.startAt < :until
+            """)
+    List<Project> findApprovedOvertimeProjects(
+            @Param("userId") UUID userId,
+            @Param("since") OffsetDateTime since,
+            @Param("until") OffsetDateTime until);
+
     @NativeQuery("""
             SELECT EXISTS (SELECT FROM requests r JOIN form f ON f.id = r.form_id
                 WHERE r.user_id = :userId AND r.status IN ('PENDING','APPROVED')
                 AND CAST(r.start_at AT TIME ZONE 'Asia/Ho_Chi_Minh' AS date) <= :endDate
                 AND CAST(r.end_at AT TIME ZONE 'Asia/Ho_Chi_Minh' AS date) >= :startDate
-                AND ((:type <> 'OVERTIME' AND f.type IN ('LEAVE','FIELD','BUSINESS_TRIP'))
+                AND ((:type = 'LATE_EARLY' AND f.type = 'LATE_EARLY')
+                  OR (:type NOT IN ('OVERTIME','LATE_EARLY') AND f.type IN ('LEAVE','FIELD','BUSINESS_TRIP'))
                   OR (:type IN ('OVERTIME','BUSINESS_TRIP') AND f.type IN ('OVERTIME','BUSINESS_TRIP'))))
             """)
     boolean hasScheduleConflict(

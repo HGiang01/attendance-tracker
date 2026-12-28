@@ -17,4 +17,10 @@ public class ShiftService {
         return shiftRepository.findByIdAndProjectId(shiftId, projectId)
                 .orElseThrow(InvalidShiftSelectionException::new);
     }
+
+    @Transactional(readOnly = true)
+    public Shift getFirstShift(UUID projectId) {
+        return shiftRepository.findFirstByProjectIdOrderByStartTimeAscIdAsc(projectId)
+                .orElseThrow(InvalidShiftSelectionException::new);
+    }
 }

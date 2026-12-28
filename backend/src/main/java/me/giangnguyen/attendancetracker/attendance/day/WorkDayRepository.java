@@ -26,7 +26,6 @@ public interface WorkDayRepository extends JpaRepository<WorkDay, UUID> {
     @Query("""
             select distinct u.id, u.fullName from WorkDay d join d.user u
             where u.position.level in (0, 1) and d.workDate between :start and :end
-              and d.status <> 'LEAVE'
             order by u.fullName, u.id
             """)
     List<AttendanceMonthTotalsResponse.UserOption> findAttendanceUsersByMonth(
@@ -35,7 +34,6 @@ public interface WorkDayRepository extends JpaRepository<WorkDay, UUID> {
     @Query("""
             select d from WorkDay d
             where d.user.position.level in (0, 1) and d.workDate between :start and :end
-              and d.status <> 'LEAVE'
             """)
     List<WorkDay> findWorkDaysForAllUsersByMonth(
             @Param("start") LocalDate start, @Param("end") LocalDate end);
@@ -45,12 +43,12 @@ public interface WorkDayRepository extends JpaRepository<WorkDay, UUID> {
 
     @NativeQuery("""
             select d.work_date as date, d.status, round(d.worked_minutes / 60.0, 2) as worked_hours,
-                   case when d.status <> 'LEAVE' then (
+                   (
                        select s.work_mode from work_schedules s
                        where s.work_day_id = d.id and s.status <> 'CANCELLED'
                        order by (s.work_mode = 'OVERTIME'), s.scheduled_time, s.id
                        limit 1
-                   ) end as work_mode
+                   ) as work_mode
             from work_days d
             where d.user_id = :userId and d.work_date between :startDate and :endDate
             order by d.work_date

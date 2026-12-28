@@ -1,4 +1,4 @@
-package me.giangnguyen.attendancetracker.request;
+package me.giangnguyen.attendancetracker.request.limit;
 
 import lombok.RequiredArgsConstructor;
 import me.giangnguyen.attendancetracker.form.FormService;
@@ -7,6 +7,9 @@ import me.giangnguyen.attendancetracker.form.type.LimitPeriod;
 import me.giangnguyen.attendancetracker.form.type.LimitUnit;
 import me.giangnguyen.attendancetracker.project.shift.ShiftService;
 import me.giangnguyen.attendancetracker.project.shift.Shift;
+import me.giangnguyen.attendancetracker.request.Request;
+import me.giangnguyen.attendancetracker.request.RequestDuration;
+import me.giangnguyen.attendancetracker.request.RequestRepository;
 import me.giangnguyen.attendancetracker.request.dto.RequestLimitQuery;
 import me.giangnguyen.attendancetracker.request.dto.RequestLimitResponse;
 import me.giangnguyen.attendancetracker.user.UserService;
@@ -21,6 +24,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.temporal.TemporalAdjusters;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
@@ -30,6 +34,10 @@ import static me.giangnguyen.attendancetracker.request.RequestDuration.VIETNAM;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class RequestLimitService {
+    private static final Comparator<Request> BY_APPROVAL = Comparator
+            .comparing(Request::getClosedAt, Comparator.nullsFirst(Comparator.naturalOrder()))
+            .thenComparing(Request::getId);
+
     private final RequestRepository requestRepository;
     private final FormService formService;
     private final UserService userService;
@@ -94,6 +102,46 @@ public class RequestLimitService {
         return info;
     }
 
+    /** Minutes of an approved leave on this date that fit the form's limit. Requests approved first use it first. */
+    public int getPaidMinutes(Request leave, LocalDate date) {
+        var shift = leave.getUser().getDefaultShift();
+        var start = local(leave.getStartAt());
+        var end = local(leave.getEndAt());
+        var dayStart = date.atStartOfDay();
+        int requested = amount(start, end, dayStart, dayStart.plusDays(1), FormType.LEAVE, shift, LimitUnit.MINUTE).intValue();
+        var policy = formService.getPolicy(leave.getForm().getId());
+        if (policy == null || policy.limitValue() == null || policy.limitUnit() == null
+                || policy.limitPeriod() == null || policy.limitPeriod() == LimitPeriod.BY_AGREEMENT) {
+            return requested;
+        }
+
+        var unit = policy.limitUnit();
+        var period = policy.limitPeriod();
+        boolean event = period == LimitPeriod.PER_EVENT;
+        // A request counts once, in the period where it starts.
+        var first = periodStart(unit == LimitUnit.COUNT ? start.toLocalDate() : date, period);
+        var from = first.atStartOfDay();
+        var until = nextPeriod(first, period).atStartOfDay();
+        List<Request> earlier = event ? List.of() : requestRepository.findPendingAndApprovedRequestsByUserAndForm(
+                        leave.getUser().getId(), leave.getForm().getId(),
+                        from.atZone(VIETNAM).toOffsetDateTime(), until.atZone(VIETNAM).toOffsetDateTime()).stream()
+                .filter(request -> "APPROVED".equals(request.getStatus()) && BY_APPROVAL.compare(request, leave) < 0)
+                .toList();
+        if (unit == LimitUnit.COUNT) {
+            long count = earlier.stream().filter(request -> !local(request.getStartAt()).isBefore(from)).count();
+            return BigDecimal.valueOf(count + 1).compareTo(policy.limitValue()) <= 0 ? requested : 0;
+        }
+
+        var used = amount(start, end, event ? start : from, dayStart, FormType.LEAVE, shift, unit);
+        for (var request : earlier) {
+            used = used.add(amount(local(request.getStartAt()), local(request.getEndAt()),
+                    from, until, FormType.LEAVE, shift, unit));
+        }
+        long remaining = policy.limitValue().subtract(used).multiply(BigDecimal.valueOf(unitSeconds(unit, shift)))
+                .divide(BigDecimal.valueOf(60), 0, RoundingMode.HALF_UP).longValue();
+        return (int) Math.clamp(remaining, 0, requested);
+    }
+
     private LocalDateTime local(OffsetDateTime time) {
         return time.atZoneSameInstant(VIETNAM).toLocalDateTime();
     }
@@ -128,17 +176,21 @@ public class RequestLimitService {
         if (shift == null && (unit == LimitUnit.DAY || type != FormType.OVERTIME)) {
             return BigDecimal.ZERO;
         }
-        long divisor = switch (unit) {
-            case MINUTE -> 60;
-            case HOUR -> 3600;
-            case DAY -> shiftSeconds(shift);
-            case COUNT -> throw new IllegalStateException();
-        };
+        long divisor = unitSeconds(unit, shift);
         if (divisor <= 0) {
             return BigDecimal.ZERO;
         }
         return BigDecimal.valueOf(RequestDuration.seconds(left, right, type, shift))
                 .divide(BigDecimal.valueOf(divisor), 12, RoundingMode.HALF_UP);
+    }
+
+    private long unitSeconds(LimitUnit unit, Shift shift) {
+        return switch (unit) {
+            case MINUTE -> 60;
+            case HOUR -> 3600;
+            case DAY -> shiftSeconds(shift);
+            case COUNT -> throw new IllegalStateException();
+        };
     }
 
     private long shiftSeconds(Shift shift) {

@@ -20,7 +20,9 @@ public record AttendanceResponse(
         short workedMinutes,
         List<ScheduleResponse> schedules
 ) {
+    /** expectedTime includes approved absences and is null when they cover the whole punch pair. */
     public record ScheduleResponse(String workMode, String eventType, OffsetDateTime scheduledTime,
+                               OffsetDateTime expectedTime,
                                String status, EventResponse event) {
     }
 

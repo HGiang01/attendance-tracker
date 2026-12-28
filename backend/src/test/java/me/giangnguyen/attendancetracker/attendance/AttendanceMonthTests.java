@@ -136,6 +136,29 @@ class AttendanceMonthTests {
     }
 
     @Test
+    void paidLeaveCountsAsAWorkdayAndUnpaidLeaveDoesNot() throws Exception {
+        jdbc.update("""
+                insert into work_days(user_id, work_date, project_id, shift_id, status, worked_minutes, ot_minutes)
+                select id, dt, default_project_id, default_shift_id, state, minutes, extra
+                from users cross join (values (date '2040-02-01', 'LEAVE', 480, 120), (date '2040-02-02', 'LEAVE', 0, 0),
+                    (date '2040-02-04', 'COMPLETED', 0, 60)) days(dt, state, minutes, extra)
+                where id = ?
+                """, employee);
+        jdbc.update("insert into work_days(user_id, work_date, project_id, shift_id, status) "
+                + "select id, '2040-02-02', default_project_id, default_shift_id, 'LEAVE' from users where id = ?", manager);
+        String worker = "$.totals[?(@.userId == '" + employee + "')]";
+        mvc.perform(get("/api/v1/attendance/months/2040-02")
+                        .header("Authorization", "Bearer " + tokens.generateToken(manager, "MANAGER")))
+                .andExpect(jsonPath(worker + ".workDays").value(equalTo(List.of(1))))
+                .andExpect(jsonPath(worker + ".overtimeHours").value(equalTo(List.of(3.0))))
+                .andExpect(jsonPath("$.users[?(@.id == '" + manager + "')]").isEmpty());
+        mvc.perform(get(url + "/summary").header("Authorization", "Bearer " + tokens.generateToken(employee, "EMPLOYEE")))
+                .andExpect(jsonPath("$.completedDays").value(0))
+                .andExpect(jsonPath("$.leaveDays").value(2))
+                .andExpect(jsonPath("$.days[0].ranges[0].category").value("overtimeHours"));
+    }
+
+    @Test
     void managersCountQualifyingDaysIndependentlyOfOvertime() throws Exception {
         String path = "/api/v1/attendance/months/2040-02";
         String token = "Bearer " + tokens.generateToken(manager, "MANAGER");
@@ -257,6 +280,25 @@ class AttendanceMonthTests {
                         .value(equalTo(List.of(3600))))
                 .andExpect(jsonPath("$.days[28].date").value("2040-02-29"));
 
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "17:15, 19:10, '5400'", "17:45, 18:15, '1800,3600'" })
+    void approvedOvertimeHoursStayTheTotalWhenPunchesDiffer(String entry, String exit, String seconds) throws Exception {
+        UUID day = jdbc.queryForObject("""
+                insert into work_days(user_id, work_date, project_id, shift_id, ot_minutes)
+                select id, '2040-02-02', default_project_id, default_shift_id, 90
+                from users where id = ? returning id
+                """, UUID.class, employee);
+        punch(day, "OVERTIME", "CHECK_IN", "17:30", entry);
+        punch(day, "OVERTIME", "CHECK_OUT", "19:00", exit);
+        var expected = java.util.Arrays.stream(seconds.split(",")).map(Integer::valueOf).toList();
+        mvc.perform(get(url + "/summary").header("Authorization", "Bearer " + tokens.generateToken(employee, "EMPLOYEE")))
+                .andExpect(jsonPath("$.days[1].ranges[?(@.category == 'overtimeHours')].durationSeconds")
+                        .value(equalTo(expected)));
+        mvc.perform(get("/api/v1/attendance/months/2040-02")
+                        .header("Authorization", "Bearer " + tokens.generateToken(manager, "MANAGER")))
+                .andExpect(jsonPath("$.totals[?(@.userId == '" + employee + "')].overtimeHours").value(equalTo(List.of(1.5))));
     }
 
     @Test

@@ -6,12 +6,16 @@ import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.test.context.support.TestPropertySourceUtils;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import org.mockito.ArgumentCaptor;
 import org.springframework.mock.web.MockMultipartFile;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
+import software.amazon.awssdk.services.s3.model.ListObjectVersionsRequest;
+import software.amazon.awssdk.services.s3.model.ListObjectVersionsResponse;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 
 import javax.imageio.ImageIO;
@@ -33,21 +37,35 @@ class ImageStorageUtilTest {
 
     ImageStorageUtilTest() {
         ReflectionTestUtils.setField(storage, "bucket", "photos");
+        when(client.listObjectVersions(any(ListObjectVersionsRequest.class))).thenAnswer(call -> {
+            String key = call.<ListObjectVersionsRequest>getArgument(0).prefix();
+            return ListObjectVersionsResponse.builder()
+                    .versions(version -> version.key(key).versionId("v1"), version -> version.key(key + "x").versionId("other"))
+                    .build();
+        });
     }
 
     @Test
     void storesRequestImagesAndPdfUnderGeneratedKeys() throws IOException {
-        assertTrue(storage.uploadRequestAttachment(png(8, 8)).endsWith(".png"));
+        assertTrue(storage.uploadRequestAttachment(png(8, 8), "Leave_A").endsWith(".png"));
         var pdf = new MockMultipartFile("file", "proof.pdf", "application/pdf",
                 "%PDF-1.7".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
-        String key = storage.uploadRequestAttachment(pdf);
-        assertTrue(key.startsWith("requests/"));
+        String key = storage.uploadRequestAttachment(pdf, "Leave_A");
+        assertTrue(key.matches("requests/[0-9a-f-]{36}_Leave_A\\.pdf"));
         assertTrue(key.endsWith(".pdf"));
         verify(client, times(2)).putObject(request.capture(), body.capture());
         assertEquals("application/pdf", request.getValue().contentType());
         assertEquals("attachment", request.getValue().contentDisposition());
         var invalid = new MockMultipartFile("file", "fake.pdf", "application/pdf", new byte[]{1, 2});
-        assertThrows(InvalidImageException.class, () -> storage.uploadRequestAttachment(invalid));
+        assertThrows(InvalidImageException.class, () -> storage.uploadRequestAttachment(invalid, "Leave_A"));
+    }
+
+    @Test
+    void buildsAsciiFileNames() {
+        assertEquals("LateEarly_NguyenVanA_20261130",
+                ImageStorageUtil.buildFileName("late_early", "Nguyễn Văn A", "20261130"));
+        assertEquals("DangThiUt_NN_BenCat2", ImageStorageUtil.buildFileName("Đặng thị Út", "NN", "../Bến Cát (2)"));
+        assertEquals(60, ImageStorageUtil.buildFileName("a".repeat(500)).length());
     }
 
     @Test
@@ -69,28 +87,42 @@ class ImageStorageUtilTest {
     @Test
     void preservesSmallImageAndDeletesByReturnedKey() throws IOException {
         var file = png(10, 20);
-        String key = storage.uploadImage(file, "arrival.png");
+        String key = storage.uploadImage(file, "arrival");
 
         verify(client).putObject(request.capture(), body.capture());
         assertEquals("photos", request.getValue().bucket());
         assertEquals(key, request.getValue().key());
-        assertTrue(key.endsWith("-arrival.png"));
+        assertTrue(key.matches("attendance/[0-9a-f-]{36}_arrival\\.png"));
         assertEquals("image/png", request.getValue().contentType());
         assertArrayEquals(file.getBytes(), body.getValue().contentStreamProvider().newStream().readAllBytes());
-        assertNotEquals(key, storage.uploadImage(file, "arrival.png"));
+        assertNotEquals(key, storage.uploadImage(file, "arrival"));
 
         storage.deleteImage(key);
-        verify(client).deleteObject(DeleteObjectRequest.builder().bucket("photos").key(key).build());
+        verify(client).deleteObject(DeleteObjectRequest.builder().bucket("photos").key(key).versionId("v1").build());
+    }
+
+    @Test
+    void deletesEveryStoredVersionAndHiddenMarker() {
+        doReturn(ListObjectVersionsResponse.builder()
+                .versions(version -> version.key("a.jpg").versionId("v1"))
+                .deleteMarkers(marker -> marker.key("a.jpg").versionId("hidden")).build())
+                .when(client).listObjectVersions(any(ListObjectVersionsRequest.class));
+        storage.deleteImage("a.jpg");
+        for (String version : new String[]{"v1", "hidden"}) {
+            verify(client).deleteObject(
+                    DeleteObjectRequest.builder().bucket("photos").key("a.jpg").versionId(version).build());
+        }
+        verifyNoMoreDeletes(2);
     }
 
     @Test
     void compressesLargeImageWithoutResizing() throws IOException {
         var file = png(2400, 2000);
         assertTrue(file.getSize() > 5 * 1024 * 1024);
-        String key = storage.uploadImage(file, "arrival.png");
+        String key = storage.uploadImage(file, "arrival");
 
         verify(client).putObject(request.capture(), body.capture());
-        assertTrue(key.endsWith("-arrival.jpg"));
+        assertTrue(key.matches("attendance/[0-9a-f-]{36}_arrival\\.jpg"));
         assertEquals("image/jpeg", request.getValue().contentType());
         var bytes = body.getValue().contentStreamProvider().newStream().readAllBytes();
         assertTrue(bytes.length <= 5 * 1024 * 1024);
@@ -128,7 +160,45 @@ class ImageStorageUtilTest {
         verify(invalid).close();
         var valid = png(2, 2);
         assertThrows(InvalidImageException.class, () -> storage.uploadImage(valid, "../file.png"));
-        verifyNoInteractions(client);
+        verify(client, never()).putObject(any(PutObjectRequest.class), any(RequestBody.class));
+    }
+
+    @Test
+    void rejectsOversizeRequestAttachmentBeforeUpload() {
+        var file = new MockMultipartFile("file", "proof.png", "image/png", new byte[5 * 1024 * 1024 + 1]);
+        assertThrows(InvalidImageException.class, () -> storage.uploadRequestAttachment(file, "Leave_A"));
+        verify(client, never()).putObject(any(PutObjectRequest.class), any(RequestBody.class));
+    }
+
+    @Test
+    void removesUploadsOnRollbackAndDeletedKeysOnlyAfterCommit() throws IOException {
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            String attachment = storage.uploadRequestAttachment(png(8, 8), "Leave_A");
+            String photo = storage.uploadImage(png(8, 8), "attendance");
+            storage.deleteImageAfterCommit("requests/old.pdf");
+            verify(client, never()).deleteObject(any(DeleteObjectRequest.class));
+            var callbacks = TransactionSynchronizationManager.getSynchronizations();
+
+            callbacks.forEach(callback -> callback.afterCompletion(TransactionSynchronization.STATUS_COMMITTED));
+            verifyDeleted("requests/old.pdf");
+            verifyNoMoreDeletes(1);
+
+            callbacks.forEach(callback -> callback.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK));
+            verifyDeleted(attachment);
+            verifyDeleted(photo);
+            verifyNoMoreDeletes(3);
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
+
+    private void verifyDeleted(String key) {
+        verify(client).deleteObject(DeleteObjectRequest.builder().bucket("photos").key(key).versionId("v1").build());
+    }
+
+    private void verifyNoMoreDeletes(int total) {
+        verify(client, times(total)).deleteObject(any(DeleteObjectRequest.class));
     }
 
     private MockMultipartFile png(int width, int height) throws IOException {

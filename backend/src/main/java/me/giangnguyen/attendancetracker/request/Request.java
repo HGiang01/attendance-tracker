@@ -63,8 +63,8 @@ public class Request {
 
     @NotNull
     @ColumnDefault("'{}'")
-    @Column(name = "evidence_urls", nullable = false)
-    private List<String> evidenceUrls;
+    @Column(name = "attachment_keys", nullable = false)
+    private List<String> attachmentKeys;
 
     @NotNull
     @ColumnDefault("'PENDING'")
