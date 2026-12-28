@@ -1,6 +1,8 @@
 package me.giangnguyen.attendancetracker.project;
 
 import lombok.RequiredArgsConstructor;
+import me.giangnguyen.attendancetracker.project.shift.Shift;
+import me.giangnguyen.attendancetracker.project.type.ProjectTag;
 import me.giangnguyen.attendancetracker.attendance.AttendanceService;
 import me.giangnguyen.attendancetracker.project.dto.CreateProjectRequest;
 import me.giangnguyen.attendancetracker.project.dto.CreateShiftRequest;

@@ -1,5 +1,6 @@
-package me.giangnguyen.attendancetracker.project;
+package me.giangnguyen.attendancetracker.project.shift;
 
+import me.giangnguyen.attendancetracker.project.Project;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;

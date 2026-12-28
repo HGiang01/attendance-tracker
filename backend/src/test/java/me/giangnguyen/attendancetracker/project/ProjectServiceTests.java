@@ -27,6 +27,9 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.persistence.EntityManager;
+import me.giangnguyen.attendancetracker.project.shift.Shift;
+import me.giangnguyen.attendancetracker.project.shift.ShiftRepository;
+import me.giangnguyen.attendancetracker.project.type.ProjectTag;
 import me.giangnguyen.attendancetracker.attendance.AttendanceService;
 import me.giangnguyen.attendancetracker.attendance.dto.AttendanceRequest;
 import me.giangnguyen.attendancetracker.project.dto.CreateProjectRequest;

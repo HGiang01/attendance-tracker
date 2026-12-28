@@ -15,8 +15,8 @@ import me.giangnguyen.attendancetracker.auth.exception.AuthenticationFailedExcep
 import me.giangnguyen.attendancetracker.auth.exception.DuplicateAccountException;
 import me.giangnguyen.attendancetracker.auth.exception.InvalidSignupException;
 import me.giangnguyen.attendancetracker.project.Project;
-import me.giangnguyen.attendancetracker.project.Shift;
-import me.giangnguyen.attendancetracker.project.ShiftRepository;
+import me.giangnguyen.attendancetracker.project.shift.Shift;
+import me.giangnguyen.attendancetracker.project.shift.ShiftRepository;
 import me.giangnguyen.attendancetracker.user.dto.GetMeResponse;
 import me.giangnguyen.attendancetracker.user.dto.PendingUserResponse;
 import me.giangnguyen.attendancetracker.user.dto.SignupOptions;

@@ -1,5 +1,6 @@
 package me.giangnguyen.attendancetracker.project;
 
+import me.giangnguyen.attendancetracker.project.shift.Shift;
 import me.giangnguyen.attendancetracker.attendance.AttendanceService;
 import me.giangnguyen.attendancetracker.common.exception.GlobalExceptionHandler;
 import me.giangnguyen.attendancetracker.user.UserService;

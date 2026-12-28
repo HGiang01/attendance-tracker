@@ -18,7 +18,7 @@ import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
 import me.giangnguyen.attendancetracker.project.Project;
-import me.giangnguyen.attendancetracker.project.Shift;
+import me.giangnguyen.attendancetracker.project.shift.Shift;
 
 @Getter
 @Setter

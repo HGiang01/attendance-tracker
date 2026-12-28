@@ -2,6 +2,7 @@ package me.giangnguyen.attendancetracker.project;
 
 import lombok.RequiredArgsConstructor;
 import jakarta.validation.Valid;
+import me.giangnguyen.attendancetracker.project.type.ProjectTag;
 import me.giangnguyen.attendancetracker.project.dto.CreateProjectRequest;
 import me.giangnguyen.attendancetracker.project.dto.UpdateProjectRequest;
 import me.giangnguyen.attendancetracker.project.dto.ProjectListItem;

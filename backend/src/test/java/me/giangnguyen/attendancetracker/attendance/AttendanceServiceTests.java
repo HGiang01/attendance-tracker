@@ -42,7 +42,7 @@ import me.giangnguyen.attendancetracker.attendance.exception.NonWorkingDayExcept
 import me.giangnguyen.attendancetracker.attendance.schedule.WorkSchedule;
 import me.giangnguyen.attendancetracker.attendance.schedule.WorkScheduleRepository;
 import me.giangnguyen.attendancetracker.project.Project;
-import me.giangnguyen.attendancetracker.project.Shift;
+import me.giangnguyen.attendancetracker.project.shift.Shift;
 import me.giangnguyen.attendancetracker.request.Request;
 import me.giangnguyen.attendancetracker.request.RequestService;
 import me.giangnguyen.attendancetracker.user.User;

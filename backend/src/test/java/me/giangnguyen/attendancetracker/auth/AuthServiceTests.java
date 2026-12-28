@@ -17,8 +17,8 @@ import org.mockito.ArgumentCaptor;
 import me.giangnguyen.attendancetracker.user.Position;
 import me.giangnguyen.attendancetracker.user.PositionRepository;
 import me.giangnguyen.attendancetracker.project.Project;
-import me.giangnguyen.attendancetracker.project.Shift;
-import me.giangnguyen.attendancetracker.project.ShiftRepository;
+import me.giangnguyen.attendancetracker.project.shift.Shift;
+import me.giangnguyen.attendancetracker.project.shift.ShiftRepository;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import java.time.OffsetDateTime;

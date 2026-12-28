@@ -1,4 +1,4 @@
-package me.giangnguyen.attendancetracker.project;
+package me.giangnguyen.attendancetracker.project.shift;
 
 import lombok.RequiredArgsConstructor;
 import me.giangnguyen.attendancetracker.project.exception.InvalidShiftSelectionException;

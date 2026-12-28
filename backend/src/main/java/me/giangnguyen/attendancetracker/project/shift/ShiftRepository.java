@@ -1,4 +1,4 @@
-package me.giangnguyen.attendancetracker.project;
+package me.giangnguyen.attendancetracker.project.shift;
 
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;

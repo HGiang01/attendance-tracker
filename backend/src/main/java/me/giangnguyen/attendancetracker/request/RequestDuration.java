@@ -1,7 +1,7 @@
 package me.giangnguyen.attendancetracker.request;
 
 import me.giangnguyen.attendancetracker.form.type.FormType;
-import me.giangnguyen.attendancetracker.project.Shift;
+import me.giangnguyen.attendancetracker.project.shift.Shift;
 import me.giangnguyen.attendancetracker.request.dto.RequestPreviewRequest;
 
 import java.math.BigDecimal;
