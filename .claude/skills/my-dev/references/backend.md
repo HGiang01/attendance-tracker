@@ -55,3 +55,4 @@ backend/src/main/java/<base package>/
 - When adding a schema field, follow existing DTO naming and update only endpoints that need it instead of expanding unrelated API contracts.
 - When writing repository queries, use complete readable query blocks instead of concatenating shared query fragments.
 - When a public workflow needs data from a protected feature, request minimal options through its service instead of exposing the full feature endpoint.
+- When a create endpoint accepts an optional file, expose one multipart endpoint instead of separate JSON and multipart versions of the same operation.

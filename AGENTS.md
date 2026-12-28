@@ -1,6 +1,6 @@
 # Repository Guidelines
 
-- When updating request, workflow and project, follow the form package conventions in my-dev. Keep API records together in one dto/ at the feature root instead of splitting them across subpackages. Use type/ for domain enums and internal results such as ProjectTag and WorkflowMatch.
+- When organizing backend features, follow the project-wide feature-by-package structure in my-dev and give each subdomain its own package (request/limit, attendance/schedule, auth/token) instead of copying one feature such as form. Keep API records together in one dto/ at the feature root instead of splitting them across subpackages. Use type/ for domain enums and internal results such as ProjectTag and WorkflowMatch.
 
 - When creating requests, keep RequestController and RequestService in request/ and API records in request/dto/ instead of a submission package. Read limits with GET and allow every request type to omit evidence.
 - When drafting a request, show history-based limit warnings as dates change instead of waiting for approver lookup or blocking submission.
@@ -8,12 +8,35 @@
 - When checking form name uniqueness, query the repository before saving in FormService instead of handling form-specific constraints in GlobalExceptionHandler.
 - When reporting form business errors, use feature exceptions extending ApplicationException and handle their errorCode in the UI instead of inferring the cause from HTTP status alone.
 - When managing forms, expose only /api/v1/forms, use operation-specific DTOs and put queries in repositories instead of adding route aliases or SQL in services.
-- When opening the manager portal, read cached counts instead of loading approvals before the inbox opens.
+- When linking requests in the site menu, show one Đơn từ item to /requests and create new requests from the button in that list instead of adding a second menu item.
+- When showing pending approval cards, keep only the requester, form, period and place with three equal buttons and open /manager/requests/:id for the reason, approvers and attachments instead of expanding details inside the card.
+- When loading projects and shifts for a request, call /projects/options only for forms that need a project instead of reusing /auth/signup-options.
+- When choosing request times, use 24-hour selects and prefill from the shift once a date is picked instead of native time inputs. Leave the end time of overtime and late or early requests empty.
+- When showing stored request images, render the signed URL of the object key as an image and keep a download link only for PDF files.
+- When a request decision navigates to a list, invalidate approvals without refetching instead of loading them twice.
+- When asking for confirmation, use frontend/src/components/ui/alert-dialog.tsx (ConfirmDialog in features/request) instead of window.confirm or alert.
+- When opening the manager portal, list the pending approval cards directly under the notifications heading instead of separate count cards.
+- When handling approvals, treat request_approvals as one or more approvers per request: return each request once with its approvals, let level 2 decide only after level 1 and approve the request only when every approver has approved.
+- When validating requests, allow one pending or approved LATE_EARLY request per day, reject LATE_EARLY that covers the whole shift and overtime that overlaps the planned shift instead of crediting the same time twice.
+- When an approved assignment cannot change a day that already has punches, return the date in unchangedDates and warn the approver instead of skipping it silently.
+- When overtime falls on a day off, save the work day under the request's project and name its photos after that project instead of the default project.
+- When totaling manager workdays, include paid LEAVE days instead of filtering them out by status.
+- When a request is approved, update work_days and work_schedules through AttendanceService.applyApprovedRequest and keep recorded punches.
+- When a late arrival, early departure or partial leave is approved, add the approved time to work_days.worked_minutes, counting each minute once, instead of moving scheduled times, regrading punches or cancelling slots.
+- When a full day of leave is approved, credit app.attendance.required-working-minutes (8 hours) to work_days.worked_minutes only within the form_policy limit and leave the excess at zero with the LEAVE status instead of adding a pay field. Requests approved first use the limit first.
+- When an attendance adjustment is approved, add the requested shift time to the recorded time, counting each minute once, instead of keeping only the larger total.
+- When overtime is approved, credit the requested hours to work_days.ot_minutes and let the employee punch in and out with photos as evidence instead of calculating overtime from the punches.
+- When organizing request approvals, keep the entity and repository in request/approval/ and all approval logic in RequestService, served through /api/v1/requests with request IDs, instead of a separate approval service or endpoint.
+- When choosing the approver level, use the approval_level of the first matching approval_steps row instead of assuming every request passes level 1 first.
+- When deleting stored files, delete every version by version ID because the Backblaze bucket keeps versions and a plain S3 delete only hides the file.
+- When naming stored files, build ASCII names with ImageStorageUtil.buildFileName and put a UUID first instead of last: requests/<uuid>_LateEarly_NguyenVanA_20261130 for requests, attendance/<uuid>_NguyenVanA_20261130_CT_<province> for business trips, _NN_<project> for field work and _TC_<project> for overtime.
+- When uploading, deleting or signing stored files, put the logic including transaction cleanup in ImageStorageUtil and store only object keys (requests.attachment_keys) instead of URLs or per-feature storage services.
 - When showing the form catalog, render each unique type and name pair as its own card with debounced text search and no category filter and flag missing workflows in red instead of grouping several entries in one card.
 - When showing missing workflows on form cards, use a red circled info icon instead of a dot and keep the settings button at the far right when available.
 - When labeling form card icons, use frontend/src/components/ui/tooltip.tsx for info, settings, edit and delete instead of custom hints or browser titles.
 - When creating or updating a fixed form limit, require value, unit and period together instead of accepting partial limits. Keep description and legal basis optional.
 - When measuring form policy days, use DAY based on scheduled shift hours excluding breaks instead of separate calendar and working day units.
+- When showing amounts in the request limit notice, round days up to whole days (2.5 becomes 3) and compare the exact values in the backend instead of showing decimal days.
 - When entering form policy limits, use direct decimal input instead of min/max controls with small step increments.
 - When saving form edits, update the detail cache from the PUT response and refresh the catalog instead of refetching the open form.
 - When evaluating workflow durations, use elapsed time from startAt to endAt and 24 hours per day instead of counting shift hours.
@@ -84,7 +107,7 @@ There are currently no build, test, or local startup commands. When adding tooli
 
 - When adapting a page to a reference, keep the shared SiteHeader instead of replacing it or changing it without an explicit request.
 
-- When showing attendance, use one punch button and show two slots for office or business trips and four for field work instead of displaying four slots for everyone.
+- When showing attendance, use one punch button and show two slots for office or business trips and four for field work, plus two for approved overtime, instead of displaying four slots for everyone.
 - When storing attendance, link each actual punch to a planned work_schedules slot instead of keeping seq or request_id on attendance_events.
 - When reading a personal attendance day, create a missing schedule only for today in Vietnam instead of requiring a separate initialization endpoint.
 - When indexing work_schedules, keep the active-slot uniqueness constraint instead of adding a separate (work_day_id, scheduled_time) index.
@@ -144,7 +167,7 @@ The repository has no test framework, test naming convention, or coverage thresh
 
 ## Commits and Pull Requests
 
-The Git history contains only `first commit`. For future commits, use a short, descriptive subject such as `Document local setup`. In pull requests, summarize what changed and why, describe how you verified it, and link a related issue when one exists. Include screenshots when the change affects a user-facing screen. Using .agents/skills/clean-commit/SKILL.md for commit.
+The Git history contains only `first commit`. For future commits, use a short, descriptive subject such as `Document local setup`. In pull requests, summarize what changed and why, describe how you verified it, and link a related issue when one exists. Include screenshots when the change affects a user-facing screen. Using .claude/skills/clean-commit/SKILL.md for commit.
 
 ## Personal Skill and Corrections
 
