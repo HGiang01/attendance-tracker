@@ -1,5 +1,6 @@
 package me.giangnguyen.attendancetracker.user.dto;
 
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
@@ -18,6 +19,8 @@ public record GetMeResponse(
         String projectName,
         UUID shiftId,
         String shiftName,
+        LocalTime shiftStartTime,
+        LocalTime shiftEndTime,
         String defaultWorkMode,
         String role,
         Boolean isAttendanceRequired,

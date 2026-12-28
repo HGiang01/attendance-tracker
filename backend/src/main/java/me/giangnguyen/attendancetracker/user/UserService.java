@@ -237,6 +237,8 @@ public class UserService {
                 project.getName(),
                 shift.getId(),
                 shift.getName(),
+                shift.getStartTime(),
+                shift.getEndTime(),
                 user.getDefaultWorkMode(),
                 user.getRole(),
                 user.getIsAttendanceRequired(),
