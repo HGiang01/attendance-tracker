@@ -9,10 +9,10 @@ import {
   approvedStyle,
   currentLevel,
   requestCode,
+  requestPeriod,
   waitingStyle,
 } from "../request-display"
 import { useRequestDecision } from "../use-request-decision"
-import { vietnamTime } from "../vietnam-time"
 import { DecisionButton } from "./decision-button"
 import { RequestAttachments } from "./request-attachments"
 
@@ -43,7 +43,7 @@ export function ApprovalDetail({
   const rows = [
     [t("type"), t(formTypeKey(item.type))],
     [submission("type"), item.category],
-    [t("period"), `${vietnamTime(item.startAt)} – ${vietnamTime(item.endAt)}`],
+    [t("period"), requestPeriod(item.startAt, item.endAt)],
     [submission("project"), item.project],
     [t("location"), item.location],
     [submission("reason"), item.reason],

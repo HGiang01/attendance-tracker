@@ -89,7 +89,8 @@ public interface RequestRepository extends JpaRepository<Request, UUID> {
             SELECT EXISTS (SELECT FROM requests r JOIN form f ON f.id = r.form_id
                 WHERE r.user_id = :userId AND r.status IN ('PENDING','APPROVED')
                 AND CAST(r.start_at AT TIME ZONE 'Asia/Ho_Chi_Minh' AS date) <= :endDate
-                AND CAST(r.end_at AT TIME ZONE 'Asia/Ho_Chi_Minh' AS date) >= :startDate
+                -- Whole-day requests end at midnight after their last day.
+                AND CAST((r.end_at - INTERVAL '1 microsecond') AT TIME ZONE 'Asia/Ho_Chi_Minh' AS date) >= :startDate
                 AND ((:type = 'LATE_EARLY' AND f.type = 'LATE_EARLY')
                   OR (:type NOT IN ('OVERTIME','LATE_EARLY') AND f.type IN ('LEAVE','FIELD','BUSINESS_TRIP'))
                   OR (:type IN ('OVERTIME','BUSINESS_TRIP') AND f.type IN ('OVERTIME','BUSINESS_TRIP'))))

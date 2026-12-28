@@ -1,3 +1,4 @@
+import { addDays, format, parseISO } from "date-fns"
 import { useRef, useState, type FormEvent } from "react"
 import { useTranslation } from "react-i18next"
 import { useNavigate } from "react-router"
@@ -79,38 +80,29 @@ export function RequestForm({
 
   function changePeriod(next: RequestPeriod) {
     if (next.startDate && next.startDate !== period.startDate) {
-      const shift = assignment && shifts.find((s) => s.id === shiftId)
-      const opens = shift ? shift.startTime.slice(0, 5) : shiftStart
-      const closes = shift ? shift.endTime.slice(0, 5) : shiftEnd
       // Overtime starts after the shift. A full shift would turn late or early into a day off.
       const partial = type === "OVERTIME" || type === "LATE_EARLY"
       next = {
         startDate: next.startDate,
         endDate: next.endDate > next.startDate ? next.endDate : next.startDate,
-        startTime: next.startTime || (type === "OVERTIME" ? closes : opens),
-        endTime: next.endTime || (partial ? "" : closes),
+        startTime:
+          next.startTime || (type === "OVERTIME" ? shiftEnd : shiftStart),
+        endTime: next.endTime || (partial ? "" : shiftEnd),
       }
     }
     setPeriod(next)
   }
 
-  function changeShift(id: string) {
-    setShiftId(id)
-    const shift = shifts.find((s) => s.id === id)
-    if (shift && period.startDate)
-      setPeriod({
-        ...period,
-        startTime: shift.startTime.slice(0, 5),
-        endTime: shift.endTime.slice(0, 5),
-      })
-  }
-
-  const endDate = multiDay ? period.endDate : period.startDate
+  // Whole-day requests run from midnight to midnight after the last day.
+  const startTime = multiDay ? "00:00" : period.startTime
+  const endTime = multiDay ? "00:00" : period.endTime
+  const endDate = !multiDay
+    ? period.startDate
+    : period.endDate &&
+      format(addDays(parseISO(period.endDate), 1), "yyyy-MM-dd")
   const start =
-    period.startDate && period.startTime
-      ? period.startDate + "T" + period.startTime
-      : ""
-  const end = endDate && period.endTime ? endDate + "T" + period.endTime : ""
+    period.startDate && startTime ? period.startDate + "T" + startTime : ""
+  const end = endDate && endTime ? endDate + "T" + endTime : ""
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -276,7 +268,7 @@ export function RequestForm({
                   name="shift"
                   value={shiftId}
                   required
-                  onChange={(event) => changeShift(event.target.value)}
+                  onChange={(event) => setShiftId(event.target.value)}
                 >
                   <NativeSelectOption value="">
                     {t("chooseOption")}
@@ -323,10 +315,15 @@ export function RequestForm({
             {preview && (
               <Field className="min-w-0 border bg-muted/50 p-3">
                 <p>
-                  {t("summary", {
-                    hours: preview.hours,
-                    level: preview.approvalLevel,
-                  })}
+                  {multiDay
+                    ? t("summaryDays", {
+                        days: preview.hours / 24,
+                        level: preview.approvalLevel,
+                      })
+                    : t("summary", {
+                        hours: preview.hours,
+                        level: preview.approvalLevel,
+                      })}
                 </p>
                 {preview.approvers.length ? (
                   <>

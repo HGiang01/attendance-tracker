@@ -53,7 +53,13 @@ function vietnamClock(value: string) {
 
 export function requestPeriod(startAt: string, endAt: string) {
   const start = vietnamDate(startAt)
-  const end = vietnamDate(endAt)
+  // Whole-day requests end at midnight after their last day.
+  const wholeDays =
+    vietnamClock(startAt) === "00:00" && vietnamClock(endAt) === "00:00"
+  const end = vietnamDate(
+    wholeDays ? new Date(Date.parse(endAt) - 1).toISOString() : endAt
+  )
+  if (wholeDays && start === end) return start
   return start === end
     ? `${start} • ${vietnamClock(startAt)}–${vietnamClock(endAt)}`
     : `${start} – ${end}`

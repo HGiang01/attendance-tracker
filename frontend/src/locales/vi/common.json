@@ -111,6 +111,7 @@
     "preview": "Tìm người duyệt",
     "approver": "Chọn một người duyệt",
     "summary": "{{hours}} giờ · Người duyệt cấp {{level}}",
+    "summaryDays": "{{days}} ngày · Người duyệt cấp {{level}}",
     "none": "Không có người duyệt đủ điều kiện.",
     "send": "Gửi yêu cầu xét duyệt",
     "success": "Đã gửi đơn.",

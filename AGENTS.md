@@ -11,7 +11,7 @@
 - When linking requests in the site menu, show one Đơn từ item to /requests and create new requests from the button in that list instead of adding a second menu item.
 - When showing pending approval cards, keep only the requester, form, period and place with three equal buttons and open /manager/requests/:id for the reason, approvers and attachments instead of expanding details inside the card.
 - When loading projects and shifts for a request, call /projects/options only for forms that need a project instead of reusing /auth/signup-options.
-- When choosing request times, use 24-hour selects and prefill from the shift once a date is picked instead of native time inputs. Leave the end time of overtime and late or early requests empty.
+- When choosing request times, use 24-hour selects and prefill from the shift once a date is picked instead of native time inputs. LEAVE, FIELD and BUSINESS_TRIP show dates only. Leave the end time of overtime and late or early requests empty.
 - When showing stored request images, render the signed URL of the object key as an image and keep a download link only for PDF files.
 - When a request decision navigates to a list, invalidate approvals without refetching instead of loading them twice.
 - When asking for confirmation, use frontend/src/components/ui/alert-dialog.tsx (ConfirmDialog in components/shared) instead of window.confirm or alert.
@@ -39,6 +39,7 @@
 - When showing amounts in the request limit notice, round days up to whole days (2.5 becomes 3) and compare the exact values in the backend instead of showing decimal days.
 - When entering form policy limits, use direct decimal input instead of min/max controls with small step increments.
 - When saving form edits, update the detail cache from the PUT response and refresh the catalog instead of refetching the open form.
+- When handling LEAVE, FIELD and BUSINESS_TRIP requests, count calendar days from the first to the last date (1 to 3 is 3 days) and store them from midnight to midnight after the last day through RequestDuration instead of using the time of day.
 - When evaluating workflow durations, use elapsed time from startAt to endAt and 24 hours per day instead of counting shift hours.
 - When editing workflow durations, offer minutes, hours and days without a conversion note below the selector and persist decimal hours instead of storing a separate unit.
 - When suggesting a new workflow name, prefix the form name with "Quy trình " instead of using the form name alone. Preserve saved workflow names.

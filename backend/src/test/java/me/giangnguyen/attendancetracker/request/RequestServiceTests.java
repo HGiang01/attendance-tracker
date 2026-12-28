@@ -29,6 +29,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.Optional;
 import java.util.UUID;
@@ -36,6 +37,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -108,7 +110,7 @@ class RequestServiceTests {
     @ParameterizedTest
     @CsvSource({
             // type, start, end, has project, has shift
-            "LEAVE, 2040-02-01T17:00:00+07:00, 2040-02-01T08:00:00+07:00, false, false",
+            "LEAVE, 2040-02-02T08:00:00+07:00, 2040-02-01T17:00:00+07:00, false, false",
             "LATE_EARLY, 2040-02-01T08:00:00+07:00, 2040-02-02T08:00:00+07:00, false, false",
             "OVERTIME, 2040-02-01T18:00:00+07:00, 2040-02-01T18:59:00+07:00, true, false",
             "OVERTIME, 2040-02-01T18:00:00+07:00, 2040-02-01T20:00:00+07:00, false, false",
@@ -120,6 +122,37 @@ class RequestServiceTests {
                                boolean hasProject, boolean hasShift) {
         assertInvalid(type, new RequestPreviewRequest(formId, start, end,
                 hasProject ? projectId : null, hasShift ? shiftId : null));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "LEAVE, 2040-02-01T08:00:00+07:00, 2040-02-03T17:00:00+07:00, 2040-02-04, 72",
+            "LEAVE, 2040-02-01T00:00:00+07:00, 2040-02-04T00:00:00+07:00, 2040-02-04, 72",
+            "LEAVE, 2040-02-01T17:00:00+07:00, 2040-02-01T08:00:00+07:00, 2040-02-02, 24",
+            "FIELD, 2040-02-01T13:00:00+07:00, 2040-02-02T09:00:00+07:00, 2040-02-03, 48",
+            "BUSINESS_TRIP, 2040-01-31T17:00:00Z, 2040-02-03T17:00:00Z, 2040-02-04, 72"
+    })
+    void countsWholeDaysWithoutTheTimeOfDay(FormType type, OffsetDateTime start, OffsetDateTime end,
+                                            LocalDate dayAfter, BigDecimal hours) {
+        form.setType(type);
+        User approver = new User();
+        approver.setId(UUID.randomUUID());
+        when(userService.lockActiveUser(requester.getId())).thenReturn(requester);
+        when(formService.forSubmission(formId, true)).thenReturn(form);
+        when(workflowService.firstMatch(eq(formId), anyLong(), argThat(actual -> actual.compareTo(hours) == 0)))
+                .thenReturn(new WorkflowMatch(UUID.randomUUID(), 1, hours));
+        when(userService.findApproverForSubmission(approver.getId(), 1)).thenReturn(Optional.of(approver));
+        boolean isAssignment = type != FormType.LEAVE;
+
+        requestService.create(requester.getId(), new CreateRequest(formId, start, end,
+                isAssignment ? projectId : null, isAssignment ? shiftId : null, null, approver.getId()), null);
+
+        ArgumentCaptor<Request> saved = ArgumentCaptor.forClass(Request.class);
+        verify(requestRepository).save(saved.capture());
+        assertEquals(OffsetDateTime.parse("2040-02-01T00:00:00+07:00"), saved.getValue().getStartAt());
+        assertEquals(dayAfter.atStartOfDay(RequestDuration.VIETNAM).toOffsetDateTime(), saved.getValue().getEndAt());
+        verify(requestRepository).hasScheduleConflict(requester.getId(), type.name(),
+                LocalDate.of(2040, 2, 1), dayAfter.minusDays(1));
     }
 
     @Test

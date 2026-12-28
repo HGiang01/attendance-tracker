@@ -98,9 +98,15 @@ export function RequestPeriodFields({
       ) : (
         <div className="col-span-2">{dateField("startDate", t("date"))}</div>
       )}
-      {timeField("startTime", t("fromTime"))}
-      {timeField("endTime", t("toTime"))}
-      <p className="col-span-2 text-xs text-muted-foreground">{t("time")}</p>
+      {!multiDay && (
+        <>
+          {timeField("startTime", t("fromTime"))}
+          {timeField("endTime", t("toTime"))}
+          <p className="col-span-2 text-xs text-muted-foreground">
+            {t("time")}
+          </p>
+        </>
+      )}
     </div>
   )
 }

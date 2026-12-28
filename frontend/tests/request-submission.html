@@ -46,7 +46,7 @@
       exceeded:true,used:3,requested:1,periodStart:"2040-02-01"
     })
     }
-    if(config.url==="/requests/preview")return respond({hours:8,approvalLevel:2,
+    if(config.url==="/requests/preview")return respond({hours:withFile?72:8,approvalLevel:2,
       approvers:[{id:"first",name:"A"},{id:"chosen",name:"B"}]})
     if(config.url==="/requests"){
       checks.multipart=config.data instanceof FormData && config.data.get("request")?.type==="application/json"
@@ -54,7 +54,9 @@
       checks.selected = draft.approverId==="chosen"
       checks.attachment = withFile ? config.data.get("file").name === "proof.pdf" : !config.data.has("file")
       checks.formId = draft.formId === (withFile ? "annual" : "adjustment")
-      checks.dates = draft.startAt==="2040-02-01T08:00:00+07:00" && draft.endAt==="2040-02-01T17:00:00+07:00"
+      checks.dates = withFile
+        ? draft.startAt==="2040-02-01T00:00:00+07:00" && draft.endAt==="2040-02-04T00:00:00+07:00"
+        : draft.startAt==="2040-02-01T08:00:00+07:00" && draft.endAt==="2040-02-01T17:00:00+07:00"
       return respond("new")
     }
     throw Error(config.url)
@@ -78,23 +80,28 @@
     await input("select","annual")
     checks.noProjectLoad=optionLoads===0
     await input("#startDate","2040-02-01")
-    checks.defaults=times()==="08:15,17:15" && get("#endDate").value==="2040-02-01"
+    checks.leaveDates=!get("#startTime") && get("#endDate").value==="2040-02-01"
+    await input("select","adjustment")
+    await input("#startDate","2040-02-01")
+    checks.defaults=times()==="08:15,17:15"
     await input("select","overtime")
     await input("#startDate","2040-02-01")
     checks.overtime=times()==="17:15,:" && optionLoads===1
     await input("select","trip")
     await input("#startDate","2040-02-01")
     await input("#shift","s")
-    checks.shiftTimes=times()==="07:00,16:00"
+    checks.tripDates=!get("#startTime")
     if(location.search==="?shot") await new Promise(()=>{})
     await input("select",withFile ? "annual" : "adjustment")
     await input("#startDate","2040-02-01")
-    if(withFile) await input("#endDate","2040-02-01")
-    await input("#startTime","08")
-    await input("#startTime-minute","00")
-    await input("#endTime","17")
-    await input("#endTime-minute","00")
-    checks.hours24=get("#startTime").options.length===25
+    if(withFile) await input("#endDate","2040-02-03")
+    else {
+      await input("#startTime","08")
+      await input("#startTime-minute","00")
+      await input("#endTime","17")
+      await input("#endTime-minute","00")
+      checks.hours24=get("#startTime").options.length===25
+    }
     checks.optional=!get("#request-file").required
     checks.fits=document.documentElement.scrollWidth<=innerWidth
     if(withFile){
@@ -113,6 +120,7 @@
     if(window.stopAtNotice) await new Promise(()=>{})
     get("form").requestSubmit()
     await wait()
+    checks.summary=document.body.textContent.includes(withFile ? "3 ngày · Người duyệt" : "8 giờ · Người duyệt")
     checks.required=!get("form").checkValidity() && !get("[name=approver]").multiple
     await input("[name=approver]","chosen")
     get("form").requestSubmit()

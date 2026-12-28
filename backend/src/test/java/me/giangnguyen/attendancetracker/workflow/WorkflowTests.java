@@ -104,17 +104,17 @@ class WorkflowTests extends RequestTestUsers {
     }
 
     @Test
-    void dayLimitUsesShiftHoursAndExcludesLunch(@Autowired RequestLimitService limits) {
+    void dayLimitCountsWholeLeaveDaysWhateverTheTime(@Autowired RequestLimitService limits) {
         jdbc.update("""
                 insert into form_policy(form_id, limit_value, limit_unit, limit_period)
-                values (?, 0.5, 'DAY', 'PER_EVENT')
+                values (?, 1, 'DAY', 'PER_EVENT')
                 """, leave);
         var start = draft().startAt();
-        var halfDay = new RequestLimitQuery(leave, start, start.plusHours(5), null, null);
-        assertFalse(limits.getLimit(employee, halfDay).exceeded());
-        var warning = limits.getLimit(employee, new RequestLimitQuery(leave, start, start.plusHours(6), null, null));
+        var oneDay = new RequestLimitQuery(leave, start, start.plusHours(5), null, null);
+        assertFalse(limits.getLimit(employee, oneDay).exceeded());
+        var warning = limits.getLimit(employee, new RequestLimitQuery(leave, start, start.plusDays(1).minusHours(3), null, null));
         assertTrue(warning.exceeded());
-        assertEquals(0, new BigDecimal("0.625").compareTo(warning.requested()));
+        assertEquals(0, BigDecimal.TWO.compareTo(warning.requested()));
     }
 
     @Test
@@ -229,27 +229,26 @@ class WorkflowTests extends RequestTestUsers {
     }
 
     @Test
-    void comparesOneDayAsTwentyFourElapsedHours() {
-        publish(new WorkflowRule("DURATION", ">=", BigDecimal.valueOf(24), 2),
+    void comparesLeaveDaysAsTwentyFourHoursEach() {
+        publish(new WorkflowRule("DURATION", ">=", BigDecimal.valueOf(72), 2),
                 new WorkflowRule("LEVEL", null, null, 1));
-        var start = draft().startAt();
-        var shorter = new RequestPreviewRequest(leave, start, start.plusDays(1).minusMinutes(1), null, null);
-        var fullDay = new RequestPreviewRequest(leave, start, start.plusDays(1), null, null);
-        assertEquals(1, requestService.preview(employee, shorter).approvalLevel());
-        var preview = requestService.preview(employee, fullDay);
-        assertEquals(0, BigDecimal.valueOf(24).compareTo(preview.hours()));
+        var twoDays = new RequestPreviewRequest(leave, draft().startAt(), draft().endAt().plusDays(1), null, null);
+        var threeDays = new RequestPreviewRequest(leave, draft().startAt(), draft().endAt().plusDays(2), null, null);
+        assertEquals(1, requestService.preview(employee, twoDays).approvalLevel());
+        var preview = requestService.preview(employee, threeDays);
+        assertEquals(0, BigDecimal.valueOf(72).compareTo(preview.hours()));
         assertEquals(2, preview.approvalLevel());
-        assertNotNull(requestService.create(employee, createRequest(fullDay, director), null));
+        assertNotNull(requestService.create(employee, createRequest(threeDays, director), null));
     }
 
     @Test
     void firstMatchUsesElapsedHoursAndAssignsOneChosenApprover() {
-        publish(new WorkflowRule("DURATION", ">", BigDecimal.valueOf(9), 1),
-                new WorkflowRule("DURATION", ">=", BigDecimal.valueOf(9), 2),
+        publish(new WorkflowRule("DURATION", ">", BigDecimal.valueOf(24), 1),
+                new WorkflowRule("DURATION", ">=", BigDecimal.valueOf(24), 2),
                 new WorkflowRule("COUNT", "=", BigDecimal.ONE, 1),
                 new WorkflowRule("LEVEL", null, null, 1));
         var preview = requestService.preview(employee, draft());
-        assertEquals(0, BigDecimal.valueOf(9).compareTo(preview.hours()));
+        assertEquals(0, BigDecimal.valueOf(24).compareTo(preview.hours()));
         assertEquals(2, preview.approvalLevel());
         assertTrue(preview.approvers().stream().anyMatch(a -> a.id().equals(director)));
         UUID request = requestService.create(employee, createRequest(draft(), director), null);
@@ -295,7 +294,7 @@ class WorkflowTests extends RequestTestUsers {
 
     @Test
     void unmatchedRulesBlockSubmission() {
-        publish(new WorkflowRule("DURATION", ">", BigDecimal.TEN, 2));
+        publish(new WorkflowRule("DURATION", ">", BigDecimal.valueOf(24), 2));
         assertThrows(NoMatchingWorkflowRuleException.class, () -> requestService.create(employee, createRequest(draft(), manager), null));
     }
 

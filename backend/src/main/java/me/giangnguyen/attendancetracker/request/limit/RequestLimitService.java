@@ -50,12 +50,15 @@ public class RequestLimitService {
         var info = new RequestLimitResponse(policy, null, null, null, false);
         if (policy == null || policy.limitValue() == null || policy.limitUnit() == null
                 || policy.limitPeriod() == null || policy.limitPeriod() == LimitPeriod.BY_AGREEMENT
-                || query.startAt() == null || query.endAt() == null || !query.endAt().isAfter(query.startAt())) {
+                || query.startAt() == null || query.endAt() == null) {
             return info;
         }
 
-        var start = local(query.startAt());
-        var end = local(query.endAt());
+        var start = local(RequestDuration.periodStart(form.getType(), query.startAt()));
+        var end = local(RequestDuration.periodEnd(form.getType(), query.endAt()));
+        if (!end.isAfter(start)) {
+            return info;
+        }
         var period = policy.limitPeriod();
         var first = periodStart(start.toLocalDate(), period);
         if (policy.limitUnit() == LimitUnit.COUNT) {

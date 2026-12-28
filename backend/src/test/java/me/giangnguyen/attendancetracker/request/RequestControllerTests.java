@@ -244,6 +244,27 @@ class RequestControllerTests extends RequestTestUsers {
         createRequest(requestPart(early), file);
     }
 
+    @Test
+    void approvesWholeDaysOfLeaveAndLeavesTheNextDayFree() throws Exception {
+        jdbc.update("UPDATE form SET type = 'LEAVE' WHERE id = ?", formId);
+        jdbc.update("UPDATE shifts SET working_days = '{1,2,3,4,5,6,7}' WHERE id = (SELECT default_shift_id FROM users WHERE id = ?)", employee);
+        entityManager.clear();
+        var file = new MockMultipartFile("file", new byte[0]);
+        // The time of day must not matter, even on the last day.
+        String request = createRequest(requestPart(payload.replace("2040-02-01T17:00:00", "2040-02-03T09:00:00")), file);
+        mvc.perform(multipart(URL).file(requestPart(payload.replace("2040-02-01", "2040-02-03"))).file(file)
+                        .header("Authorization", employeeToken))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.errorCode").value("REQUEST_SCHEDULE_CONFLICT"));
+        createRequest(requestPart(payload.replace("2040-02-01", "2040-02-04")), file);
+
+        mvc.perform(patch(URL + "/" + request + "/approve").header("Authorization", managerToken))
+                .andExpect(status().isOk());
+        entityManager.flush();
+        assertEquals(List.of("2040-02-01 LEAVE 480", "2040-02-02 LEAVE 480", "2040-02-03 LEAVE 480"), jdbc.queryForList("""
+                SELECT work_date || ' ' || status || ' ' || worked_minutes FROM work_days WHERE user_id = ? ORDER BY work_date
+                """, String.class, employee));
+    }
+
     private MockMultipartFile requestPart(String details) {
         return new MockMultipartFile("request", "request.json", "application/json", details.getBytes(StandardCharsets.UTF_8));
     }

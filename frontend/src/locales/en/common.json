@@ -111,6 +111,7 @@
     "preview": "Find approvers",
     "approver": "Select one approver",
     "summary": "{{hours}} hours · Level {{level}} approver",
+    "summaryDays": "{{days}} day(s) · Level {{level}} approver",
     "none": "No eligible approver available.",
     "send": "Submit request",
     "success": "Request submitted.",

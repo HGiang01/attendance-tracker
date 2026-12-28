@@ -102,8 +102,11 @@ public class RequestService {
     }
 
     @Transactional(readOnly = true)
-    public RequestPreviewResponse preview(UUID userId, RequestPreviewRequest details) {
-        Form form = formService.forSubmission(details.formId(), false);
+    public RequestPreviewResponse preview(UUID userId, RequestPreviewRequest input) {
+        Form form = formService.forSubmission(input.formId(), false);
+        RequestPreviewRequest details = new RequestPreviewRequest(input.formId(),
+                RequestDuration.periodStart(form.getType(), input.startAt()),
+                RequestDuration.periodEnd(form.getType(), input.endAt()), input.projectId(), input.shiftId());
         User requester = userService.getActiveUser(userId);
 
         validateRequest(requester, form.getType(), details);
@@ -120,8 +123,9 @@ public class RequestService {
         // Lock the employee and form so the monthly count and workflow cannot change while saving.
         User requester = userService.lockActiveUser(userId);
         Form form = formService.forSubmission(input.formId(), true);
-        RequestPreviewRequest details = new RequestPreviewRequest(input.formId(), input.startAt(), input.endAt(),
-                input.projectId(), input.shiftId());
+        RequestPreviewRequest details = new RequestPreviewRequest(input.formId(),
+                RequestDuration.periodStart(form.getType(), input.startAt()),
+                RequestDuration.periodEnd(form.getType(), input.endAt()), input.projectId(), input.shiftId());
 
         validateRequest(requester, form.getType(), details);
         WorkflowMatch workflowMatch = findMatchingWorkflow(userId, details);
@@ -132,8 +136,8 @@ public class RequestService {
         Request request = new Request();
         request.setUser(requester);
         request.setForm(form);
-        request.setStartAt(input.startAt());
-        request.setEndAt(input.endAt());
+        request.setStartAt(details.startAt());
+        request.setEndAt(details.endAt());
         request.setReason(input.reason());
         request.setAttachmentKeys(file == null || file.isEmpty()
                 ? List.of()
@@ -230,17 +234,18 @@ public class RequestService {
             throw new AccessDeniedException("Level 2 does not require approval");
         }
 
-        boolean isLeave = type == FormType.LEAVE;
+        boolean usesWholeDays = RequestDuration.usesWholeDays(type);
         boolean isOvertime = type == FormType.OVERTIME;
         boolean isAssignment = type == FormType.FIELD || type == FormType.BUSINESS_TRIP;
         LocalDate startDate = details.startAt().atZoneSameInstant(VIETNAM).toLocalDate();
-        LocalDate endDate = details.endAt().atZoneSameInstant(VIETNAM).toLocalDate();
+        // Whole-day requests end at midnight after their last day.
+        LocalDate endDate = (usesWholeDays ? details.endAt().minusNanos(1) : details.endAt()).atZoneSameInstant(VIETNAM).toLocalDate();
 
         // Time: only leave and assignments may span several days, and overtime lasts at least one hour.
         if (RequestDuration.elapsedHours(details).signum() <= 0) {
             throw new InvalidRequestException();
         }
-        if (!isLeave && !isAssignment && !startDate.equals(endDate)) {
+        if (!usesWholeDays && !startDate.equals(endDate)) {
             throw new InvalidRequestException();
         }
         if (isOvertime && details.endAt().isBefore(details.startAt().plusHours(1))) {
