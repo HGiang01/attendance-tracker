@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button"
 import { formTypeKey } from "@/lib/form-categories"
 import type { Approval } from "../request-categories"
 import { requestPeriod } from "../request-display"
-import { ConfirmDialog } from "./confirm-dialog"
+import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 
 export function DecisionButton({
   item,

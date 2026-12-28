@@ -18,7 +18,7 @@ import {
   waitingStyle,
   type Decision,
 } from "../request-display"
-import { ConfirmDialog } from "./confirm-dialog"
+import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { RequestAttachments } from "./request-attachments"
 
 type SentRequest = {
