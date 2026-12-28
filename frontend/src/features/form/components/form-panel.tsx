@@ -80,7 +80,7 @@ function FormDetails({ id }: { id: string }) {
   if (!data) return <p role="status">{t("catalog.loading")}</p>
   return (
     <>
-      <dl className="grid grid-cols-[auto_1fr] gap-3 text-sm wrap-anywhere [&>dt]:text-muted-foreground">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 text-sm wrap-anywhere [&>dd]:justify-self-end [&>dt]:text-muted-foreground">
         <dt>{t("catalog.type")}</dt>
         <dd>{t(`inbox.${formTypeKey(data.type)}`)}</dd>
         <dt>{t("catalog.name")}</dt>
@@ -105,7 +105,7 @@ function FormDetails({ id }: { id: string }) {
             {t("catalog.policy.empty")}
           </p>
         ) : (
-          <dl className="grid grid-cols-[auto_1fr] gap-3 text-sm wrap-anywhere [&>dt]:text-muted-foreground">
+          <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 text-sm wrap-anywhere [&>dd]:justify-self-end [&>dt]:text-muted-foreground">
             {data.policy.description && (
               <>
                 <dt>{t("catalog.policy.description")}</dt>
