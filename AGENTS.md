@@ -115,7 +115,7 @@ There are currently no build, test, or local startup commands. When adding tooli
 - When explaining blocked location access, show the device-specific browser settings path and include Privacy and security on desktop instead of using one generic path.
 
 - When opening attendance, keep OfficeAttendance unmounted until the user has an active LOCATION_PHOTO consent, then request location immediately and offer a direct retry button instead of calling geolocation, Nominatim or the camera first or waiting for shift data.
-- When storing consent, add a user_consents row per agreement and fill withdrawn_at on withdrawal instead of overwriting earlier rows. Deleting a user deletes their consents.
+- When storing consent, add a user_consents row per agreement instead of overwriting earlier rows and offer no withdrawal. Deleting a user deletes their consents.
 - When changing consent text, raise the version in both ConsentPurpose and consentVersions so users are asked again instead of editing the text alone.
 
 - When selecting or displaying office checkout, open it at the scheduled end time instead of subtracting the punch grading window.
