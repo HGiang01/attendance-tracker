@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { format } from "date-fns"
+import { Download } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -8,8 +9,10 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
+import { toast } from "@/components/ui/sonner"
 import {
   useAttendanceMonthTotals,
+  useExportAttendanceMonth,
   type AttendanceMonthTotals,
   type AttendanceFilters,
 } from "../api/use-attendance-month"
@@ -50,6 +53,7 @@ function FilteredAttendance({
     format(month, "yyyy-MM"),
     filters
   )
+  const exportMonth = useExportAttendanceMonth()
   const users = query.data?.users ?? []
   const names = new Set<string>()
   const duplicateNames = new Set<string>()
@@ -75,8 +79,20 @@ function FilteredAttendance({
               </Button>
             )}
           </div>
-          <div className="flex justify-center">
+          <div className="flex flex-wrap items-center justify-center gap-3">
             <AttendanceMonthPicker month={month} onChange={onMonthChange} />
+            <Button
+              variant="outline"
+              disabled={exportMonth.isPending}
+              onClick={() =>
+                exportMonth.mutate(format(month, "yyyy-MM"), {
+                  onError: () => toast.error(t("overview.exportError")),
+                })
+              }
+            >
+              <Download />
+              {t("overview.export")}
+            </Button>
           </div>
         </CardHeader>
         <CardContent>

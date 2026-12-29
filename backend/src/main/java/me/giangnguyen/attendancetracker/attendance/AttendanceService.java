@@ -12,6 +12,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -29,6 +30,7 @@ import me.giangnguyen.attendancetracker.attendance.day.WorkDayRepository;
 import me.giangnguyen.attendancetracker.attendance.dto.AttendanceMonthResponse;
 import me.giangnguyen.attendancetracker.attendance.dto.AttendanceMonthSummaryResponse;
 import me.giangnguyen.attendancetracker.attendance.dto.AttendanceRequest;
+import me.giangnguyen.attendancetracker.attendance.type.AttendanceMonthRow;
 import me.giangnguyen.attendancetracker.attendance.type.AttendancePlan;
 import me.giangnguyen.attendancetracker.attendance.dto.AttendanceResponse;
 import me.giangnguyen.attendancetracker.attendance.dto.AttendanceMonthTotalsResponse;
@@ -98,8 +100,7 @@ public class AttendanceService {
             int overtimeSeconds = 0;
             for (var day : days.getOrDefault(user.id(), List.of())) {
                 var slots = schedules.getOrDefault(day.getId(), List.of());
-                var overtime = recordedSeconds(day.getWorkDate(), slots);
-                int extraSeconds = day.getOtMinutes() > 0 ? day.getOtMinutes() * 60 : overtime.cardinality();
+                int extraSeconds = overtimeSeconds(day, slots);
                 if (day.getWorkedMinutes() == 0 && extraSeconds == 0) continue;
 
                 // Keep month-wide filter options independent of the selected chart rows.
@@ -118,6 +119,57 @@ public class AttendanceService {
             }
         }
         return new AttendanceMonthTotalsResponse(projects, users, totals);
+    }
+
+    /** Builds the accountant's Excel timesheet, which marks each day and leaves the totals empty. */
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('MANAGER')")
+    public byte[] exportAllUsersAttendanceByMonth(YearMonth month) {
+        var start = month.atDay(1);
+        var end = month.atEndOfMonth();
+        var daysByUser = workDayRepository.findWorkDaysForAllUsersByMonth(start, end).stream()
+                .collect(Collectors.groupingBy(day -> day.getUser().getId(),
+                        Collectors.toMap(WorkDay::getWorkDate, day -> day)));
+        var schedules = workScheduleRepository.findSchedulesForAllUsersByMonth(start, end).stream()
+                .collect(Collectors.groupingBy(slot -> slot.getWorkDay().getId()));
+
+        var rows = new ArrayList<AttendanceMonthRow>();
+        for (var user : userService.getUsersWithRequiredAttendance()) {
+            var days = daysByUser.getOrDefault(user.getId(), Map.of());
+            var marks = start.datesUntil(end.plusDays(1)).map(date -> {
+                var day = days.get(date);
+                return day == null ? "" : markWorkDay(day, schedules.getOrDefault(day.getId(), List.of()));
+            }).toList();
+            rows.add(new AttendanceMonthRow(user.getFullName(), user.getPosition().getName(), marks));
+        }
+        return AttendanceMonthWorkbook.write(month, rows);
+    }
+
+    private String markWorkDay(WorkDay day, List<WorkSchedule> slots) {
+        var plan = new AttendancePlan(day, slots);
+        var regular = regularSchedules(plan);
+        String mark = "";
+        if ("LEAVE".equals(day.getStatus())) {
+            mark = meetsRequiredMinutes(day.getWorkedMinutes()) ? "HL" : "KL";
+        } else if (!regular.isEmpty() && meetsRequiredMinutes(day.getWorkedMinutes())) {
+            mark = switch (regular.getFirst().getWorkMode()) {
+                case "BUSINESS_TRIP" -> "C";
+                case "FIELD" -> "N";
+                default -> "V";
+            };
+        }
+
+        int overtimeSeconds = overtimeSeconds(day, overtimeSchedules(plan));
+        if (overtimeSeconds == 0) return mark;
+
+        String overtime = secondsToHours(overtimeSeconds).setScale(2, RoundingMode.HALF_UP)
+                .stripTrailingZeros().toPlainString() + "H";
+        return mark.isEmpty() ? overtime : mark + "+" + overtime;
+    }
+
+    private int overtimeSeconds(WorkDay day, List<WorkSchedule> overtimeSlots) {
+        return day.getOtMinutes() > 0 ? day.getOtMinutes() * 60
+                : recordedSeconds(day.getWorkDate(), overtimeSlots).cardinality();
     }
 
     private List<LocalDate> resolveAttendanceDates(YearMonth month, List<LocalDate> dates, LocalDate from, LocalDate to) {

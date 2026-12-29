@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query"
+import { useMutation, useQuery } from "@tanstack/react-query"
 import { api } from "@/lib/axios"
 import type { DayStatus } from "./use-office-day"
 import type { Schedule, WorkMode } from "../office-status"
@@ -56,6 +56,24 @@ export function useAttendanceMonthTotals(
     placeholderData: (previous) => previous,
     retry: false,
     gcTime: 0,
+  })
+}
+
+export function useExportAttendanceMonth() {
+  return useMutation({
+    mutationFn: async (month: string) => {
+      const { data } = await api.get<Blob>(
+        `/attendance/months/${month}/export`,
+        { responseType: "blob" }
+      )
+      const url = URL.createObjectURL(data)
+      const link = document.createElement("a")
+      link.href = url
+      link.download = `DiGTranVuong_BangChamCong_${month.replace("-", "_Thang")}.xlsx`
+      link.click()
+      // Some browsers start reading the file after the click returns.
+      setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    },
   })
 }
 

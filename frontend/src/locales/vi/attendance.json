@@ -8,6 +8,8 @@
   "cameraError": "Không mở được camera. Hãy kiểm tra quyền camera và kết nối HTTPS.",
   "overview": {
     "filters": "Bộ lọc",
+    "export": "Xuất Excel",
+    "exportError": "Không xuất được file Excel. Vui lòng thử lại.",
     "summary": "Tổng kết",
     "dates": "Ngày làm việc",
     "fullMonth": "Cả tháng",

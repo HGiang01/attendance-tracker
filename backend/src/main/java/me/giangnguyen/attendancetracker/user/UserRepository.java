@@ -84,6 +84,14 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     List<User> findByIsActiveTrueAndRoleAndPositionLevelAndIdNotOrderByFullNameAscIdAsc(
             String role, short level, UUID excludedId);
 
+    @Query("""
+            select u from User u
+            join fetch u.position
+            where u.isActive = true and u.isAttendanceRequired = true
+            order by u.fullName, u.id
+            """)
+    List<User> findUsersWithRequiredAttendance();
+
     @Lock(LockModeType.PESSIMISTIC_READ)
     @Query("select u from User u where u.id = :id and u.isActive = true and u.role = 'MANAGER' and u.position.level = :level")
     Optional<User> findApproverForSubmission(@Param("id") UUID id, @Param("level") short level);

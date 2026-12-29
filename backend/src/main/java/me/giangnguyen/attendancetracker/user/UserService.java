@@ -176,6 +176,11 @@ public class UserService {
     }
 
     @Transactional(readOnly = true)
+    public List<User> getUsersWithRequiredAttendance() {
+        return userRepository.findUsersWithRequiredAttendance();
+    }
+
+    @Transactional(readOnly = true)
     public Optional<User> findApproverForSubmission(UUID id, int level) {
         return userRepository.findApproverForSubmission(id, (short) level);
     }

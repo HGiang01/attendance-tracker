@@ -2,15 +2,22 @@ package me.giangnguyen.attendancetracker.attendance;
 
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.io.ByteArrayInputStream;
+import java.util.ArrayList;
 import java.util.List;
 import static org.hamcrest.Matchers.equalTo;
 import java.util.UUID;
 
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -132,6 +139,61 @@ class AttendanceMonthTests {
                 result.andExpect(jsonPath("$.totals[0].workDays").value(0))
                         .andExpect(jsonPath("$.totals[0].overtimeHours").value(i == 3 ? 1.0 : 0.0));
             }
+        }
+    }
+
+    @Test
+    void exportsOneMarkPerDayForEveryEmployee() throws Exception {
+        String path = "/api/v1/attendance/months/2024-02/export";
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mvc.perform(get(path).header("Authorization", "Bearer " + tokens.generateToken(employee, "EMPLOYEE")))
+                .andExpect(status().isForbidden());
+
+        jdbc.update("update users set full_name = ? where id = ?",
+                "Export " + employee, employee);
+        jdbc.update("""
+                insert into work_days(user_id, work_date, project_id, shift_id, status, worked_minutes, ot_minutes)
+                select id, dt, default_project_id, default_shift_id, state, minutes, extra
+                from users cross join (values (date '2024-02-05', 'COMPLETED', 480, 180),
+                    (date '2024-02-06', 'COMPLETED', 480, 0), (date '2024-02-07', 'COMPLETED', 465, 0),
+                    (date '2024-02-08', 'LEAVE', 480, 0), (date '2024-02-09', 'LEAVE', 0, 0),
+                    (date '2024-02-10', 'INCOMPLETE', 240, 0), (date '2024-02-11', 'PENDING', 0, 90)
+                ) days(dt, state, minutes, extra)
+                where id = ?
+                """, employee);
+        jdbc.update("""
+                insert into work_schedules(work_day_id, work_mode, event_type, scheduled_time)
+                select d.id, m.mode, 'CHECK_IN', (d.work_date + time '08:00') at time zone 'Asia/Ho_Chi_Minh'
+                from work_days d join (values (date '2024-02-05', 'OFFICE'), (date '2024-02-06', 'BUSINESS_TRIP'),
+                    (date '2024-02-07', 'FIELD'), (date '2024-02-10', 'OFFICE')) m(dt, mode) on m.dt = d.work_date
+                where d.user_id = ?
+                """, employee);
+
+        byte[] file = mvc.perform(get(path).header("Authorization", "Bearer " + tokens.generateToken(manager, "MANAGER")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        try (var workbook = new XSSFWorkbook(new ByteArrayInputStream(file))) {
+            assertEquals(1, workbook.getNumberOfSheets());
+            var sheet = workbook.getSheetAt(0);
+            Row row = null;
+            boolean managerListed = false;
+            int signatures = 0;
+            for (var candidate : sheet) {
+                var name = candidate.getCell(2);
+                if (name != null && name.toString().equals("Export " + employee)) row = candidate;
+                if (name != null && name.toString().equals("Test")) managerListed = true;
+                var signature = candidate.getCell(3);
+                if (signature != null && signature.toString().equals("Người lập")) signatures++;
+            }
+            assertNotNull(row);
+            assertTrue(managerListed);
+            assertEquals(1, signatures);
+            var marks = new ArrayList<String>();
+            for (int day = 1; day <= 13; day++) marks.add(row.getCell(3 + day).getStringCellValue());
+            assertEquals(List.of("", "", "", "", "V+3H", "C", "N", "HL", "KL", "", "1.5H", "", ""), marks);
+            assertEquals("", row.getCell(41).toString());
+            assertEquals("Chủ Nhật", sheet.getRow(7).getCell(7).getStringCellValue());
+            assertFalse(sheet.isColumnHidden(32));
+            assertTrue(sheet.isColumnHidden(33));
         }
     }
 

@@ -8,6 +8,8 @@
   "cameraError": "Cannot open the camera. Check camera permissions and use HTTPS.",
   "overview": {
     "filters": "Filters",
+    "export": "Export Excel",
+    "exportError": "Could not export the Excel file. Please try again.",
     "summary": "Summary",
     "dates": "Work dates",
     "fullMonth": "Full month",

@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.UUID;
 
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -42,6 +43,14 @@ public class AttendanceController {
     ) {
         return ResponseEntity.ok(attendanceService.getAllUsersAttendanceByMonth(
                 month, dates, from, to, projectId, userId));
+    }
+
+    @GetMapping("/months/{month}/export")
+    public ResponseEntity<byte[]> exportAllUsersAttendanceByMonth(@PathVariable("month") YearMonth month) {
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .body(attendanceService.exportAllUsersAttendanceByMonth(month));
     }
 
     @GetMapping("/me/months/{month}")

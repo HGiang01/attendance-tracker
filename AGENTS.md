@@ -87,6 +87,7 @@ There are currently no build, test, or local startup commands. When adding tooli
 - When charting early office arrivals, show the entire interval from the actual punch to shift start instead of clipping it or splitting out a waiting period.
 - When reporting a DEDICATED checkout at shift end, return and display its zero-second duration instead of omitting the category.
 - When exposing monthly attendance for managers, use /attendance/months/{month} instead of adding a staff path segment.
+- When exporting the monthly timesheet, mark each day in the VP template (V, C, N, HL, KL and +3H), leave days without enough hours or data blank and leave the total columns empty for the accountant instead of calculating totals or coefficients.
 - When laying out manager attendance on desktop, stack filters, totals and chart as three full-width sections with evenly spaced filter and summary columns.
 - When filtering manager attendance, omit people with zero regular and overtime hours instead of filtering by credited workdays.
 - When naming monthly attendance DTOs, use the AttendanceMonth prefix and describe the result instead of using a staff prefix.
