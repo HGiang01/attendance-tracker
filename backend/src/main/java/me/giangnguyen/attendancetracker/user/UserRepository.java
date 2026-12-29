@@ -73,6 +73,11 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<User> findForUpdateById(@Param("userId") UUID userId);
 
+    // Updates one column, so a profile edit saved at the same time is not overwritten.
+    @Modifying
+    @Query("update User u set u.passwordHash = :passwordHash where u.id = :id")
+    void updatePasswordHash(@Param("id") UUID id, @Param("passwordHash") String passwordHash);
+
     // Flush activation before deleting pending duplicates so the approved row survives.
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @NativeQuery("""

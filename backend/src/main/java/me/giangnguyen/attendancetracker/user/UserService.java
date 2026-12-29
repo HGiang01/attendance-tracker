@@ -221,6 +221,11 @@ public class UserService {
         return toProfileResponse(user);
     }
 
+    @Transactional
+    public void updatePassword(UUID userId, String passwordHash) {
+        userRepository.updatePasswordHash(userId, passwordHash);
+    }
+
     private GetMeResponse toProfileResponse(User user) {
         Position position = user.getPosition();
         User manager = user.getManager();

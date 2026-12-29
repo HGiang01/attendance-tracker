@@ -20,6 +20,7 @@
   "loggingOut": "Signing out…",
   "logoutFailed": "Could not sign out. Please try again.",
   "profile": {
+    "changePassword": "Change password",
     "level": "User level",
     "personal": "Personal information",
     "daily": "Daily schedule",

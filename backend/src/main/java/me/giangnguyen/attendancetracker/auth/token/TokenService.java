@@ -93,6 +93,11 @@ public class TokenService {
         }
     }
 
+    @Transactional
+    public void revokeUserRefreshTokens(UUID userId) {
+        refreshTokenRepository.revokeByUserId(userId);
+    }
+
     // SHA-256 lets us look up an opaque token without a signing key.
     public String hashRefreshToken(String token) {
         try {

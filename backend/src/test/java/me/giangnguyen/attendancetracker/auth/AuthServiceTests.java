@@ -21,6 +21,8 @@ import me.giangnguyen.attendancetracker.user.PositionRepository;
 import me.giangnguyen.attendancetracker.project.Project;
 import me.giangnguyen.attendancetracker.project.shift.Shift;
 import me.giangnguyen.attendancetracker.project.shift.ShiftRepository;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import java.time.OffsetDateTime;
@@ -38,7 +40,8 @@ class AuthServiceTests {
     private final PositionRepository positions = mock(PositionRepository.class);
     private final UserService userService = new UserService(users, shiftRepository, positions);
     private final ConsentService consentService = mock(ConsentService.class);
-    private final AuthService service = new AuthService(userService, mock(ProjectService.class), tokens, consentService);
+    private final AuthService service = new AuthService(userService, mock(ProjectService.class), tokens, consentService,
+            mock(StringRedisTemplate.class), mock(JavaMailSender.class));
     private final SignupRequest signup = new SignupRequest("An", "secret", "012345678901", "An@example.com", "0912345678",
             UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), SignupRequest.WorkMode.OFFICE, 1);
 

@@ -12,7 +12,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import me.giangnguyen.attendancetracker.auth.dto.ForgotPasswordRequest;
 import me.giangnguyen.attendancetracker.auth.dto.LoginRequest;
+import me.giangnguyen.attendancetracker.auth.dto.ResetPasswordRequest;
+import jakarta.servlet.http.HttpServletRequest;
 import me.giangnguyen.attendancetracker.auth.dto.LoginResponse;
 import me.giangnguyen.attendancetracker.auth.dto.SignupOptionsResponse;
 import me.giangnguyen.attendancetracker.auth.dto.SignupRequest;
@@ -48,6 +51,19 @@ public class AuthController {
 
         return result.header(HttpHeaders.SET_COOKIE, tokenService.createRefreshCookie(response.refreshToken()))
                 .body(response);
+    }
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<Void> forgotPassword(
+            @Valid @RequestBody ForgotPasswordRequest request, HttpServletRequest httpRequest) {
+        authService.sendPasswordResetCode(request.email(), httpRequest.getRemoteAddr());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<Void> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        authService.resetPassword(request);
+        return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, tokenService.clearRefreshCookie()).build();
     }
 
     @PostMapping("/refresh")

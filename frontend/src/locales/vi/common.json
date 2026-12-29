@@ -20,6 +20,7 @@
   "loggingOut": "Đang đăng xuất…",
   "logoutFailed": "Không thể đăng xuất. Vui lòng thử lại.",
   "profile": {
+    "changePassword": "Đổi mật khẩu",
     "level": "Cấp người dùng",
     "personal": "Thông tin cá nhân",
     "daily": "Lịch trình ngày",

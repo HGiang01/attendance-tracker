@@ -19,6 +19,8 @@ repositories {
 }
 
 dependencies {
+    implementation 'org.springframework.boot:spring-boot-starter-data-redis'
+    implementation 'org.springframework.boot:spring-boot-starter-mail'
     implementation 'software.amazon.awssdk:s3:2.61.5'
     implementation 'org.apache.poi:poi-ooxml:5.5.1'
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'

@@ -1,5 +1,6 @@
 export { logout } from "./api/logout"
 export { AccountProfile } from "./components/account-profile"
+export { ForgotPasswordForm } from "./components/forgot-password-form"
 export { LoginForm } from "./components/login-form"
 export { SignupForm } from "./components/signup-form"
 export { useCurrentUser } from "./hooks/use-current-user"

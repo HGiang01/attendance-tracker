@@ -23,6 +23,7 @@ import { portalRedirect } from "./portal-redirect"
 import { IntroductionPage } from "@/pages/introduction-page"
 import { SignupPage } from "@/pages/signup-page"
 import { LoginPage } from "@/pages/login-page"
+import { ForgotPasswordPage } from "@/pages/forgot-password-page"
 import { HelpPage } from "@/pages/help-page"
 import { PrivacyPage } from "@/pages/privacy-page"
 import { AttendancePage } from "@/pages/attendance-page"
@@ -89,6 +90,7 @@ export function AppRouter() {
           />
           <Route path="/manager/projects/new" element={<ProjectFormPage />} />
         </Route>
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/help" element={<HelpPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
       </Routes>

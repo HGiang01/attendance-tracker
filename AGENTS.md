@@ -74,6 +74,7 @@ There are currently no build, test, or local startup commands. When adding tooli
 - When adding a temporary attendance image upload endpoint, call ImageStorageUtil directly from AttendanceController instead of adding a pass-through method to AttendanceService.
 
 - When writing controllers, keep only mapped endpoint methods and place helper methods outside the controller.
+- When adding an account flow such as password reset, keep its logic in AuthService and its endpoints in AuthController instead of creating a separate service or package.
 - When creating or clearing refresh cookies, keep the methods in TokenService instead of introducing a separate cookie helper class.
 
 - When routing after login, send users with required attendance to / regardless of role and use the day's work mode for punch behavior.

@@ -6,10 +6,12 @@ import {
   ContactRound,
   Eye,
   EyeOff,
+  KeyRound,
   UserRound,
 } from "lucide-react"
 import { useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
+import { Link } from "react-router"
 import { Button } from "@/components/ui/button"
 import type { User } from "../user-store"
 
@@ -49,20 +51,34 @@ export function AccountProfile({
   return (
     <div className="employee-content">
       <h1 className="mb-4 text-xl font-bold sm:text-2xl">{t("account")}</h1>
-      <div className="flex items-center gap-4 border bg-card p-4 sm:gap-5 sm:p-6">
+      <div className="flex flex-wrap items-center gap-4 border bg-card p-4 sm:gap-5 sm:p-6">
         <span
           aria-hidden
           className="grid size-14 shrink-0 place-items-center bg-primary text-xl font-bold text-primary-foreground sm:size-18 sm:text-2xl"
         >
           {initials}
         </span>
-        <div className="min-w-0 space-y-1">
+        <div className="min-w-0 flex-1 space-y-1">
           <h2 className="text-lg font-semibold wrap-anywhere sm:text-2xl">
             {user.fullName}
           </h2>
           <p className="text-sm wrap-anywhere text-muted-foreground sm:text-base">
             {user.positionName || "—"}
           </p>
+        </div>
+        {/* Account actions share one row. On phones they split its width evenly. */}
+        <div className="grid w-full auto-cols-fr grid-flow-col gap-2 sm:w-auto">
+          <Button
+            variant="outline"
+            className="h-10"
+            nativeButton={false}
+            render={
+              <Link to="/forgot-password" state={{ email: user.email }} />
+            }
+          >
+            <KeyRound />
+            {t("profile.changePassword")}
+          </Button>
         </div>
       </div>
       <Tabs.Root defaultValue="personal" className="mt-3">

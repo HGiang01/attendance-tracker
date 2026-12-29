@@ -73,7 +73,7 @@ function WorkMode({ onChange }: { onChange: (field: boolean) => void }) {
   )
 }
 
-function PasswordField({ confirm = false }: { confirm?: boolean }) {
+export function PasswordField({ confirm = false }: { confirm?: boolean }) {
   const { t } = useTranslation("auth", { keyPrefix: "signup" })
   const [visible, setVisible] = useState(false)
   const id = confirm ? "confirmPassword" : "password"

@@ -51,5 +51,45 @@ coordinates rounded to four decimals to Nominatim. Set `VITE_NOMINATIM_URL`
 to a hosted or self-managed reverse endpoint for multi-user deployments.
 Review the [public service policy](https://operations.osmfoundation.org/policies/nominatim/).
 
-From the repository root run `node --test frontend/tests/*.test.mjs` with Node 26
+## Password reset
+
+Users request a six-digit code by email at `/forgot-password`. The code is valid
+for 5 minutes and 5 attempts. Redis stores its hash and limits requests to one
+per minute and five per hour for each email, and 30 per hour for each IP
+address. Behind a reverse proxy all users share the proxy's address, so forward
+the client address before relying on the IP limit.
+
+Set `REDIS_PASSWORD`, `EMAIL_USERNAME` and `EMAIL_PASSWORD` in `.env`. Gmail
+needs an app password. Git ignores
+`backend/src/main/resources/application.yaml`, so add this to it:
+
+```yaml
+spring:
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      password: ${REDIS_PASSWORD}
+      connect-timeout: 500ms
+      timeout: 500ms
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: ${EMAIL_USERNAME}
+    password: ${EMAIL_PASSWORD}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
+```
+
+## Tests
+
+The Spring tests need PostgreSQL and Redis. From the repository root run `node --test frontend/tests/*.test.mjs` with Node 26
 and `backend\gradlew.bat -p backend test` for the Spring test suite.
