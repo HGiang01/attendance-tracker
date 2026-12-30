@@ -6,7 +6,7 @@ export function AdminToolPage({
   tool,
   children,
 }: {
-  tool: "users" | "settings" | "storage" | "deletion" | "audit"
+  tool: "users" | "positions" | "settings" | "storage" | "deletion" | "audit"
   children: ReactNode
 }) {
   const { t } = useTranslation("admin")

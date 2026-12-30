@@ -36,6 +36,37 @@
       "assignment": "Assignment saved."
     }
   },
+  "positions": {
+    "title": "Positions",
+    "summary": "Add, rename and delete positions",
+    "hint": "The level decides who manages whom and who approves requests, so it cannot change after creation.",
+    "levels": {
+      "0": {
+        "title": "Level 0",
+        "summary": "Employee or field worker role, depending on the work mode. Punches in"
+      },
+      "1": {
+        "title": "Level 1",
+        "summary": "Manager role. Manages level 0, punches in"
+      },
+      "2": {
+        "title": "Level 2",
+        "summary": "Manager role. Manages level 1, does not punch in"
+      }
+    },
+    "name": "Position name",
+    "newName": "New position name, {{level}}",
+    "add": "Add",
+    "empty": "No positions yet.",
+    "inUse": "Cannot be deleted while accounts have this position, including locked and pending ones.",
+    "delete": "Delete position",
+    "deleteConfirm": "Delete the position {{name}}?",
+    "done": {
+      "create": "Position added.",
+      "rename": "Position renamed.",
+      "delete": "Position deleted."
+    }
+  },
   "settings": {
     "title": "Attendance settings",
     "summary": "Office radius, punch times and allowed missing minutes",
@@ -97,6 +128,9 @@
     "USER_LOCKED": "Account locked",
     "USER_UNLOCKED": "Account unlocked",
     "USER_ASSIGNMENT_UPDATED": "Assignment changed",
+    "POSITION_CREATED": "Position created",
+    "POSITION_UPDATED": "Position renamed",
+    "POSITION_DELETED": "Position deleted",
     "REQUEST_APPROVED": "Request approved",
     "REQUEST_REJECTED": "Request rejected",
     "REQUEST_DELETED": "Request deleted",
@@ -142,7 +176,8 @@
     "requests": "Requests",
     "pendingRequests": "Pending requests",
     "approvals": "Approvals",
-    "files": "Files"
+    "files": "Files",
+    "level": "Level"
   },
   "values": {
     "ACTIVE": "Active",
@@ -186,6 +221,9 @@
     "ACCOUNT_EXISTS": "The email, citizen ID or phone number is used by another account.",
     "DATA_CONFLICT": "The data is duplicated or has just changed. Please check again.",
     "INVALID_ASSIGNMENT": "The position, manager and work mode do not match, or the manager is locked.",
+    "POSITION_NOT_FOUND": "Position was not found.",
+    "POSITION_ALREADY_EXISTS": "A position with this name already exists.",
+    "POSITION_IN_USE": "Accounts still have this position.",
     "MONTH_NOT_ENDED": "Only ended months can be deleted.",
     "MONTH_CONFIRMATION_MISMATCH": "The typed month does not match.",
     "ACCESS_DENIED": "You are not allowed to do this."

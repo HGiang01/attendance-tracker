@@ -36,6 +36,37 @@
       "assignment": "Đã lưu phân công."
     }
   },
+  "positions": {
+    "title": "Chức vụ",
+    "summary": "Thêm, đổi tên và xóa chức vụ",
+    "hint": "Cấp quyết định ai quản lý và duyệt đơn cho ai, nên không đổi được sau khi tạo.",
+    "levels": {
+      "0": {
+        "title": "Cấp 0",
+        "summary": "Vai trò Nhân viên hoặc Nhân viên ngoại nghiệp, tùy hình thức làm việc. Có chấm công"
+      },
+      "1": {
+        "title": "Cấp 1",
+        "summary": "Vai trò Quản lý. Quản lý người cấp 0, có chấm công"
+      },
+      "2": {
+        "title": "Cấp 2",
+        "summary": "Vai trò Quản lý. Quản lý người cấp 1, không cần chấm công"
+      }
+    },
+    "name": "Tên chức vụ",
+    "newName": "Tên chức vụ mới, {{level}}",
+    "add": "Thêm",
+    "empty": "Chưa có chức vụ.",
+    "inUse": "Không thể xóa khi còn tài khoản dùng chức vụ này, kể cả tài khoản bị khóa hoặc chờ duyệt.",
+    "delete": "Xóa chức vụ",
+    "deleteConfirm": "Xóa chức vụ {{name}}?",
+    "done": {
+      "create": "Đã thêm chức vụ.",
+      "rename": "Đã đổi tên chức vụ.",
+      "delete": "Đã xóa chức vụ."
+    }
+  },
   "settings": {
     "title": "Cấu hình chấm công",
     "summary": "Bán kính, giờ chấm và số phút cho phép thiếu",
@@ -97,6 +128,9 @@
     "USER_LOCKED": "Khóa tài khoản",
     "USER_UNLOCKED": "Mở khóa tài khoản",
     "USER_ASSIGNMENT_UPDATED": "Đổi phân công",
+    "POSITION_CREATED": "Thêm chức vụ",
+    "POSITION_UPDATED": "Đổi tên chức vụ",
+    "POSITION_DELETED": "Xóa chức vụ",
     "REQUEST_APPROVED": "Duyệt đơn",
     "REQUEST_REJECTED": "Từ chối đơn",
     "REQUEST_DELETED": "Xóa đơn",
@@ -142,7 +176,8 @@
     "requests": "Đơn từ",
     "pendingRequests": "Đơn còn chờ duyệt",
     "approvals": "Lượt duyệt",
-    "files": "File"
+    "files": "File",
+    "level": "Cấp"
   },
   "values": {
     "ACTIVE": "Đang hoạt động",
@@ -186,6 +221,9 @@
     "ACCOUNT_EXISTS": "Email, CCCD hoặc số điện thoại đã được dùng cho tài khoản khác.",
     "DATA_CONFLICT": "Dữ liệu trùng hoặc vừa thay đổi. Hãy kiểm tra lại.",
     "INVALID_ASSIGNMENT": "Chức vụ, quản lý và hình thức làm việc không khớp, hoặc quản lý đang bị khóa.",
+    "POSITION_NOT_FOUND": "Không tìm thấy chức vụ.",
+    "POSITION_ALREADY_EXISTS": "Đã có chức vụ trùng tên.",
+    "POSITION_IN_USE": "Chức vụ này còn tài khoản đang dùng.",
     "MONTH_NOT_ENDED": "Chỉ xóa được tháng đã kết thúc.",
     "MONTH_CONFIRMATION_MISMATCH": "Tháng nhập lại không khớp.",
     "ACCESS_DENIED": "Bạn không có quyền thực hiện."

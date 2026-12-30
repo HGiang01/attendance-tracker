@@ -22,6 +22,7 @@ import { ProjectFormPage } from "@/pages/manager/project-form-page"
 import {
   AuditLog,
   MonthDeletion,
+  PositionList,
   SettingsForm,
   StorageUsage,
   UserList,
@@ -74,6 +75,7 @@ function PortalLayout() {
 
 const adminTools = [
   ["users", UsersPanel],
+  ["positions", PositionList],
   ["settings", SettingsForm],
   ["storage", StorageUsage],
   ["deletion", MonthDeletion],

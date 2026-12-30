@@ -12,8 +12,12 @@ import me.giangnguyen.attendancetracker.attendance.dto.UpdateAttendanceSettingsR
 import me.giangnguyen.attendancetracker.audit.dto.AuditLogResponse;
 import me.giangnguyen.attendancetracker.audit.type.AuditAction;
 import me.giangnguyen.attendancetracker.common.dto.PageResponse;
+import me.giangnguyen.attendancetracker.user.dto.CreatePositionRequest;
+import me.giangnguyen.attendancetracker.user.dto.PositionResponse;
+import me.giangnguyen.attendancetracker.user.dto.UpdatePositionRequest;
 import me.giangnguyen.attendancetracker.user.type.UserStatus;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -29,6 +33,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -79,6 +84,36 @@ public class AdminController {
     @PatchMapping("/users/{userId}/reject")
     public ResponseEntity<Void> rejectSignup(@AuthenticationPrincipal UUID adminId, @PathVariable UUID userId) {
         adminService.rejectSignup(adminId, userId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/positions")
+    public ResponseEntity<List<PositionResponse>> getPositions() {
+        return ResponseEntity.ok(adminService.getPositions());
+    }
+
+    @PostMapping("/positions")
+    public ResponseEntity<Void> createPosition(
+            @AuthenticationPrincipal UUID adminId,
+            @Valid @RequestBody CreatePositionRequest request
+    ) {
+        adminService.createPosition(adminId, request);
+        return ResponseEntity.status(HttpStatus.CREATED).build();
+    }
+
+    @PutMapping("/positions/{positionId}")
+    public ResponseEntity<Void> updatePosition(
+            @AuthenticationPrincipal UUID adminId,
+            @PathVariable UUID positionId,
+            @Valid @RequestBody UpdatePositionRequest request
+    ) {
+        adminService.updatePosition(adminId, positionId, request);
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/positions/{positionId}")
+    public ResponseEntity<Void> deletePosition(@AuthenticationPrincipal UUID adminId, @PathVariable UUID positionId) {
+        adminService.deletePosition(adminId, positionId);
         return ResponseEntity.noContent().build();
     }
 

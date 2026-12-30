@@ -1,5 +1,6 @@
 export { AuditLog } from "./components/audit-log"
 export { MonthDeletion } from "./components/month-deletion"
+export { PositionList } from "./components/position-list"
 export { SettingsForm } from "./components/settings-form"
 export { StorageUsage } from "./components/storage-usage"
 export { UserList } from "./components/user-list"

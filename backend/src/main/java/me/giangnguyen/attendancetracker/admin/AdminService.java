@@ -47,6 +47,9 @@ import me.giangnguyen.attendancetracker.request.RequestService;
 import me.giangnguyen.attendancetracker.user.Position;
 import me.giangnguyen.attendancetracker.user.User;
 import me.giangnguyen.attendancetracker.user.UserService;
+import me.giangnguyen.attendancetracker.user.dto.CreatePositionRequest;
+import me.giangnguyen.attendancetracker.user.dto.PositionResponse;
+import me.giangnguyen.attendancetracker.user.dto.UpdatePositionRequest;
 import me.giangnguyen.attendancetracker.user.exception.InactiveUserException;
 import me.giangnguyen.attendancetracker.user.type.UserStatus;
 import software.amazon.awssdk.core.exception.SdkException;
@@ -183,6 +186,29 @@ public class AdminService {
     public void rejectSignup(UUID adminId, UUID userId) {
         User admin = userService.getActiveUser(adminId);
         userService.rejectPendingUser(admin, userService.getPendingUserWithoutManagerForUpdate(userId));
+    }
+
+    @Transactional(readOnly = true)
+    public List<PositionResponse> getPositions() {
+        return userService.getPositions();
+    }
+
+    @Transactional
+    @CacheEvict(cacheNames = "signupOptions", allEntries = true)
+    public void createPosition(UUID adminId, CreatePositionRequest request) {
+        userService.createPosition(userService.getActiveUser(adminId), request);
+    }
+
+    @Transactional
+    @CacheEvict(cacheNames = "signupOptions", allEntries = true)
+    public void updatePosition(UUID adminId, UUID positionId, UpdatePositionRequest request) {
+        userService.updatePosition(userService.getActiveUser(adminId), positionId, request);
+    }
+
+    @Transactional
+    @CacheEvict(cacheNames = "signupOptions", allEntries = true)
+    public void deletePosition(UUID adminId, UUID positionId) {
+        userService.deletePosition(userService.getActiveUser(adminId), positionId);
     }
 
     @Transactional

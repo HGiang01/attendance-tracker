@@ -1,4 +1,5 @@
 import {
+  BriefcaseBusiness,
   HardDrive,
   ScrollText,
   Settings,
@@ -12,6 +13,7 @@ import { Button } from "@/components/ui/button"
 
 const tools = [
   { key: "users", icon: UsersRound },
+  { key: "positions", icon: BriefcaseBusiness },
   { key: "settings", icon: Settings },
   { key: "storage", icon: HardDrive },
   { key: "deletion", icon: Trash2 },
@@ -27,13 +29,13 @@ export function AdminPortalPage() {
       <SiteHeader subtitle={t("title")} />
       <section
         aria-label={t("title")}
-        className="grid flex-1 auto-rows-fr grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-6"
+        className="grid flex-1 auto-rows-fr grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3"
       >
         {tools.map(({ key, icon: Icon }) => (
           <Button
             key={key}
             variant="outline"
-            className="h-auto min-h-36 flex-col gap-3 rounded-none bg-card p-4 whitespace-normal last:col-span-2 hover:border-primary sm:gap-4 lg:col-span-2 lg:nth-[n+4]:col-span-3 dark:bg-card"
+            className="h-auto min-h-36 flex-col gap-3 rounded-none bg-card p-4 whitespace-normal hover:border-primary sm:gap-4 dark:bg-card"
             onClick={() => navigate("/admin/" + key)}
           >
             <span className="grid size-11 shrink-0 place-items-center bg-primary text-primary-foreground sm:size-14">

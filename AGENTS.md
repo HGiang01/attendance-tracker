@@ -60,6 +60,7 @@
 - When showing attendance details on daily and monthly views, share punch labels and colors. Use orange for late arrivals, yellow for early departures, gray for lunch and reserve red for MISSED.
 - When returning monthly attendance summaries, calculate durations in the backend and return each interval once instead of duplicating it in per-category hour fields.
 - When caching, put @Cacheable directly on service methods whose data rarely changes, register the DTO in CacheConfig and put @CacheEvict on the method that commits the change, instead of adding a cache service or caching changing data. Do not cache methods that check permissions inside their body.
+- When managing positions, let admins add, rename and delete them in /admin/positions, never change the level after creation and refuse to delete a position that any account has, including locked and pending ones.
 ## Project Structure
 
 The root `README.md` identifies the attendance-tracker project. The repository is at its initial commit, with no application source, tests, or assets yet. When introducing an application, follow the conventions of the chosen framework and document where contributors can find the entry point, tests, and any static assets.

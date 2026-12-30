@@ -87,6 +87,8 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     boolean existsByManagerId(UUID managerId);
 
+    boolean existsByPositionId(UUID positionId);
+
     @Query("""
             select u.id, u.fullName, u.position.level
             from User u

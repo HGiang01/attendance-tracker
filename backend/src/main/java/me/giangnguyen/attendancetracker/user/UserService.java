@@ -25,12 +25,18 @@ import me.giangnguyen.attendancetracker.auth.exception.InvalidSignupException;
 import me.giangnguyen.attendancetracker.project.Project;
 import me.giangnguyen.attendancetracker.project.shift.Shift;
 import me.giangnguyen.attendancetracker.project.shift.ShiftRepository;
+import me.giangnguyen.attendancetracker.user.dto.CreatePositionRequest;
 import me.giangnguyen.attendancetracker.user.dto.GetMeResponse;
 import me.giangnguyen.attendancetracker.user.dto.PendingUserResponse;
+import me.giangnguyen.attendancetracker.user.dto.PositionResponse;
 import me.giangnguyen.attendancetracker.user.dto.SignupOptions;
+import me.giangnguyen.attendancetracker.user.dto.UpdatePositionRequest;
 import me.giangnguyen.attendancetracker.user.dto.UpdateProfileRequest;
 import me.giangnguyen.attendancetracker.user.exception.InactiveUserException;
 import me.giangnguyen.attendancetracker.user.exception.LockedUserException;
+import me.giangnguyen.attendancetracker.user.exception.PositionAlreadyExistsException;
+import me.giangnguyen.attendancetracker.user.exception.PositionInUseException;
+import me.giangnguyen.attendancetracker.user.exception.PositionNotFoundException;
 import me.giangnguyen.attendancetracker.user.exception.UserNotFoundException;
 import me.giangnguyen.attendancetracker.user.type.UserStatus;
 
@@ -166,6 +172,62 @@ public class UserService {
     @Transactional(readOnly = true)
     public Optional<Position> findPosition(UUID positionId) {
         return positionRepository.findById(positionId);
+    }
+
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMIN')")
+    public List<PositionResponse> getPositions() {
+        return positionRepository.findPositionsWithUserCount();
+    }
+
+    @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
+    public void createPosition(User admin, CreatePositionRequest request) {
+        String name = request.name().strip();
+        if (positionRepository.existsByNameIgnoreCase(name)) {
+            throw new PositionAlreadyExistsException();
+        }
+
+        Position position = new Position();
+        position.setName(name);
+        position.setLevel(request.level());
+        positionRepository.save(position);
+        auditService.recordChange(admin, AuditAction.POSITION_CREATED, position.getId(), name,
+                Map.of(), positionAuditValues(position));
+    }
+
+    @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
+    public void updatePosition(User admin, UUID positionId, UpdatePositionRequest request) {
+        Position position = positionRepository.findById(positionId).orElseThrow(PositionNotFoundException::new);
+        String name = request.name().strip();
+        if (positionRepository.existsByNameIgnoreCaseAndIdNot(name, positionId)) {
+            throw new PositionAlreadyExistsException();
+        }
+
+        Map<String, String> oldValues = positionAuditValues(position);
+        position.setName(name);
+        Map<String, String> newValues = positionAuditValues(position);
+        if (!newValues.equals(oldValues)) {
+            auditService.recordChange(admin, AuditAction.POSITION_UPDATED, positionId, name, oldValues, newValues);
+        }
+    }
+
+    @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
+    public void deletePosition(User admin, UUID positionId) {
+        Position position = positionRepository.findById(positionId).orElseThrow(PositionNotFoundException::new);
+        if (userRepository.existsByPositionId(positionId)) {
+            throw new PositionInUseException();
+        }
+
+        positionRepository.delete(position);
+        auditService.recordChange(admin, AuditAction.POSITION_DELETED, positionId, position.getName(),
+                positionAuditValues(position), Map.of());
+    }
+
+    private Map<String, String> positionAuditValues(Position position) {
+        return Map.of("name", position.getName(), "level", position.getLevel().toString());
     }
 
     @Transactional(readOnly = true)

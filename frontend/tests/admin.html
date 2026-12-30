@@ -15,7 +15,7 @@
   import { ThemeProvider } from "/src/app/providers/theme-provider"
   import { AdminPortalPage } from "/src/pages/admin/admin-portal-page"
   import { AdminToolPage } from "/src/pages/admin/admin-tool-page"
-  import { AuditLog, MonthDeletion, SettingsForm, StorageUsage, UserList } from "/src/features/admin"
+  import { AuditLog, MonthDeletion, PositionList, SettingsForm, StorageUsage, UserList } from "/src/features/admin"
 
   const ref = (id, name) => ({ id, name })
   const user = {
@@ -48,6 +48,12 @@
           { id: "j2", name: "Trạm Bắc", shifts: [{ id: "s2", name: "Ca sáng", startTime: "06:00:00", endTime: "14:00:00" }] },
         ],
       },
+      "get /admin/positions": [
+        { id: "p2", name: "Giám đốc", level: 2, userCount: 2 },
+        { id: "p1", name: "Trưởng nhóm", level: 1, userCount: 1 },
+        { id: "p0", name: "Kỹ sư", level: 0, userCount: 14 },
+        { id: "p3", name: "Thực tập sinh", level: 0, userCount: 0 },
+      ],
       "get /attendance/settings": { officeRadiusMeters: 20, graceWindowMinutes: 15, punchWindowMinutes: 30 },
       "get /admin/month-data/storage": {
         months: [
@@ -73,7 +79,7 @@
     return { config, status: 200, data: data ?? config.data }
   }
 
-  const tools = { users: () => h(UserList, { adminId: "me" }), settings: SettingsForm, storage: StorageUsage, deletion: MonthDeletion, audit: AuditLog }
+  const tools = { users: () => h(UserList, { adminId: "me" }), positions: PositionList, settings: SettingsForm, storage: StorageUsage, deletion: MonthDeletion, audit: AuditLog }
   const query = new URLSearchParams(location.search)
   if (query.get("lang")) await i18n.changeLanguage(query.get("lang"))
   createRoot(document.querySelector("#root")).render(
@@ -106,7 +112,7 @@
   }
   const back = async () => {
     document.querySelector('header a[href="/admin"]').click()
-    await until(() => document.querySelectorAll("main > section button").length === 5, "portal")
+    await until(() => document.querySelectorAll("main > section button").length === 6, "portal")
   }
   const open = async (index) => {
     ;(await until(() => document.querySelectorAll("main > section button")[index], "tile")).click()
@@ -127,7 +133,7 @@
       document.body.dataset.result = "shown"
     } else {
       await i18n.changeLanguage("vi")
-      await until(() => document.querySelectorAll("main > section button").length === 5, "tiles")
+      await until(() => document.querySelectorAll("main > section button").length === 6, "tiles")
       fits("portal")
 
       await open(0)
@@ -163,6 +169,23 @@
       await back()
 
       await open(1)
+      await until(() => row("Kỹ sư"), "positions")
+      fits("positions")
+      item = await expand("Kỹ sư")
+      if (!button("Xóa chức vụ", item).disabled) throw Error("used position can be deleted")
+      item = await expand("Thực tập sinh")
+      set(item.querySelector("input"), "  Học việc ")
+      await sleep()
+      button("Lưu", item).click()
+      await until(() => calls.at(-1).key === "put /admin/positions/p3" && calls.at(-1).data.name === "Học việc", "rename")
+      set(document.querySelector('[aria-labelledby="level-1"] form input'), "Kế toán trưởng")
+      await sleep()
+      button("Thêm", document.querySelector('[aria-labelledby="level-1"]')).click()
+      await until(() => calls.at(-1).key === "post /admin/positions", "create")
+      if (calls.at(-1).data.level !== 1 || calls.at(-1).data.name !== "Kế toán trưởng") throw Error("created position")
+      await back()
+
+      await open(2)
       set(await until(() => document.querySelector("#officeRadiusMeters"), "settings"), "30")
       button("Lưu").click()
       await until(() => calls.at(-1).key === "put /admin/attendance-settings", "settings not sent")
@@ -170,12 +193,12 @@
       fits("settings")
       await back()
 
-      await open(2)
+      await open(3)
       await until(() => text().includes("Không xác định") && text().includes("512 MB"), "storage")
       fits("storage")
       await back()
 
-      await open(3)
+      await open(4)
       await until(() => text().includes("Có 2 đơn còn chờ duyệt"), "month counts")
       fits("deletion")
       const name = document.querySelector("#month").selectedOptions[0].textContent
@@ -198,7 +221,7 @@
       await until(() => calls.at(-1).key.endsWith("/files/retry"), "retry")
       await back()
 
-      await open(4)
+      await open(5)
       await until(() => text().includes("Mọi đơn: cấp 1 → Số giờ > 24: cấp 2; Mọi đơn: cấp 1"), "audit rules")
       if (!text().includes("Tên: LEAVE → Nghỉ")) throw Error("names must not be translated")
       if (!text().includes("10:32 30/12/2026")) throw Error("audit time")
