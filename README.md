@@ -126,6 +126,15 @@ spring:
           writetimeout: 5000
 ```
 
+## Cache
+
+Redis keeps four lists that rarely change for up to one hour: forms, projects
+with their shifts, signup options and attendance settings. Saving a change
+through the application clears the matching list after the commit. After editing
+these tables directly in the database, wait an hour or delete the key, such as
+`forms::all`. Without Redis the application reads PostgreSQL. The Redis settings
+above are enough. `backend/build.gradle` turns the cache off for tests.
+
 ## Tests
 
 The Spring tests need PostgreSQL and Redis. From the repository root run `node --test frontend/tests/*.test.mjs` with Node 26

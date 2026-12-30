@@ -7,6 +7,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -86,6 +88,7 @@ public class UserService {
 
     @PreAuthorize("hasRole('MANAGER')")
     @Transactional
+    @CacheEvict(cacheNames = "signupOptions", allEntries = true)
     public void activateUser(UUID managerId, UUID userId) {
         User user = getPendingUserForUpdate(managerId, userId);
         activatePendingUser(user.getManager(), user);
@@ -171,6 +174,7 @@ public class UserService {
     }
 
     @Transactional(readOnly = true)
+    @Cacheable("signupOptions")
     public SignupOptions getSignupOptions() {
         return new SignupOptions(userRepository.findSignupManagers(), positionRepository.findSignupPositions());
     }
@@ -264,6 +268,7 @@ public class UserService {
     }
 
     @Transactional
+    @CacheEvict(cacheNames = "signupOptions", allEntries = true)
     public GetMeResponse updateProfile(UUID userId, UpdateProfileRequest request) {
         User user = lockActiveUser(userId);
 

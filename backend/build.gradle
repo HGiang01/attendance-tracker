@@ -19,6 +19,7 @@ repositories {
 }
 
 dependencies {
+    implementation 'org.springframework.boot:spring-boot-starter-cache'
     implementation 'org.springframework.boot:spring-boot-starter-data-redis'
     implementation 'org.springframework.boot:spring-boot-starter-mail'
     implementation 'software.amazon.awssdk:s3:2.61.5'
@@ -47,4 +48,6 @@ dependencies {
 
 tasks.named('test') {
     useJUnitPlatform()
+    // Tests roll back, so their data must not stay in Redis. CacheTests turns the cache on.
+    systemProperty 'spring.cache.type', 'none'
 }

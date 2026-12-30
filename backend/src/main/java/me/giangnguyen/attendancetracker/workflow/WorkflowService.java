@@ -18,6 +18,7 @@ import me.giangnguyen.attendancetracker.workflow.exception.WorkflowConflictExcep
 import me.giangnguyen.attendancetracker.workflow.step.ApprovalStep;
 import me.giangnguyen.attendancetracker.workflow.step.ApprovalStepRepository;
 import me.giangnguyen.attendancetracker.workflow.type.WorkflowMatch;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -48,6 +49,8 @@ public class WorkflowService {
 
     @PreAuthorize("hasRole('MANAGER')")
     @Transactional
+    // The form list shows which forms have no workflow.
+    @CacheEvict(cacheNames = "forms", allEntries = true)
     public WorkflowResponse save(UUID userId, UUID formId, UpdateWorkflowRequest update) {
         User manager = requireLevelTwo(userId);
         Form form = formService.lockForUpdate(formId);

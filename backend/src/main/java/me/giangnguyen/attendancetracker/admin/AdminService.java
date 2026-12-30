@@ -12,6 +12,7 @@ import java.util.TreeMap;
 import java.util.UUID;
 import java.util.stream.Stream;
 
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -80,6 +81,7 @@ public class AdminService {
     }
 
     @Transactional
+    @CacheEvict(cacheNames = "signupOptions", allEntries = true)
     public void updateUserAssignment(UUID adminId, UUID userId, UpdateUserAssignmentRequest request) {
         User admin = userService.getActiveUser(adminId);
         User user = userService.getUserForUpdate(userId);
@@ -132,6 +134,7 @@ public class AdminService {
     }
 
     @Transactional
+    @CacheEvict(cacheNames = "signupOptions", allEntries = true)
     public void lockUser(UUID adminId, UUID userId) {
         // Admins locking each other at the same time wait here, and the second one is then no longer active.
         // The acting admin always stays active, so the last admin can never be locked.
@@ -156,6 +159,7 @@ public class AdminService {
     }
 
     @Transactional
+    @CacheEvict(cacheNames = "signupOptions", allEntries = true)
     public void unlockUser(UUID adminId, UUID userId) {
         User admin = userService.getActiveUser(adminId);
         User user = userService.getUserForUpdate(userId);
@@ -169,6 +173,7 @@ public class AdminService {
 
     /** Only signups without a manager, such as level 2. The others are reviewed by the manager they chose. */
     @Transactional
+    @CacheEvict(cacheNames = "signupOptions", allEntries = true)
     public void approveSignup(UUID adminId, UUID userId) {
         User admin = userService.getActiveUser(adminId);
         userService.activatePendingUser(admin, userService.getPendingUserWithoutManagerForUpdate(userId));
@@ -181,6 +186,7 @@ public class AdminService {
     }
 
     @Transactional
+    @CacheEvict(cacheNames = "attendanceSettings", allEntries = true)
     public AttendanceSettingsResponse updateAttendanceSettings(UUID adminId, UpdateAttendanceSettingsRequest request) {
         return attendanceService.updateSettings(userService.getActiveUser(adminId), request);
     }

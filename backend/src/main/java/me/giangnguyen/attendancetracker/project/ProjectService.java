@@ -21,6 +21,8 @@ import me.giangnguyen.attendancetracker.project.exception.InvalidShiftSelectionE
 import me.giangnguyen.attendancetracker.project.exception.ProjectNotFoundException;
 import me.giangnguyen.attendancetracker.project.exception.ProjectHasAttendanceException;
 import me.giangnguyen.attendancetracker.user.UserService;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -46,6 +48,7 @@ public class ProjectService {
     private final AttendanceService attendanceService;
     private final AuditService auditService;
 
+    @Cacheable("projectOptions")
     public List<ProjectOption> getProjectOptions() {
         return projectRepository.findAllByOrderByNameAsc().stream()
                 .map(project -> new ProjectOption(project.getId(), project.getName(),
@@ -95,6 +98,7 @@ public class ProjectService {
 
     @PreAuthorize("hasRole('MANAGER')")
     @Transactional
+    @CacheEvict(cacheNames = "projectOptions", allEntries = true)
     public ProjectResponse create(UUID managerId, CreateProjectRequest request) {
         Project project = new Project();
         project.setCreatedBy(userService.getActiveUser(managerId));
@@ -109,6 +113,7 @@ public class ProjectService {
 
     @PreAuthorize("hasRole('MANAGER')")
     @Transactional
+    @CacheEvict(cacheNames = "projectOptions", allEntries = true)
     public ProjectResponse update(UUID managerId, UUID id, UpdateProjectRequest request) {
         Project project = projectRepository.findForUpdateById(id).orElseThrow(ProjectNotFoundException::new);
         requireCreator(project, managerId);
@@ -133,6 +138,7 @@ public class ProjectService {
 
     @PreAuthorize("hasRole('MANAGER')")
     @Transactional
+    @CacheEvict(cacheNames = "projectOptions", allEntries = true)
     public void delete(UUID managerId, UUID id) {
         Project project = projectRepository.findForUpdateById(id).orElseThrow(ProjectNotFoundException::new);
         requireCreator(project, managerId);

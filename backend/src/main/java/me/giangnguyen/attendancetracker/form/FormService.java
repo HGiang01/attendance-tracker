@@ -21,6 +21,8 @@ import me.giangnguyen.attendancetracker.form.type.LimitPeriod;
 import me.giangnguyen.attendancetracker.form.type.LimitUnit;
 import me.giangnguyen.attendancetracker.user.User;
 import me.giangnguyen.attendancetracker.user.UserService;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -43,6 +45,8 @@ public class FormService {
     private final AuditService auditService;
 
     @PreAuthorize("isAuthenticated()")
+    // Searches are too varied to be worth caching.
+    @Cacheable(cacheNames = "forms", key = "'all'", condition = "#search.isBlank()")
     public List<FormListItemResponse> list(String search) {
         return formRepository.findFormsWithWorkflowStatus(null, search.strip(), false).stream()
                 .map(form -> new FormListItemResponse(
@@ -57,6 +61,7 @@ public class FormService {
 
     @PreAuthorize("hasRole('MANAGER')")
     @Transactional
+    @CacheEvict(cacheNames = "forms", allEntries = true)
     public FormResponse create(UUID userId, CreateFormRequest request) {
         User manager = requireLevelTwo(userId);
         validateLimit(request.type(), request.policy());
@@ -79,6 +84,7 @@ public class FormService {
 
     @PreAuthorize("hasRole('MANAGER')")
     @Transactional
+    @CacheEvict(cacheNames = "forms", allEntries = true)
     public FormResponse update(UUID userId, UUID id, UpdateFormRequest request) {
         User manager = requireLevelTwo(userId);
         validateLimit(request.type(), request.policy());
@@ -117,6 +123,7 @@ public class FormService {
 
     @PreAuthorize("hasRole('MANAGER')")
     @Transactional
+    @CacheEvict(cacheNames = "forms", allEntries = true)
     public void delete(UUID userId, UUID id) {
         User manager = requireLevelTwo(userId);
         Form form = lockForUpdate(id);

@@ -19,6 +19,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -152,6 +153,8 @@ public class AttendanceService {
     }
 
     @Transactional(readOnly = true)
+    // Punches call this method directly, so they always read the database.
+    @Cacheable("attendanceSettings")
     public AttendanceSettingsResponse getSettings() {
         return toSettingsResponse(attendanceSettingsRepository.findSettings().orElseThrow());
     }
