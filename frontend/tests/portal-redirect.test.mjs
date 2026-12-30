@@ -26,9 +26,23 @@ test("account is available to all signed-in roles", () => {
   }
 })
 
+test("admins enter their own portal and nobody else can", () => {
+  for (const path of ["/", "/login", "/signup"]) {
+    assert.equal(portalRedirect(path, "ADMIN", false), "/admin")
+    assert.equal(portalRedirect(path, "ADMIN", true), "/admin")
+  }
+  for (const path of ["/admin", "/admin/users", "/ADMIN/audit"]) {
+    assert.equal(portalRedirect(path), "/login")
+    assert.equal(portalRedirect(path, "ADMIN"), null)
+    for (const role of ["EMPLOYEE", "FIELD_WORKER", "MANAGER"])
+      assert.equal(portalRedirect(path, role), "/")
+  }
+  assert.equal(portalRedirect("/manager", "ADMIN"), "/")
+})
+
 test("personal attendance follows the attendance flag independently of role", () => {
   assert.equal(portalRedirect("/attendance"), "/login")
-  for (const role of ["EMPLOYEE", "FIELD_WORKER", "MANAGER", "ADMIN"]) {
+  for (const role of ["EMPLOYEE", "FIELD_WORKER", "MANAGER"]) {
     assert.equal(portalRedirect("/", role, true), null)
     assert.equal(
       portalRedirect("/", role, false),

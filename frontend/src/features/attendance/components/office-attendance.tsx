@@ -1,5 +1,6 @@
 import { isAxiosError } from "@/lib/axios"
 import { useWorkingDays } from "@/lib/use-working-days"
+import { useAttendanceSettings } from "@/lib/use-attendance-settings"
 import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 import {
@@ -30,14 +31,6 @@ import {
 } from "../location"
 
 const accuracyLimit = Number(import.meta.env.VITE_COMPANY_GPS_ACCURACY)
-const punchWindowMinutes = Number(
-  import.meta.env.VITE_PUNCH_WINDOW_MINUTES ?? 30
-)
-const office = officeConfig(
-  import.meta.env.VITE_COMPANY_LAT,
-  import.meta.env.VITE_COMPANY_LNG,
-  import.meta.env.VITE_COMPANY_BUFFER
-)
 const timeZone = "Asia/Ho_Chi_Minh"
 const dateKey = new Intl.DateTimeFormat("sv-SE", { timeZone })
 const clock = new Intl.DateTimeFormat("en-GB", {
@@ -61,6 +54,7 @@ export function OfficeAttendance({ userId }: { userId: string }) {
   }, [])
   const date = dateKey.format(now)
   const { day, recordAttendance } = useOfficeDay(userId, date)
+  const settings = useAttendanceSettings()
   const data = day.data
   const location = useOfficeLocation(
     !!data && !day.isError,
@@ -90,7 +84,7 @@ export function OfficeAttendance({ userId }: { userId: string }) {
       )}
     </div>
   )
-  if (day.isPending)
+  if (day.isPending || settings.isPending)
     return (
       <>
         <p role="status">{t("loading")}</p>
@@ -102,17 +96,29 @@ export function OfficeAttendance({ userId }: { userId: string }) {
     : undefined
   if (errorCode === "NON_WORKING_DAY" || errorCode === "LEAVE_DAY")
     return <DayOffMessage date={now} leave={errorCode === "LEAVE_DAY"} />
-  if (!data || data.date !== date)
+  if (!data || data.date !== date || !settings.data)
     return (
       <section className={card}>
         <p role="alert">{t("loadError")}</p>
-        <Button className="mt-3" onClick={() => day.refetch()}>
+        <Button
+          className="mt-3"
+          onClick={() => {
+            void day.refetch()
+            void settings.refetch()
+          }}
+        >
           {t("retry")}
         </Button>
         {!fix && permission}
       </section>
     )
 
+  const { officeRadiusMeters, punchWindowMinutes } = settings.data
+  const office = officeConfig(
+    officeRadiusMeters,
+    import.meta.env.VITE_COMPANY_LAT,
+    import.meta.env.VITE_COMPANY_LNG
+  )
   const { activeScheduleIndex, punchTimes, canRecord, finished } = officeStatus(
     data.schedules,
     now,

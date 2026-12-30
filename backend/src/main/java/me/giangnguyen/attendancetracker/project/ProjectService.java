@@ -1,6 +1,8 @@
 package me.giangnguyen.attendancetracker.project;
 
 import lombok.RequiredArgsConstructor;
+import me.giangnguyen.attendancetracker.audit.AuditService;
+import me.giangnguyen.attendancetracker.audit.type.AuditAction;
 import me.giangnguyen.attendancetracker.project.shift.Shift;
 import me.giangnguyen.attendancetracker.project.type.ProjectTag;
 import me.giangnguyen.attendancetracker.attendance.AttendanceService;
@@ -33,6 +35,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -41,6 +44,7 @@ public class ProjectService {
     private final ProjectRepository projectRepository;
     private final UserService userService;
     private final AttendanceService attendanceService;
+    private final AuditService auditService;
 
     public List<ProjectOption> getProjectOptions() {
         return projectRepository.findAllByOrderByNameAsc().stream()
@@ -97,8 +101,10 @@ public class ProjectService {
         copyProjectFields(project, request);
         createShifts(project, request.shifts());
 
-        Project saved = projectRepository.save(project);
-        return toProjectResponse(saved);
+        ProjectResponse created = toProjectResponse(projectRepository.save(project));
+        auditService.recordChange(project.getCreatedBy(), AuditAction.PROJECT_CREATED, created.id(), created.name(),
+                Map.of(), auditValues(created));
+        return created;
     }
 
     @PreAuthorize("hasRole('MANAGER')")
@@ -106,18 +112,23 @@ public class ProjectService {
     public ProjectResponse update(UUID managerId, UUID id, UpdateProjectRequest request) {
         Project project = projectRepository.findForUpdateById(id).orElseThrow(ProjectNotFoundException::new);
         requireCreator(project, managerId);
+        Map<String, String> previousValues = auditValues(toProjectResponse(project));
 
         if (attendanceService.hasAttendanceForProject(id)) {
             extendProjectAfterAttendance(project, request);
-            return toProjectResponse(project);
+        } else {
+            updateShifts(project, request.shifts());
+            copyProjectFields(project, request);
+            // Newly added shifts need generated IDs in the response.
+            projectRepository.flush();
         }
 
-        updateShifts(project, request.shifts());
-        copyProjectFields(project, request);
-
-        // Newly added shifts need generated IDs in the response.
-        projectRepository.flush();
-        return toProjectResponse(project);
+        ProjectResponse updated = toProjectResponse(project);
+        if (!auditValues(updated).equals(previousValues)) {
+            auditService.recordChange(project.getCreatedBy(), AuditAction.PROJECT_UPDATED, id, updated.name(),
+                    previousValues, auditValues(updated));
+        }
+        return updated;
     }
 
     @PreAuthorize("hasRole('MANAGER')")
@@ -128,6 +139,8 @@ public class ProjectService {
         if (attendanceService.hasAttendanceForProject(id)) {
             throw new ProjectHasAttendanceException();
         }
+        auditService.recordChange(project.getCreatedBy(), AuditAction.PROJECT_DELETED, id, project.getName(),
+                auditValues(toProjectResponse(project)), Map.of());
         projectRepository.delete(project);
     }
 
@@ -246,6 +259,24 @@ public class ProjectService {
         shift.setBreakStartTime(input.breakStartTime());
         shift.setBreakEndTime(input.breakEndTime());
         shift.setWorkingDays(input.workingDays().stream().sorted().toList());
+    }
+
+    private Map<String, String> auditValues(ProjectResponse project) {
+        // HashMap accepts a missing end date.
+        Map<String, String> values = new HashMap<>();
+        values.put("name", project.name());
+        values.put("location", project.location());
+        values.put("startDate", project.startDate().toString());
+        values.put("endDate", project.endDate() == null ? null : project.endDate().toString());
+        values.put("shifts", project.shifts().stream().map(this::describeShift).collect(Collectors.joining("; ")));
+        return values;
+    }
+
+    // Example: Morning 08:00–17:00 (12:00–13:00) [1, 2, 3, 4, 5]
+    private String describeShift(ShiftResponse shift) {
+        String breakTime = shift.breakStartTime() == null
+                ? "" : " (" + shift.breakStartTime() + "–" + shift.breakEndTime() + ")";
+        return shift.name() + " " + shift.startTime() + "–" + shift.endTime() + breakTime + " " + shift.workingDays();
     }
 
     private ShiftResponse toShiftResponse(Shift shift) {

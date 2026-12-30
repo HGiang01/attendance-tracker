@@ -33,6 +33,9 @@
     : fetchOriginal(url, ...args)
   let mode, sent
   api.defaults.adapter = async config => {
+    if (config.url === "/attendance/settings") return { config, status: 200, data: {
+      officeRadiusMeters: 20, graceWindowMinutes: 15, punchWindowMinutes: 30,
+    }}
     if (config.method === "post") sent = config.data
     const now = Date.now()
     const slots = mode === "FIELD" ? [0, 4, 5, 9] : [0, 9]

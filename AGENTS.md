@@ -77,7 +77,15 @@ There are currently no build, test, or local startup commands. When adding tooli
 - When adding an account flow such as password reset, keep its logic in AuthService and its endpoints in AuthController instead of creating a separate service or package.
 - When creating or clearing refresh cookies, keep the methods in TokenService instead of introducing a separate cookie helper class.
 
-- When routing after login, send users with required attendance to / regardless of role and use the day's work mode for punch behavior.
+- When routing after login, send ADMIN to /admin and other users with required attendance to / regardless of role, and use the day's work mode for punch behavior.
+- When organizing the backend of the admin area, keep one AdminController and one AdminService in admin/ with its DTOs and exceptions, calling other features through their services, instead of spreading admin code over user/management or monthdata. Keep only AuditService in audit/ because other features record changes too.
+- When laying out admin pages, fill the full width and height on both desktop and mobile, with rows or columns that stretch, instead of a narrow max-width card with empty space around it.
+- When building admin features, let admins manage accounts, settings, storage, month deletion and logs instead of approving requests or editing working hours.
+- When checking whether an account is locked, use users.locked_at instead of is_active = false, which also marks pending signups.
+- When reviewing signups, let admins decide only those without a manager, including every level 2, instead of those waiting for a chosen manager.
+- When changing accounts, requests, forms, workflows, projects, shifts or settings, call AuditService.recordChange in the same transaction and never log passwords, tokens, citizen IDs or coordinates.
+- When deleting month data, delete database rows in one transaction and files only after commit, and keep failed keys in stored_file_deletions for a retry.
+- When testing month deletion, use a temporary database and a mocked S3 client instead of the dev database or the real bucket.
 
 - When navigating the account calendar, select the last day when moving backward and the first day when moving forward.
 - When opening the account calendar, select today in Vietnam, show hours and work mode in each saved day and keep the layout free of transition effects.
@@ -128,8 +136,10 @@ There are currently no build, test, or local startup commands. When adding tooli
 - When selecting or displaying office checkout, open it at the scheduled end time instead of subtracting the punch grading window.
 - When grading office checkout, use DEDICATED from shift end through one punch window and LATE afterward. Leave forgotten punches to the existing scheduler.
 - When grading office check-in, open one punch window before shift start, use EARLY through shift start and LATE through one window afterward, then block entry and display MISSED.
-- When displaying other attendance milestones, use VITE_PUNCH_WINDOW_MINUTES to match the backend window and preserve saved grades instead of hardcoding 30 minutes.
-- When checking attendance location, enforce GPS accuracy and the office radius in the frontend only instead of loading frontend configuration in the backend.
+- When displaying other attendance milestones, use punchWindowMinutes from useAttendanceSettings to match the backend window and preserve saved grades instead of an environment variable or a hardcoded 30 minutes.
+- When checking attendance location, enforce GPS accuracy and the office radius in the frontend only, reading the radius from useAttendanceSettings instead of an environment variable.
+- When organizing attendance settings, keep the entity and repository in attendance/setting/ and their logic in AttendanceService, and read the single row with findSettings instead of a hardcoded ID.
+- When reading the punch window, grace window or office radius, call AttendanceService.getSettings (attendance_settings) instead of @Value. Keep each day's grace in work_days.grace_window_minutes so setting changes never regrade earlier days.
 - When implementing attendance, use AttendanceController, AttendanceService and request/response DTOs instead of splitting the feature by work mode.
 - When determining a new work day, apply approved work schedules and use user defaults for unchanged assignments instead of assuming the default mode and shift always apply.
 

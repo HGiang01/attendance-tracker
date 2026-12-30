@@ -2,12 +2,14 @@ package me.giangnguyen.attendancetracker.attendance.day;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.NativeQuery;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import me.giangnguyen.attendancetracker.attendance.dto.AttendanceMonthResponse;
 import me.giangnguyen.attendancetracker.attendance.dto.AttendanceMonthTotalsResponse;
+import me.giangnguyen.attendancetracker.attendance.type.MonthAttendanceCount;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -57,4 +59,19 @@ public interface WorkDayRepository extends JpaRepository<WorkDay, UUID> {
             @Param("startDate") LocalDate startDate, @Param("endDate") LocalDate endDate);
 
     Optional<WorkDay> findByUserIdAndWorkDate(UUID userId, LocalDate workDate);
+
+    @NativeQuery("""
+            SELECT count(DISTINCT d.id) AS work_days, count(s.id) AS schedules,
+                   count(e.id) AS events, count(e.photo_url) AS files
+            FROM work_days d
+            LEFT JOIN work_schedules s ON s.work_day_id = d.id
+            LEFT JOIN attendance_events e ON e.work_schedule_id = s.id
+            WHERE d.work_date BETWEEN :start AND :end
+            """)
+    MonthAttendanceCount countAttendanceInPeriod(
+            @Param("start") LocalDate start, @Param("end") LocalDate end);
+
+    @Modifying
+    @Query("delete from WorkDay d where d.workDate between :start and :end")
+    int deleteWorkDaysInPeriod(@Param("start") LocalDate start, @Param("end") LocalDate end);
 }

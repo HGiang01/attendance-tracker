@@ -17,18 +17,11 @@ export function locationAllowed(
   return !!office && meters(office, point) <= office.radius
 }
 
-export function officeConfig(lat?: string, lng?: string, buffer?: string) {
-  if (!lat?.trim() || !lng?.trim() || !buffer?.trim()) return null
+export function officeConfig(radius: number, lat?: string, lng?: string) {
+  if (!lat?.trim() || !lng?.trim()) return null
   const latitude = Number(lat),
-    longitude = Number(lng),
-    radius = Number(buffer)
-  if (!(
-    Math.abs(latitude) <= 90 &&
-    Math.abs(longitude) <= 180 &&
-    Number.isFinite(radius) &&
-    radius > 0
-  ))
-    return null
+    longitude = Number(lng)
+  if (!(Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180)) return null
   return { latitude, longitude, radius }
 }
 

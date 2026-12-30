@@ -1,5 +1,6 @@
 package me.giangnguyen.attendancetracker.project;
 
+import me.giangnguyen.attendancetracker.audit.AuditService;
 import me.giangnguyen.attendancetracker.project.shift.Shift;
 import me.giangnguyen.attendancetracker.attendance.AttendanceService;
 import me.giangnguyen.attendancetracker.common.exception.GlobalExceptionHandler;
@@ -45,7 +46,8 @@ class ProjectControllerTests {
 
     private final ProjectRepository projects = mock(ProjectRepository.class);
     private final AttendanceService attendance = mock(AttendanceService.class);
-    private final ProjectService service = new ProjectService(projects, mock(UserService.class), attendance);
+    private final ProjectService service = new ProjectService(projects, mock(UserService.class), attendance,
+            mock(AuditService.class));
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new ProjectController(service))
             .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
             .setControllerAdvice(new GlobalExceptionHandler()).build();

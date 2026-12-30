@@ -1,0 +1,214 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<div id="root"></div>
+<script type="module">
+  import "/src/index.css"
+  import "/src/lib/i18n"
+  import i18n from "i18next"
+  import { createElement as h } from "react"
+  import { createRoot } from "react-dom/client"
+  import { MemoryRouter, Routes, Route } from "react-router"
+  import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+  import { api } from "/src/lib/axios"
+  import { Toaster } from "/src/components/ui/sonner"
+  import { ThemeProvider } from "/src/app/providers/theme-provider"
+  import { AdminPortalPage } from "/src/pages/admin/admin-portal-page"
+  import { AdminToolPage } from "/src/pages/admin/admin-tool-page"
+  import { AuditLog, MonthDeletion, SettingsForm, StorageUsage, UserList } from "/src/features/admin"
+
+  const ref = (id, name) => ({ id, name })
+  const user = {
+    id: "u1", fullName: "Nguyễn Văn An", email: "an@example.com", phoneNumber: "0900000000",
+    role: "EMPLOYEE", status: "ACTIVE", position: ref("p0", "Kỹ sư"), positionLevel: 0,
+    manager: ref("m1", "Trần Trưởng Nhóm"), project: ref("j1", "Văn phòng"), shift: ref("s1", "Hành chính"),
+    workMode: "OFFICE", pendingApprovals: 0, createdAt: "2026-01-01T00:00:00Z",
+  }
+  let users = [
+    user,
+    { ...user, id: "u2", fullName: "Lê Quản Lý", role: "MANAGER", position: ref("p1", "Trưởng nhóm"), positionLevel: 1, manager: null, pendingApprovals: 3 },
+    { ...user, id: "u3", fullName: "Phạm Giám Đốc", role: "MANAGER", status: "PENDING", position: ref("p2", "Giám đốc"), positionLevel: 2, manager: null },
+    { ...user, id: "me", fullName: "Admin A", role: "ADMIN", position: ref("p2", "Giám đốc"), positionLevel: 2, manager: null },
+    { ...user, id: "u5", fullName: "Đỗ Đã Khóa", status: "LOCKED", manager: ref("gone", "Quản lý đã khóa") },
+  ]
+  const usage = (files, bytes) => ({ files, bytes })
+  const calls = []
+  let filesLeft = { remaining: 0, failed: [] }
+  api.defaults.adapter = async (config) => {
+    const { method, url, params } = config
+    const key = `${method} ${url}`
+    if (method !== "get") calls.push({ key, params, data: config.data && JSON.parse(config.data) })
+    const data = {
+      "get /admin/users": { items: users, total: 45, pageSize: 20 },
+      "get /auth/signup-options": {
+        managers: [{ id: "m1", name: "Trần Trưởng Nhóm", level: 1 }, { id: "d1", name: "Vũ Giám Đốc", level: 2 }],
+        positions: [{ id: "p0", name: "Kỹ sư", level: 0 }, { id: "p1", name: "Trưởng nhóm", level: 1 }, { id: "p2", name: "Giám đốc", level: 2 }],
+        projects: [
+          { id: "j1", name: "Văn phòng", shifts: [{ id: "s1", name: "Hành chính", startTime: "08:00:00", endTime: "17:00:00" }] },
+          { id: "j2", name: "Trạm Bắc", shifts: [{ id: "s2", name: "Ca sáng", startTime: "06:00:00", endTime: "14:00:00" }] },
+        ],
+      },
+      "get /attendance/settings": { officeRadiusMeters: 20, graceWindowMinutes: 15, punchWindowMinutes: 30 },
+      "get /admin/month-data/storage": {
+        months: [
+          { month: "2026-12", attendance: usage(1240, 512e6), requests: usage(18, 9e6) },
+          { month: "2026-11", attendance: usage(1100, 498e6), requests: usage(12, 4e6) },
+        ],
+        unknown: usage(7, 2e6),
+      },
+      "get /admin/month-data/files": filesLeft,
+      "get /admin/audit-logs": {
+        items: [
+          { id: "1", createdAt: "2026-12-30T03:32:00Z", actorName: "Admin A", action: "SETTINGS_UPDATED", targetName: "attendance", oldValues: { officeRadiusMeters: "20" }, newValues: { officeRadiusMeters: "30" } },
+          { id: "2", createdAt: "2026-12-29T03:32:00Z", actorName: "Admin A", action: "WORKFLOW_UPDATED", targetName: "Nghỉ LEAVE", oldValues: { rules: "LEVEL → 1", name: "LEAVE" }, newValues: { rules: "DURATION > 24 → 2; LEVEL → 1", name: "Nghỉ" } },
+        ], total: 2, pageSize: 20,
+      },
+    }[key]
+    if (query.has("empty"))
+      if (/^get .*\/months\//.test(key))
+        return { config, status: 200, data: { workDays: 0, schedules: 0, events: 0, requests: 0, pendingRequests: 0, approvals: 0, files: 0 } }
+    if (/^get .*\/months\//.test(key))
+      return { config, status: 200, data: { workDays: 120, schedules: 260, events: 240, requests: 9, pendingRequests: 2, approvals: 12, files: 250 } }
+    if (method === "get" && !data) throw Error(key)
+    return { config, status: 200, data: data ?? config.data }
+  }
+
+  const tools = { users: () => h(UserList, { adminId: "me" }), settings: SettingsForm, storage: StorageUsage, deletion: MonthDeletion, audit: AuditLog }
+  const query = new URLSearchParams(location.search)
+  if (query.get("lang")) await i18n.changeLanguage(query.get("lang"))
+  createRoot(document.querySelector("#root")).render(
+    h(QueryClientProvider, { client: new QueryClient() }, h(ThemeProvider, null,
+      h(MemoryRouter, { initialEntries: [query.get("page") ? "/admin/" + query.get("page") : "/admin"] }, h(Routes, null,
+        h(Route, { path: "/admin", element: h(AdminPortalPage) }),
+        ...Object.entries(tools).map(([tool, Panel]) =>
+          h(Route, { key: tool, path: "/admin/" + tool, element: h(AdminToolPage, { tool }, h(Panel)) }))
+      )), h(Toaster)))
+  )
+
+  const sleep = (ms = 60) => new Promise((resolve) => setTimeout(resolve, ms))
+  async function until(predicate, message) {
+    for (let i = 0; i < 80; i++) {
+      const value = predicate()
+      if (value) return value
+      await sleep()
+    }
+    throw Error(message)
+  }
+  const button = (text, scope = document) =>
+    [...scope.querySelectorAll("button")].filter((item) => item.textContent.trim() === text).at(-1)
+  const fits = (where) => {
+    if (document.documentElement.scrollWidth > innerWidth) throw Error("horizontal overflow: " + where)
+  }
+  function set(element, value) {
+    const proto = element.tagName === "SELECT" ? HTMLSelectElement : HTMLInputElement
+    Object.getOwnPropertyDescriptor(proto.prototype, "value").set.call(element, value)
+    element.dispatchEvent(new Event(element.tagName === "SELECT" ? "change" : "input", { bubbles: true }))
+  }
+  const back = async () => {
+    document.querySelector('header a[href="/admin"]').click()
+    await until(() => document.querySelectorAll("main > section button").length === 5, "portal")
+  }
+  const open = async (index) => {
+    ;(await until(() => document.querySelectorAll("main > section button")[index], "tile")).click()
+    await sleep(150)
+  }
+  const text = () => document.body.textContent
+  const row = (name) => [...document.querySelectorAll("li")].find((item) => item.textContent.includes(name))
+  const expand = async (name) => {
+    ;(await until(() => row(name), name)).querySelector("button").click()
+    await sleep(120)
+    return row(name)
+  }
+
+  try {
+    if (query.has("page")) {
+      await sleep(700)
+      if (query.get("open")) await expand(query.get("open"))
+      document.body.dataset.result = "shown"
+    } else {
+      await i18n.changeLanguage("vi")
+      await until(() => document.querySelectorAll("main > section button").length === 5, "tiles")
+      fits("portal")
+
+      await open(0)
+      let item = await expand("Nguyễn Văn An")
+      fits("users")
+      const pick = (field) => item.querySelector(`[id^="${field}-"]`)
+      set(pick("position"), "p1")
+      await sleep()
+      if (pick("manager").value !== "" || !pick("manager").textContent.includes("Vũ Giám Đốc") ||
+          pick("manager").textContent.includes("Trần Trưởng Nhóm")) throw Error("managers do not follow the level")
+      if (pick("workMode").options.length !== 1) throw Error("field work offered to level 1")
+      set(pick("manager"), "d1")
+      set(pick("project"), "j2")
+      await sleep()
+      if (pick("shift").value !== "s2") throw Error("shift does not follow the project")
+      button("Lưu", item).click()
+      await until(() => calls.length === 1, "assignment not sent")
+      if (JSON.stringify(calls[0].data) !== JSON.stringify({ positionId: "p1", managerId: "d1", projectId: "j2", shiftId: "s2", workMode: "OFFICE" }))
+        throw Error("assignment " + JSON.stringify(calls[0].data))
+
+      item = await expand("Lê Quản Lý")
+      if (!button("Khóa tài khoản", item).disabled || !item.textContent.includes("còn 3 đơn")) throw Error("lock with pending approvals")
+      item = await expand("Admin A")
+      if (item.querySelector("form") || !button("Khóa tài khoản", item).disabled) throw Error("admin row")
+      item = await expand("Đỗ Đã Khóa")
+      if (pick("manager").selectedOptions[0].textContent !== "Quản lý đã khóa") throw Error("locked manager hidden")
+      item = await expand("Phạm Giám Đốc")
+      button("Duyệt", item).click()
+      const dialog = await until(() => document.querySelector('[role="alertdialog"]'), "confirm dialog")
+      const confirmButton = [...dialog.querySelectorAll("button")].at(-1)
+      confirmButton.click()
+      await until(() => calls.at(-1).key === "patch /admin/users/u3/activate", "activation " + calls.at(-1).key)
+      await back()
+
+      await open(1)
+      set(await until(() => document.querySelector("#officeRadiusMeters"), "settings"), "30")
+      button("Lưu").click()
+      await until(() => calls.at(-1).key === "put /admin/attendance-settings", "settings not sent")
+      if (calls.at(-1).data.officeRadiusMeters !== 30 || calls.at(-1).data.punchWindowMinutes !== 30) throw Error("settings values")
+      fits("settings")
+      await back()
+
+      await open(2)
+      await until(() => text().includes("Không xác định") && text().includes("512 MB"), "storage")
+      fits("storage")
+      await back()
+
+      await open(3)
+      await until(() => text().includes("Có 2 đơn còn chờ duyệt"), "month counts")
+      fits("deletion")
+      const name = document.querySelector("#month").selectedOptions[0].textContent
+      const remove = () => button("Xóa tháng " + name)
+      if (!remove().disabled) throw Error("deletion open without confirmation")
+      set(document.querySelector("#confirmation"), "1/2020")
+      await sleep()
+      if (!remove().disabled) throw Error("wrong month accepted")
+      set(document.querySelector("#confirmation"), name)
+      await until(() => !remove().disabled, "right month refused")
+      remove().click()
+      const warning = await until(() => document.querySelector('[role="alertdialog"]'), "delete dialog")
+      const sent = calls.length
+      filesLeft = { remaining: 1, failed: [{ objectKey: "attendance/x.jpg", error: "AccessDenied" }] }
+      ;[...warning.querySelectorAll("button")].at(-1).click()
+      await until(() => calls.length > sent, "delete not sent")
+      if (calls.at(-1).params.confirmation !== name) throw Error("confirmation")
+      await until(() => text().includes("AccessDenied"), "failed file not listed")
+      button("Thử lại").click()
+      await until(() => calls.at(-1).key.endsWith("/files/retry"), "retry")
+      await back()
+
+      await open(4)
+      await until(() => text().includes("Mọi đơn: cấp 1 → Số giờ > 24: cấp 2; Mọi đơn: cấp 1"), "audit rules")
+      if (!text().includes("Tên: LEAVE → Nghỉ")) throw Error("names must not be translated")
+      if (!text().includes("10:32 30/12/2026")) throw Error("audit time")
+      fits("audit")
+      await i18n.changeLanguage("en")
+      await until(() => text().includes("Audit log"), "english")
+      if (/admin:|(users|audit|fields|values)\.[a-zA-Z]/.test(document.querySelector("#root").textContent)) throw Error("missing translation")
+      document.body.dataset.result = "ok"
+    }
+  } catch (error) {
+    document.body.dataset.result = error.message
+  }
+</script>

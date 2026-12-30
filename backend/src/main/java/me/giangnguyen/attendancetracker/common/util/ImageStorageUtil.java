@@ -38,6 +38,7 @@ import java.util.Arrays;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -158,6 +159,13 @@ public class ImageStorageUtil {
                 stored.deleteMarkers().stream().filter(marker -> marker.key().equals(key)).map(DeleteMarkerEntry::versionId)
         ).forEach(versionId -> s3Client.deleteObject(
                 DeleteObjectRequest.builder().bucket(bucket).key(key).versionId(versionId).build()));
+    }
+
+    /** Returns the bytes used by each object key, adding up every stored version. */
+    public Map<String, Long> getStoredFileSizes() {
+        return s3Client.listObjectVersionsPaginator(ListObjectVersionsRequest.builder().bucket(bucket).build())
+                .versions().stream()
+                .collect(Collectors.toMap(ObjectVersion::key, ObjectVersion::size, Long::sum));
     }
 
     /** Keeps the object when the transaction that removes its key rolls back. */

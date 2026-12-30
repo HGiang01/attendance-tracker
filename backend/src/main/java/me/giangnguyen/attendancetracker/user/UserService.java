@@ -1,15 +1,21 @@
 package me.giangnguyen.attendancetracker.user;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import lombok.RequiredArgsConstructor;
+import me.giangnguyen.attendancetracker.audit.AuditService;
+import me.giangnguyen.attendancetracker.audit.type.AuditAction;
 import me.giangnguyen.attendancetracker.auth.dto.SignupRequest;
 import me.giangnguyen.attendancetracker.auth.exception.AuthenticationFailedException;
 import me.giangnguyen.attendancetracker.auth.exception.DuplicateAccountException;
@@ -22,7 +28,9 @@ import me.giangnguyen.attendancetracker.user.dto.PendingUserResponse;
 import me.giangnguyen.attendancetracker.user.dto.SignupOptions;
 import me.giangnguyen.attendancetracker.user.dto.UpdateProfileRequest;
 import me.giangnguyen.attendancetracker.user.exception.InactiveUserException;
+import me.giangnguyen.attendancetracker.user.exception.LockedUserException;
 import me.giangnguyen.attendancetracker.user.exception.UserNotFoundException;
+import me.giangnguyen.attendancetracker.user.type.UserStatus;
 
 @Service
 @RequiredArgsConstructor
@@ -30,6 +38,7 @@ public class UserService {
     private final UserRepository userRepository;
     private final ShiftRepository shiftRepository;
     private final PositionRepository positionRepository;
+    private final AuditService auditService;
 
     @PreAuthorize("hasRole('MANAGER')")
     @Transactional(readOnly = true)
@@ -79,11 +88,19 @@ public class UserService {
     @Transactional
     public void activateUser(UUID managerId, UUID userId) {
         User user = getPendingUserForUpdate(managerId, userId);
+        activatePendingUser(user.getManager(), user);
+    }
+
+    /** The caller must have checked that the reviewer may decide on this signup. */
+    @Transactional
+    public void activatePendingUser(User reviewer, User user) {
         if (userRepository.existsActiveAccount(user.getEmail(), user.getCitizenId(), user.getPhoneNumber())) {
             throw new DuplicateAccountException();
         }
 
         user.setIsActive(true);
+        auditService.recordChange(reviewer, AuditAction.USER_APPROVED, user.getId(), user.getFullName(),
+                Map.of("status", "PENDING"), Map.of("status", "ACTIVE"));
         deletePendingUsers(user.getEmail(), user.getCitizenId());
     }
 
@@ -91,6 +108,14 @@ public class UserService {
     @Transactional
     public void rejectUser(UUID managerId, UUID userId) {
         User user = getPendingUserForUpdate(managerId, userId);
+        rejectPendingUser(user.getManager(), user);
+    }
+
+    /** The caller must have checked that the reviewer may decide on this signup. */
+    @Transactional
+    public void rejectPendingUser(User reviewer, User user) {
+        auditService.recordChange(reviewer, AuditAction.USER_REJECTED, user.getId(), user.getFullName(),
+                Map.of("status", "PENDING"), Map.of("status", "REJECTED"));
         deletePendingUsers(user.getEmail(), user.getCitizenId());
     }
 
@@ -101,6 +126,43 @@ public class UserService {
 
     private void deletePendingUsers(String email, String citizenId) {
         userRepository.deleteAllByAccount(email, citizenId);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<User> getUsers(String search, UUID projectId, UUID positionId, UserStatus status, Pageable pageable) {
+        // Treat SQL pattern characters in user input as literal text.
+        String keyword = search.strip().replace("!", "!!").replace("%", "!%").replace("_", "!_");
+        return userRepository.findUsers(keyword, projectId, positionId, status == null ? "ALL" : status.name(), pageable);
+    }
+
+    @Transactional
+    public User getUserForUpdate(UUID userId) {
+        return userRepository.findForUpdateById(userId).orElseThrow(UserNotFoundException::new);
+    }
+
+    @Transactional
+    public User getPendingUserWithoutManagerForUpdate(UUID userId) {
+        return userRepository.findPendingUserWithoutManagerForUpdate(userId).orElseThrow(UserNotFoundException::new);
+    }
+
+    @Transactional
+    public List<User> getActiveAdminsForUpdate() {
+        return userRepository.findActiveAdminsForUpdate();
+    }
+
+    @Transactional(readOnly = true)
+    public boolean hasSubordinates(UUID userId) {
+        return userRepository.existsByManagerId(userId);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<User> findActiveManager(UUID managerId) {
+        return userRepository.findSignupManagerById(managerId);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<Position> findPosition(UUID positionId) {
+        return positionRepository.findById(positionId);
     }
 
     @Transactional(readOnly = true)
@@ -176,8 +238,8 @@ public class UserService {
     }
 
     @Transactional(readOnly = true)
-    public List<User> getUsersWithRequiredAttendance() {
-        return userRepository.findUsersWithRequiredAttendance();
+    public List<User> getUsersWithRequiredAttendanceSince(OffsetDateTime since) {
+        return userRepository.findUsersWithRequiredAttendanceSince(since);
     }
 
     @Transactional(readOnly = true)
@@ -257,6 +319,9 @@ public class UserService {
     }
 
     private void requireActiveUser(User user) {
+        if (user.getLockedAt() != null) {
+            throw new LockedUserException();
+        }
         if (!Boolean.TRUE.equals(user.getIsActive())) {
             throw new InactiveUserException();
         }

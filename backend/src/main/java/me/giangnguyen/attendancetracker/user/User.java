@@ -86,6 +86,10 @@ public class User {
     @Column(name = "is_active", nullable = false)
     private Boolean isActive;
 
+    // Inactive accounts without this time are pending signups.
+    @Column(name = "locked_at")
+    private OffsetDateTime lockedAt;
+
     @Column(name = "created_at", insertable = false, updatable = false)
     private OffsetDateTime createdAt;
 

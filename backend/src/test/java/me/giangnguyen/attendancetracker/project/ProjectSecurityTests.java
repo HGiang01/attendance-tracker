@@ -1,5 +1,6 @@
 package me.giangnguyen.attendancetracker.project;
 
+import me.giangnguyen.attendancetracker.audit.AuditService;
 import me.giangnguyen.attendancetracker.project.shift.Shift;
 import me.giangnguyen.attendancetracker.attendance.AttendanceService;
 import me.giangnguyen.attendancetracker.auth.token.TokenService;
@@ -44,6 +45,7 @@ class ProjectSecurityTests {
     @Autowired ProjectService service;
     @MockitoBean ProjectRepository projects;
     @MockitoBean UserService users;
+    @MockitoBean AuditService auditService;
     @MockitoBean AttendanceService attendance;
     private final UUID userId = UUID.randomUUID();
     private final UUID id = UUID.randomUUID();

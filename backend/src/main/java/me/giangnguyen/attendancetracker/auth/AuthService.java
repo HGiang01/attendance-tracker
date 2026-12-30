@@ -18,6 +18,7 @@ import me.giangnguyen.attendancetracker.project.ProjectService;
 import me.giangnguyen.attendancetracker.user.User;
 import me.giangnguyen.attendancetracker.user.UserService;
 import me.giangnguyen.attendancetracker.user.exception.InactiveUserException;
+import me.giangnguyen.attendancetracker.user.exception.LockedUserException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -143,6 +144,9 @@ public class AuthService {
             throw new InvalidCredentialsException();
         }
 
+        if (user.getLockedAt() != null) {
+            throw new LockedUserException();
+        }
         if (!Boolean.TRUE.equals(user.getIsActive())) {
             throw new InactiveUserException();
         }

@@ -27,6 +27,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.persistence.EntityManager;
+import me.giangnguyen.attendancetracker.audit.AuditService;
 import me.giangnguyen.attendancetracker.project.shift.Shift;
 import me.giangnguyen.attendancetracker.project.shift.ShiftRepository;
 import me.giangnguyen.attendancetracker.project.type.ProjectTag;
@@ -58,6 +59,8 @@ class ProjectServiceTests {
     EntityManager entityManager;
     @MockitoBean
     UserService users;
+    @MockitoBean
+    AuditService auditService;
 
     private UUID manager;
     private final CreateShiftRequest morning = new CreateShiftRequest("Morning", LocalTime.of(8, 0),

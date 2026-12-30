@@ -42,6 +42,13 @@ public interface WorkScheduleRepository extends JpaRepository<WorkSchedule, UUID
     List<WorkSchedule> findMonthlySchedules(@Param("userId") UUID userId,
             @Param("start") LocalDate start, @Param("end") LocalDate end);
 
+    @Modifying
+    @Query("""
+            delete from WorkSchedule s where s.workDay.id in (
+                select d.id from WorkDay d where d.workDate between :start and :end)
+            """)
+    int deleteSchedulesInPeriod(@Param("start") LocalDate start, @Param("end") LocalDate end);
+
     @EntityGraph(attributePaths = "event")
     List<WorkSchedule> findByWorkDayIdAndStatusNotOrderByScheduledTime(UUID dayId, String status);
 

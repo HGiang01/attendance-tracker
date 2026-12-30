@@ -36,7 +36,7 @@ const submenuClass = `${menuItemClass} [&>svg:last-child]:absolute [&>svg:last-c
 const optionClass = "min-h-10 pl-2.5 text-[15px]"
 
 export function SiteMenu() {
-  const { t, i18n } = useTranslation("common")
+  const { t, i18n } = useTranslation(["common", "admin"])
   const { resolvedTheme, setTheme } = useTheme()
   const user = useUserStore((state) => state.user)
   const { pathname } = useLocation()
@@ -103,6 +103,15 @@ export function SiteMenu() {
             >
               <LayoutGrid className="size-4.5" />
               {t("manager.title")}
+            </DropdownMenuItem>
+          )}
+          {user?.role === "ADMIN" && pathname !== "/admin" && (
+            <DropdownMenuItem
+              className={menuItemClass}
+              render={<Link to="/admin" />}
+            >
+              <LayoutGrid className="size-4.5" />
+              {t("admin:title")}
             </DropdownMenuItem>
           )}
           <DropdownMenuSub>

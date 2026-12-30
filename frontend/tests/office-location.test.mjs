@@ -19,7 +19,7 @@ test("GPS accuracy must be positive and strictly below the configured limit", ()
 })
 
 test("only office work requires an office location and radius", () => {
-  const office = officeConfig("0", "0", "50")
+  const office = officeConfig(50, "0", "0")
   const remote = { latitude: 10, longitude: 106 }
   assert.ok(locationAllowed("OFFICE", office, office))
   assert.ok(!locationAllowed("OFFICE", remote, office))
@@ -34,18 +34,18 @@ test("only office work requires an office location and radius", () => {
 
 test("invalid office settings never enable attendance", () => {
   for (const values of [
-    ["", "0", "20"],
-    ["10", "181", "1"],
-    ["91", "0", "1"],
-    ["0", "0", "0"],
-    ["NaN", "1", "2"],
+    [20, "", "0"],
+    [20, "10", undefined],
+    [20, "10", "181"],
+    [20, "91", "0"],
+    [20, "NaN", "1"],
   ]) {
     assert.equal(officeConfig(...values), null)
   }
 })
 
 test("office distances use metres and support zero coordinates", () => {
-  const office = officeConfig("0", "0", "50")
+  const office = officeConfig(50, "0", "0")
   assert.equal(meters(office, office), 0)
   assert.ok(meters(office, { latitude: 0, longitude: 0.0004 }) < office.radius)
   assert.ok(meters(office, { latitude: 0.0005, longitude: 0 }) > office.radius)

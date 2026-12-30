@@ -8,6 +8,7 @@ import org.springframework.test.context.support.TestPropertySourceUtils;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import software.amazon.awssdk.services.s3.paginators.ListObjectVersionsIterable;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import org.mockito.ArgumentCaptor;
 import org.springframework.mock.web.MockMultipartFile;
@@ -113,6 +114,20 @@ class ImageStorageUtilTest {
                     DeleteObjectRequest.builder().bucket("photos").key("a.jpg").versionId(version).build());
         }
         verifyNoMoreDeletes(2);
+    }
+
+    @Test
+    void addsUpEveryVersionAcrossPages() {
+        doAnswer(call -> new ListObjectVersionsIterable(client, call.getArgument(0)))
+                .when(client).listObjectVersionsPaginator(any(ListObjectVersionsRequest.class));
+        doReturn(ListObjectVersionsResponse.builder().isTruncated(true).nextKeyMarker("a.jpg")
+                        .versions(version -> version.key("a.jpg").size(10L)).build(),
+                ListObjectVersionsResponse.builder().isTruncated(false)
+                        .versions(version -> version.key("a.jpg").size(5L), version -> version.key("b.jpg").size(1L))
+                        .deleteMarkers(marker -> marker.key("hidden.jpg")).build())
+                .when(client).listObjectVersions(any(ListObjectVersionsRequest.class));
+
+        assertEquals(java.util.Map.of("a.jpg", 15L, "b.jpg", 1L), storage.getStoredFileSizes());
     }
 
     @Test

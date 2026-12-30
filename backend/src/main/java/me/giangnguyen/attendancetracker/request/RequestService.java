@@ -3,6 +3,9 @@ package me.giangnguyen.attendancetracker.request;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import me.giangnguyen.attendancetracker.attendance.AttendanceService;
+import me.giangnguyen.attendancetracker.audit.AuditService;
+import me.giangnguyen.attendancetracker.audit.type.AuditAction;
+import me.giangnguyen.attendancetracker.common.type.StoredFileMonth;
 import me.giangnguyen.attendancetracker.common.util.ImageStorageUtil;
 import me.giangnguyen.attendancetracker.form.Form;
 import me.giangnguyen.attendancetracker.form.FormService;
@@ -29,6 +32,8 @@ import me.giangnguyen.attendancetracker.request.exception.InvalidRequestExceptio
 import me.giangnguyen.attendancetracker.request.exception.PendingApprovalNotFoundException;
 import me.giangnguyen.attendancetracker.request.exception.PendingRequestNotFoundException;
 import me.giangnguyen.attendancetracker.request.exception.RequestScheduleConflictException;
+import me.giangnguyen.attendancetracker.request.type.PendingApprovalCount;
+import me.giangnguyen.attendancetracker.request.type.MonthRequestCount;
 import me.giangnguyen.attendancetracker.user.User;
 import me.giangnguyen.attendancetracker.user.UserService;
 import me.giangnguyen.attendancetracker.workflow.WorkflowService;
@@ -37,14 +42,18 @@ import me.giangnguyen.attendancetracker.workflow.type.WorkflowMatch;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
+import java.time.YearMonth;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -56,6 +65,8 @@ import static me.giangnguyen.attendancetracker.request.RequestDuration.VIETNAM;
 @Service
 @RequiredArgsConstructor
 public class RequestService {
+    private static final DateTimeFormatter AUDIT_TIME = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
+
     private final RequestRepository requestRepository;
     private final RequestApprovalRepository requestApprovalRepository;
     private final AttendanceService attendanceService;
@@ -66,6 +77,7 @@ public class RequestService {
     private final WorkflowService workflowService;
     private final ImageStorageUtil imageStorageUtil;
     private final NotificationService notificationService;
+    private final AuditService auditService;
 
     @Transactional(readOnly = true)
     public List<SentRequestResponse> getSentRequests(UUID userId) {
@@ -206,6 +218,12 @@ public class RequestService {
         } else {
             notifyNextLevel(request, pendingApprovals, currentLevel);
         }
+        Map<String, String> auditValues = periodValues(request);
+        auditValues.put("decision", status);
+        auditValues.put("status", request.getStatus());
+        auditService.recordChange(decisions.getFirst().getApprover(),
+                approve ? AuditAction.REQUEST_APPROVED : AuditAction.REQUEST_REJECTED,
+                requestId, auditName(request), Map.of("status", "PENDING"), auditValues);
         requestApprovalRepository.flush();
         return unchangedDates;
     }
@@ -217,10 +235,66 @@ public class RequestService {
                 .filter(pending -> pending.getUser().getId().equals(userId))
                 .orElseThrow(PendingRequestNotFoundException::new);
 
+        Map<String, String> auditValues = periodValues(request);
+        auditValues.put("status", request.getStatus());
+        auditService.recordChange(request.getUser(), AuditAction.REQUEST_DELETED, requestId, auditName(request),
+                auditValues, Map.of());
         requestApprovalRepository.deleteAll(
                 requestApprovalRepository.findApprovalsByRequests(List.of(requestId)));
         requestRepository.delete(request);
         request.getAttachmentKeys().forEach(imageStorageUtil::deleteImageAfterCommit);
+    }
+
+    /** Approvers without pending requests are missing from the result. */
+    @Transactional(readOnly = true)
+    public Map<UUID, Long> countPendingApprovals(Collection<UUID> approverIds) {
+        return requestApprovalRepository.countPendingApprovalsByApprovers(approverIds).stream()
+                .collect(Collectors.toMap(PendingApprovalCount::approverId, PendingApprovalCount::count));
+    }
+
+    /** Counts what deleteRequestsByMonth would delete. */
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional(readOnly = true)
+    public MonthRequestCount countRequestsByMonth(YearMonth month) {
+        return requestRepository.countRequestsEndingInPeriod(startOf(month), startOf(month.plusMonths(1)));
+    }
+
+    /** Deletes requests whose last day is in the month and returns the keys of their files. */
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional(propagation = Propagation.MANDATORY)
+    public List<String> deleteRequestsByMonth(YearMonth month) {
+        // Take the same lock as a decision so a request cannot be approved and deleted at once.
+        List<Request> requests = requestRepository.findRequestsEndingInPeriodForUpdate(
+                startOf(month), startOf(month.plusMonths(1)));
+        List<UUID> requestIds = requests.stream().map(Request::getId).toList();
+
+        requestApprovalRepository.deleteApprovalsByRequests(requestIds);
+        requestRepository.deleteAllByIdInBatch(requestIds);
+        return requests.stream().flatMap(request -> request.getAttachmentKeys().stream()).toList();
+    }
+
+    /** Maps every attachment key to the month of the request's last day. */
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional(readOnly = true)
+    public Map<String, YearMonth> getMonthsByAttachmentKey() {
+        return requestRepository.findAttachmentMonths().stream()
+                .collect(Collectors.toMap(StoredFileMonth::objectKey, file -> YearMonth.parse(file.month()),
+                        (first, second) -> first));
+    }
+
+    private OffsetDateTime startOf(YearMonth month) {
+        return month.atDay(1).atStartOfDay(VIETNAM).toOffsetDateTime();
+    }
+
+    private String auditName(Request request) {
+        return request.getForm().getName() + " – " + request.getUser().getFullName();
+    }
+
+    private Map<String, String> periodValues(Request request) {
+        Map<String, String> values = new HashMap<>();
+        values.put("startAt", AUDIT_TIME.format(request.getStartAt().atZoneSameInstant(VIETNAM)));
+        values.put("endAt", AUDIT_TIME.format(request.getEndAt().atZoneSameInstant(VIETNAM)));
+        return values;
     }
 
     /** Tells the next approvers it is their turn once nobody at the current level is left to decide. */

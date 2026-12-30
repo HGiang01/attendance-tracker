@@ -1,6 +1,7 @@
 package me.giangnguyen.attendancetracker.request;
 
 import jakarta.persistence.EntityManager;
+import me.giangnguyen.attendancetracker.audit.AuditService;
 import me.giangnguyen.attendancetracker.common.util.ImageStorageUtil;
 import me.giangnguyen.attendancetracker.form.Form;
 import me.giangnguyen.attendancetracker.form.FormService;
@@ -61,6 +62,7 @@ class RequestServiceTests {
     @Mock WorkflowService workflowService;
     @Mock ImageStorageUtil imageStorageUtil;
     @Mock NotificationService notificationService;
+    @Mock AuditService auditService;
     @InjectMocks RequestService requestService;
 
     private final UUID formId = UUID.randomUUID();
@@ -244,6 +246,8 @@ class RequestServiceTests {
         request.setId(UUID.randomUUID());
         request.setUser(requester);
         request.setForm(form);
+        request.setStartAt(OffsetDateTime.parse("2040-02-01T08:00:00+07:00"));
+        request.setEndAt(OffsetDateTime.parse("2040-02-01T17:00:00+07:00"));
         when(requestRepository.findPendingRequestForUpdate(request.getId())).thenReturn(Optional.of(request));
         when(requestApprovalRepository.findApprovalsByRequests(List.of(request.getId())))
                 .thenReturn(List.of(approvals));

@@ -1,5 +1,6 @@
 package me.giangnguyen.attendancetracker.user;
 
+import me.giangnguyen.attendancetracker.audit.AuditService;
 import me.giangnguyen.attendancetracker.common.exception.GlobalExceptionHandler;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -64,7 +65,8 @@ class UserControllerTests {
         user.setCreatedAt(CREATED_AT);
         user.setUpdatedAt(UPDATED_AT);
 
-        var service = new UserService(userRepository, mock(ShiftRepository.class), mock(PositionRepository.class));
+        var service = new UserService(userRepository, mock(ShiftRepository.class),
+                mock(PositionRepository.class), mock(AuditService.class));
         ProxyFactory proxy = new ProxyFactory(service);
         proxy.addAdvisor(AuthorizationManagerBeforeMethodInterceptor.preAuthorize());
         mockMvc = MockMvcBuilders.standaloneSetup(new UserController((UserService) proxy.getProxy()))

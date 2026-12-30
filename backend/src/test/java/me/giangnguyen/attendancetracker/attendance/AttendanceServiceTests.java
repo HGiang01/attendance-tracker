@@ -1,5 +1,8 @@
 package me.giangnguyen.attendancetracker.attendance;
 
+import me.giangnguyen.attendancetracker.attendance.setting.AttendanceSettings;
+import me.giangnguyen.attendancetracker.attendance.setting.AttendanceSettingsRepository;
+import me.giangnguyen.attendancetracker.audit.AuditService;
 import me.giangnguyen.attendancetracker.form.type.FormType;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -66,9 +69,19 @@ class AttendanceServiceTests {
     private final AttendanceRequest point = new AttendanceRequest(BigDecimal.TEN, BigDecimal.ONE);
 
     private final ImageStorageUtil storage = mock(ImageStorageUtil.class);
+    private final AttendanceSettingsRepository attendanceSettingsRepository = mock(AttendanceSettingsRepository.class);
     private final AttendanceService service = new AttendanceService(
             workDayRepository, workScheduleRepository, attendanceEventRepository, requestRepository, requestLimitService,
-            shiftService, userService, mock(ConsentService.class), storage);
+            shiftService, userService, mock(ConsentService.class), storage, attendanceSettingsRepository,
+            mock(AuditService.class));
+
+    private void useSettings(int graceWindowMinutes, int punchWindowMinutes) {
+        AttendanceSettings settings = new AttendanceSettings();
+        settings.setOfficeRadiusMeters(20);
+        settings.setGraceWindowMinutes((short) graceWindowMinutes);
+        settings.setPunchWindowMinutes((short) punchWindowMinutes);
+        when(attendanceSettingsRepository.findSettings()).thenReturn(Optional.of(settings));
+    }
 
     private AttendanceResponse punchAt(String time) {
         var now = date.atTime(LocalTime.parse(time)).atZone(ZoneId.of("Asia/Ho_Chi_Minh")).toOffsetDateTime();
@@ -100,9 +113,8 @@ class AttendanceServiceTests {
 
     @BeforeEach
     void setUp() {
-        ReflectionTestUtils.setField(service, "punchWindowMinutes", 30);
+        useSettings(15, 30);
         ReflectionTestUtils.setField(service, "requiredWorkingMinutes", 480);
-        ReflectionTestUtils.setField(service, "graceWindowMinutes", 15);
         user.setId(id);
         user.setDefaultWorkMode("OFFICE");
         user.setIsAttendanceRequired(true);
@@ -224,8 +236,10 @@ class AttendanceServiceTests {
     @Test
     void honorsConfiguredRequiredMinutesAndGrace() {
         ReflectionTestUtils.setField(service, "requiredWorkingMinutes", 470);
-        ReflectionTestUtils.setField(service, "graceWindowMinutes", 10);
+        useSettings(10, 30);
         punchAt("08:20");
+        // The day keeps the grace window it was created with.
+        useSettings(0, 30);
         var result = punchAt("17:00");
         assertEquals(460, result.workedMinutes());
         assertEquals("COMPLETED", result.status());
@@ -269,7 +283,7 @@ class AttendanceServiceTests {
 
     @Test
     void honorsCustomWindowForBothPunches() {
-        ReflectionTestUtils.setField(service, "punchWindowMinutes", 10);
+        useSettings(15, 10);
         assertThrows(InvalidWorkScheduleException.class, () -> punchAt("07:49:59"));
         assertEquals("EARLY", punchAt("07:50").schedules().getFirst().status());
         assertEquals("LATE", punchAt("17:10:01").schedules().getLast().status());

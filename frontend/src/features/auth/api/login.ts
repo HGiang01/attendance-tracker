@@ -21,6 +21,7 @@ export function loginErrorKey(error: unknown) {
     if (error.response?.status === 401) return "login.invalid"
     if (error.response?.data?.errorCode === "USER_INACTIVE")
       return "login.inactive"
+    if (error.response?.data?.errorCode === "USER_LOCKED") return "login.locked"
     if (!error.response) return "login.connection"
   }
   return "login.failed"

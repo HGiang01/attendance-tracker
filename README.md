@@ -29,9 +29,13 @@ Set these values in `frontend/.env` before starting Vite.
 ```dotenv
 VITE_COMPANY_LAT=<latitude in decimal degrees>
 VITE_COMPANY_LNG=<longitude in decimal degrees>
-VITE_COMPANY_BUFFER=<positive radius in metres>
 VITE_COMPANY_GPS_ACCURACY=50
 ```
+
+An admin sets the office radius, the allowed missing minutes and the punch
+window at `/admin/settings`. The database stores them in `attendance_settings`.
+Changes do not regrade earlier punches, and allowed missing minutes apply to
+work days created afterwards.
 
 The frontend checks GPS accuracy for all work modes and the company radius
 for office work only. Accuracy must be positive and strictly below
@@ -50,6 +54,39 @@ once per second while visible, with one request in flight. Address lookup sends
 coordinates rounded to four decimals to Nominatim. Set `VITE_NOMINATIM_URL`
 to a hosted or self-managed reverse endpoint for multi-user deployments.
 Review the [public service policy](https://operations.osmfoundation.org/policies/nominatim/).
+
+## Admin area
+
+Users with the `ADMIN` role go straight to `/admin` after login. They manage
+accounts, attendance settings, stored photos, month deletion and the audit log.
+They do not approve requests or edit working hours.
+
+Git ignores the migrations, so copy `V20__admin_area.sql` to each environment
+before starting the backend. No screen creates the first admin. Sign up
+normally, then run this in the database with the email of that account:
+
+```sql
+UPDATE users
+SET role = 'ADMIN',
+    is_active = true,
+    locked_at = NULL,
+    manager_id = NULL,
+    default_work_mode = 'OFFICE',
+    position_id = (SELECT id FROM positions WHERE level = 2 ORDER BY name LIMIT 1)
+WHERE email = '<email in lowercase>';
+```
+
+Admins review signups without a manager, including every level 2 signup. The
+chosen manager reviews the others. Locking an account revokes its refresh
+tokens, but an open session can last until its access token expires, up to one
+hour.
+
+Deleting a month removes its attendance, requests and files for everyone and
+cannot be undone. The database is cleared in one transaction and files are
+deleted afterwards. Failed files stay in `stored_file_deletions` and can be
+retried at `/admin/deletion`.
+
+`audit_logs` accepts inserts only. A trigger rejects updates and deletions.
 
 ## Password reset
 

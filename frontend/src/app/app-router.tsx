@@ -10,7 +10,7 @@ import {
   useLocation,
 } from "react-router"
 import { LoaderCircle } from "lucide-react"
-import { logout, useCurrentUser } from "@/features/auth"
+import { logout, useCurrentUser, useUserStore } from "@/features/auth"
 import { AccountConsent } from "@/features/consent"
 import { useRequestNotifications } from "@/features/notification"
 import { ManagerAttendancePage } from "@/pages/manager/manager-attendance-page"
@@ -19,6 +19,15 @@ import { RequestInboxPage } from "@/pages/manager/request-inbox-page"
 import { RequestDetailPage } from "@/pages/manager/request-detail-page"
 import { ProjectListPage } from "@/pages/manager/project-list-page"
 import { ProjectFormPage } from "@/pages/manager/project-form-page"
+import {
+  AuditLog,
+  MonthDeletion,
+  SettingsForm,
+  StorageUsage,
+  UserList,
+} from "@/features/admin"
+import { AdminPortalPage } from "@/pages/admin/admin-portal-page"
+import { AdminToolPage } from "@/pages/admin/admin-tool-page"
 import { portalRedirect } from "./portal-redirect"
 import { IntroductionPage } from "@/pages/introduction-page"
 import { SignupPage } from "@/pages/signup-page"
@@ -63,6 +72,19 @@ function PortalLayout() {
   )
 }
 
+const adminTools = [
+  ["users", UsersPanel],
+  ["settings", SettingsForm],
+  ["storage", StorageUsage],
+  ["deletion", MonthDeletion],
+  ["audit", AuditLog],
+] as const
+
+function UsersPanel() {
+  const adminId = useUserStore((state) => state.user?.id ?? "")
+  return <UserList adminId={adminId} />
+}
+
 export function AppRouter() {
   return (
     <BrowserRouter>
@@ -89,6 +111,18 @@ export function AppRouter() {
             element={<ProjectFormPage />}
           />
           <Route path="/manager/projects/new" element={<ProjectFormPage />} />
+          <Route path="/admin" element={<AdminPortalPage />} />
+          {adminTools.map(([tool, Panel]) => (
+            <Route
+              key={tool}
+              path={"/admin/" + tool}
+              element={
+                <AdminToolPage tool={tool}>
+                  <Panel />
+                </AdminToolPage>
+              }
+            />
+          ))}
         </Route>
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/help" element={<HelpPage />} />

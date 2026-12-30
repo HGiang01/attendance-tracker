@@ -1,5 +1,6 @@
 package me.giangnguyen.attendancetracker.auth;
 
+import me.giangnguyen.attendancetracker.audit.AuditService;
 import me.giangnguyen.attendancetracker.auth.dto.LoginRequest;
 import me.giangnguyen.attendancetracker.auth.token.TokenService;
 import me.giangnguyen.attendancetracker.auth.dto.SignupRequest;
@@ -38,7 +39,8 @@ class AuthServiceTests {
     private final TokenService tokens = spy(new TokenService(null, new BCryptPasswordEncoder(4), refreshTokens));
     private final ShiftRepository shiftRepository = mock(ShiftRepository.class);
     private final PositionRepository positions = mock(PositionRepository.class);
-    private final UserService userService = new UserService(users, shiftRepository, positions);
+    private final UserService userService = new UserService(users, shiftRepository, positions,
+            mock(AuditService.class));
     private final ConsentService consentService = mock(ConsentService.class);
     private final AuthService service = new AuthService(userService, mock(ProjectService.class), tokens, consentService,
             mock(StringRedisTemplate.class), mock(JavaMailSender.class));

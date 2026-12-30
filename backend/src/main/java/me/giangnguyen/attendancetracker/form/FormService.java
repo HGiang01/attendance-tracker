@@ -1,6 +1,8 @@
 package me.giangnguyen.attendancetracker.form;
 
 import lombok.RequiredArgsConstructor;
+import me.giangnguyen.attendancetracker.audit.AuditService;
+import me.giangnguyen.attendancetracker.audit.type.AuditAction;
 import me.giangnguyen.attendancetracker.form.dto.FormPolicyRequest;
 import me.giangnguyen.attendancetracker.form.dto.CreateFormRequest;
 import me.giangnguyen.attendancetracker.form.dto.FormPolicyResponse;
@@ -17,6 +19,7 @@ import me.giangnguyen.attendancetracker.form.policy.FormPolicyRepository;
 import me.giangnguyen.attendancetracker.form.type.FormType;
 import me.giangnguyen.attendancetracker.form.type.LimitPeriod;
 import me.giangnguyen.attendancetracker.form.type.LimitUnit;
+import me.giangnguyen.attendancetracker.user.User;
 import me.giangnguyen.attendancetracker.user.UserService;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -24,7 +27,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.OffsetDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 @Service
@@ -34,6 +40,7 @@ public class FormService {
     private final FormRepository formRepository;
     private final FormPolicyRepository formPolicyRepository;
     private final UserService userService;
+    private final AuditService auditService;
 
     @PreAuthorize("isAuthenticated()")
     public List<FormListItemResponse> list(String search) {
@@ -51,7 +58,7 @@ public class FormService {
     @PreAuthorize("hasRole('MANAGER')")
     @Transactional
     public FormResponse create(UUID userId, CreateFormRequest request) {
-        requireLevelTwo(userId);
+        User manager = requireLevelTwo(userId);
         validateLimit(request.type(), request.policy());
         String name = request.name().strip();
         if (formRepository.existsByTypeAndName(request.type(), name)) {
@@ -65,15 +72,18 @@ public class FormService {
         if (request.policy() != null) {
             savePolicy(form, request.policy(), new FormPolicy());
         }
-        return getFormResponse(form.getId(), true);
+        FormResponse created = getFormResponse(form.getId(), true);
+        auditService.recordChange(manager, AuditAction.FORM_CREATED, form.getId(), name, Map.of(), auditValues(created));
+        return created;
     }
 
     @PreAuthorize("hasRole('MANAGER')")
     @Transactional
     public FormResponse update(UUID userId, UUID id, UpdateFormRequest request) {
-        requireLevelTwo(userId);
+        User manager = requireLevelTwo(userId);
         validateLimit(request.type(), request.policy());
         Form form = lockForUpdate(id);
+        FormResponse previous = getFormResponse(id, true);
         if (form.getType() != request.type() && formRepository.isInUse(id)) {
             throw new FormInUseException();
         }
@@ -97,18 +107,25 @@ public class FormService {
             var policy = formPolicyRepository.findById(id).orElseGet(FormPolicy::new);
             savePolicy(form, request.policy(), policy);
         }
-        return getFormResponse(id, true);
+
+        FormResponse updated = getFormResponse(id, true);
+        if (!auditValues(updated).equals(auditValues(previous))) {
+            auditService.recordChange(manager, AuditAction.FORM_UPDATED, id, name, auditValues(previous), auditValues(updated));
+        }
+        return updated;
     }
 
     @PreAuthorize("hasRole('MANAGER')")
     @Transactional
     public void delete(UUID userId, UUID id) {
-        requireLevelTwo(userId);
+        User manager = requireLevelTwo(userId);
         Form form = lockForUpdate(id);
         if (formRepository.hasRequests(id)) {
             throw new FormInUseException();
         }
 
+        auditService.recordChange(manager, AuditAction.FORM_DELETED, id, form.getName(),
+                auditValues(getFormResponse(id, true)), Map.of());
         formPolicyRepository.deleteById(id);
         formRepository.delete(form);
         formRepository.flush();
@@ -188,14 +205,28 @@ public class FormService {
                 .orElse(null);
     }
 
-    private boolean canManage(UUID userId) {
-        var user = userService.getActiveUser(userId);
-        return "MANAGER".equals(user.getRole()) && user.getPosition() != null && user.getPosition().getLevel() == 2;
+    private Map<String, String> auditValues(FormResponse form) {
+        // HashMap accepts missing limits.
+        Map<String, String> values = new HashMap<>();
+        values.put("type", form.type());
+        values.put("name", form.name());
+        FormPolicyResponse policy = form.policy();
+        if (policy != null) {
+            values.put("description", policy.description());
+            values.put("limitValue", policy.limitValue() == null
+                    ? null : policy.limitValue().stripTrailingZeros().toPlainString());
+            values.put("limitUnit", Objects.toString(policy.limitUnit(), null));
+            values.put("limitPeriod", Objects.toString(policy.limitPeriod(), null));
+            values.put("legalBasis", policy.legalBasis());
+        }
+        return values;
     }
 
-    private void requireLevelTwo(UUID userId) {
-        if (!canManage(userId)) {
+    private User requireLevelTwo(UUID userId) {
+        User user = userService.getActiveUser(userId);
+        if (!"MANAGER".equals(user.getRole()) || user.getPosition() == null || user.getPosition().getLevel() != 2) {
             throw new AccessDeniedException("Only level 2 managers can manage forms");
         }
+        return user;
     }
 }

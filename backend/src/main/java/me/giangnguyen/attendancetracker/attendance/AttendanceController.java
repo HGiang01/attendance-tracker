@@ -25,12 +25,18 @@ import me.giangnguyen.attendancetracker.attendance.dto.AttendanceMonthResponse;
 import me.giangnguyen.attendancetracker.attendance.dto.AttendanceMonthSummaryResponse;
 import me.giangnguyen.attendancetracker.attendance.dto.AttendanceResponse;
 import me.giangnguyen.attendancetracker.attendance.dto.AttendanceMonthTotalsResponse;
+import me.giangnguyen.attendancetracker.attendance.dto.AttendanceSettingsResponse;
 
 @RestController
 @RequestMapping("/api/v1/attendance")
 @RequiredArgsConstructor
 public class AttendanceController {
     private final AttendanceService attendanceService;
+
+    @GetMapping("/settings")
+    public ResponseEntity<AttendanceSettingsResponse> getSettings() {
+        return ResponseEntity.ok(attendanceService.getSettings());
+    }
 
     @GetMapping("/months/{month}")
     public ResponseEntity<AttendanceMonthTotalsResponse> getAllUsersAttendanceByMonth(

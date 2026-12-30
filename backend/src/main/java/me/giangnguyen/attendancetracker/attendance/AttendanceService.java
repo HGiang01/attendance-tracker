@@ -21,6 +21,7 @@ import java.util.stream.Stream;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -30,6 +31,11 @@ import me.giangnguyen.attendancetracker.attendance.day.WorkDayRepository;
 import me.giangnguyen.attendancetracker.attendance.dto.AttendanceMonthResponse;
 import me.giangnguyen.attendancetracker.attendance.dto.AttendanceMonthSummaryResponse;
 import me.giangnguyen.attendancetracker.attendance.dto.AttendanceRequest;
+import me.giangnguyen.attendancetracker.attendance.dto.AttendanceSettingsResponse;
+import me.giangnguyen.attendancetracker.attendance.dto.UpdateAttendanceSettingsRequest;
+import me.giangnguyen.attendancetracker.attendance.setting.AttendanceSettings;
+import me.giangnguyen.attendancetracker.attendance.setting.AttendanceSettingsRepository;
+import me.giangnguyen.attendancetracker.attendance.type.MonthAttendanceCount;
 import me.giangnguyen.attendancetracker.attendance.type.AttendanceMonthRow;
 import me.giangnguyen.attendancetracker.attendance.type.AttendancePlan;
 import me.giangnguyen.attendancetracker.attendance.dto.AttendanceResponse;
@@ -41,7 +47,10 @@ import me.giangnguyen.attendancetracker.attendance.exception.LeaveDayException;
 import me.giangnguyen.attendancetracker.attendance.exception.NonWorkingDayException;
 import me.giangnguyen.attendancetracker.attendance.schedule.WorkSchedule;
 import me.giangnguyen.attendancetracker.attendance.schedule.WorkScheduleRepository;
+import me.giangnguyen.attendancetracker.audit.AuditService;
+import me.giangnguyen.attendancetracker.audit.type.AuditAction;
 import me.giangnguyen.attendancetracker.common.exception.InvalidImageException;
+import me.giangnguyen.attendancetracker.common.type.StoredFileMonth;
 import me.giangnguyen.attendancetracker.common.util.ImageStorageUtil;
 import me.giangnguyen.attendancetracker.consent.ConsentService;
 import me.giangnguyen.attendancetracker.form.type.FormType;
@@ -68,15 +77,11 @@ public class AttendanceService {
     private final UserService userService;
     private final ConsentService consentService;
     private final ImageStorageUtil imageStorage;
-
-    @Value("${app.attendance.punch-window-minutes}")
-    private int punchWindowMinutes;
+    private final AttendanceSettingsRepository attendanceSettingsRepository;
+    private final AuditService auditService;
 
     @Value("${app.attendance.required-working-minutes}")
     private int requiredWorkingMinutes;
-
-    @Value("${app.attendance.grace-window-minutes}")
-    private int graceWindowMinutes;
 
     @Transactional(readOnly = true)
     @PreAuthorize("hasRole('MANAGER')")
@@ -110,7 +115,7 @@ public class AttendanceService {
                 if (!selectedDates.contains(day.getWorkDate())) continue;
 
                 hasSelectedHours = true;
-                if (meetsRequiredMinutes(day.getWorkedMinutes())) workDays++;
+                if (meetsRequiredMinutes(day)) workDays++;
                 overtimeSeconds += extraSeconds;
             }
             if (hasMonthlyHours) users.add(user);
@@ -134,7 +139,8 @@ public class AttendanceService {
                 .collect(Collectors.groupingBy(slot -> slot.getWorkDay().getId()));
 
         var rows = new ArrayList<AttendanceMonthRow>();
-        for (var user : userService.getUsersWithRequiredAttendance()) {
+        for (var user : userService.getUsersWithRequiredAttendanceSince(
+                start.atStartOfDay(ZONE).toOffsetDateTime())) {
             var days = daysByUser.getOrDefault(user.getId(), Map.of());
             var marks = start.datesUntil(end.plusDays(1)).map(date -> {
                 var day = days.get(date);
@@ -145,13 +151,78 @@ public class AttendanceService {
         return AttendanceMonthWorkbook.write(month, rows);
     }
 
+    @Transactional(readOnly = true)
+    public AttendanceSettingsResponse getSettings() {
+        return toSettingsResponse(attendanceSettingsRepository.findSettings().orElseThrow());
+    }
+
+    @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
+    public AttendanceSettingsResponse updateSettings(User admin, UpdateAttendanceSettingsRequest request) {
+        AttendanceSettings settings = attendanceSettingsRepository.findSettingsForUpdate().orElseThrow();
+        AttendanceSettingsResponse oldSettings = toSettingsResponse(settings);
+
+        settings.setOfficeRadiusMeters(request.officeRadiusMeters());
+        settings.setGraceWindowMinutes(request.graceWindowMinutes().shortValue());
+        settings.setPunchWindowMinutes(request.punchWindowMinutes().shortValue());
+
+        AttendanceSettingsResponse newSettings = toSettingsResponse(settings);
+        if (!newSettings.equals(oldSettings)) {
+            auditService.recordChange(admin, AuditAction.SETTINGS_UPDATED, null, "attendance",
+                    settingsAuditValues(oldSettings), settingsAuditValues(newSettings));
+        }
+        return newSettings;
+    }
+
+    private AttendanceSettingsResponse toSettingsResponse(AttendanceSettings settings) {
+        return new AttendanceSettingsResponse(settings.getOfficeRadiusMeters(), settings.getGraceWindowMinutes(),
+                settings.getPunchWindowMinutes());
+    }
+
+    private Map<String, String> settingsAuditValues(AttendanceSettingsResponse settings) {
+        return Map.of(
+                "officeRadiusMeters", String.valueOf(settings.officeRadiusMeters()),
+                "graceWindowMinutes", String.valueOf(settings.graceWindowMinutes()),
+                "punchWindowMinutes", String.valueOf(settings.punchWindowMinutes()));
+    }
+
+    /** Counts what deleteAttendanceByMonth would delete. */
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMIN')")
+    public MonthAttendanceCount countAttendanceByMonth(YearMonth month) {
+        return workDayRepository.countAttendanceInPeriod(month.atDay(1), month.atEndOfMonth());
+    }
+
+    /** Deletes the month for every user and returns the keys of the punch photos. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    @PreAuthorize("hasRole('ADMIN')")
+    public List<String> deleteAttendanceByMonth(YearMonth month) {
+        var start = month.atDay(1);
+        var end = month.atEndOfMonth();
+        var photoKeys = attendanceEventRepository.findPhotoKeysInPeriod(start, end);
+
+        attendanceEventRepository.deleteEventsInPeriod(start, end);
+        workScheduleRepository.deleteSchedulesInPeriod(start, end);
+        workDayRepository.deleteWorkDaysInPeriod(start, end);
+        return photoKeys;
+    }
+
+    /** Maps every punch photo key to the month of its work day. */
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMIN')")
+    public Map<String, YearMonth> getMonthsByPhotoKey() {
+        return attendanceEventRepository.findPhotoMonths().stream()
+                .collect(Collectors.toMap(StoredFileMonth::objectKey, file -> YearMonth.parse(file.month()),
+                        (first, second) -> first));
+    }
+
     private String markWorkDay(WorkDay day, List<WorkSchedule> slots) {
         var plan = new AttendancePlan(day, slots);
         var regular = regularSchedules(plan);
         String mark = "";
         if ("LEAVE".equals(day.getStatus())) {
-            mark = meetsRequiredMinutes(day.getWorkedMinutes()) ? "HL" : "KL";
-        } else if (!regular.isEmpty() && meetsRequiredMinutes(day.getWorkedMinutes())) {
+            mark = meetsRequiredMinutes(day) ? "HL" : "KL";
+        } else if (!regular.isEmpty() && meetsRequiredMinutes(day)) {
             mark = switch (regular.getFirst().getWorkMode()) {
                 case "BUSINESS_TRIP" -> "C";
                 case "FIELD" -> "N";
@@ -531,6 +602,7 @@ public class AttendanceService {
         workDay.setWorkDate(date);
         workDay.setProject(project);
         workDay.setShift(shift);
+        workDay.setGraceWindowMinutes((short) getSettings().graceWindowMinutes());
         return workDay;
     }
 
@@ -659,7 +731,7 @@ public class AttendanceService {
             return;
         }
         creditWorkedMinutes(workDay, required);
-        if (meetsRequiredMinutes(workDay.getWorkedMinutes())) {
+        if (meetsRequiredMinutes(workDay)) {
             workDay.setStatus("COMPLETED");
         } else if (isAdjustment || required.isEmpty()) {
             workDay.setStatus("INCOMPLETE");
@@ -815,8 +887,8 @@ public class AttendanceService {
 
     // An approved late arrival keeps check-in open until one window after the approved time.
     private boolean isCheckInOpen(WorkSchedule checkIn, List<Request> absences, OffsetDateTime now) {
-        return !now.isBefore(checkIn.getScheduledTime().minusMinutes(punchWindowMinutes))
-                && !now.isAfter(expectedTime(checkIn, absences).plusMinutes(punchWindowMinutes));
+        return !now.isBefore(checkIn.getScheduledTime().minusMinutes(punchWindowMinutes()))
+                && !now.isAfter(expectedTime(checkIn, absences).plusMinutes(punchWindowMinutes()));
     }
 
     private WorkSchedule resolveOfficeSchedule(List<WorkSchedule> schedules, List<Request> absences,
@@ -844,7 +916,7 @@ public class AttendanceService {
         }
 
         // Switch to the afternoon pair when its check-in window opens.
-        int offset = now.isBefore(schedules.get(2).getScheduledTime().minusMinutes(punchWindowMinutes)) ? 0 : 2;
+        int offset = now.isBefore(schedules.get(2).getScheduledTime().minusMinutes(punchWindowMinutes())) ? 0 : 2;
         return resolvePhotoSchedule(schedules.get(offset), schedules.get(offset + 1), absences, now);
     }
 
@@ -858,7 +930,7 @@ public class AttendanceService {
 
     private WorkSchedule resolvePhotoSchedule(WorkSchedule entry, WorkSchedule exit, List<Request> absences,
             OffsetDateTime now) {
-        if (!now.isBefore(expectedTime(exit, absences).minusMinutes(punchWindowMinutes))) {
+        if (!now.isBefore(expectedTime(exit, absences).minusMinutes(punchWindowMinutes()))) {
             return exit;
         }
         return isCheckInOpen(entry, absences, now) ? entry : null;
@@ -868,7 +940,7 @@ public class AttendanceService {
         var scheduledTime = schedule.getScheduledTime();
         if ("CHECK_OUT".equals(schedule.getEventType())) {
             if (punchTime.isBefore(scheduledTime)) return "EARLY";
-            return punchTime.isAfter(scheduledTime.plusMinutes(punchWindowMinutes)) ? "LATE" : "DEDICATED";
+            return punchTime.isAfter(scheduledTime.plusMinutes(punchWindowMinutes())) ? "LATE" : "DEDICATED";
         }
         return punchTime.isAfter(scheduledTime) ? "LATE" : "EARLY";
     }
@@ -892,11 +964,15 @@ public class AttendanceService {
 
         regular.stream().filter(slot -> slot.getEvent() == null).forEach(slot -> slot.setStatus("MISSED"));
         creditWorkedMinutes(workDay, regular);
-        workDay.setStatus(meetsRequiredMinutes(workDay.getWorkedMinutes()) ? "COMPLETED" : "INCOMPLETE");
+        workDay.setStatus(meetsRequiredMinutes(workDay) ? "COMPLETED" : "INCOMPLETE");
     }
 
-    private boolean meetsRequiredMinutes(int workedMinutes) {
-        return workedMinutes + graceWindowMinutes >= requiredWorkingMinutes;
+    private boolean meetsRequiredMinutes(WorkDay workDay) {
+        return workDay.getWorkedMinutes() + workDay.getGraceWindowMinutes() >= requiredWorkingMinutes;
+    }
+
+    private int punchWindowMinutes() {
+        return getSettings().punchWindowMinutes();
     }
 
     private int calculateWorkedMinutes(WorkDay workDay, List<WorkSchedule> regular) {

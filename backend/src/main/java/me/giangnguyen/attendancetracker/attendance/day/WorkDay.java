@@ -58,6 +58,10 @@ public class WorkDay {
     @Column(name = "ot_minutes", nullable = false)
     private Short otMinutes = 0;
 
+    // Fixed when the day is created, so changing the setting never regrades it.
+    @Column(name = "grace_window_minutes", nullable = false, updatable = false)
+    private Short graceWindowMinutes = 15;
+
     @Column(name = "status", nullable = false, length = Integer.MAX_VALUE)
     private String status = "PENDING";
 
