@@ -30,4 +30,5 @@ export default defineConfig({
       "@": resolve(import.meta.dirname, "./src"),
     },
   },
+  envDir: resolve(import.meta.dirname, ".."),
 })
