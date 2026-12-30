@@ -1,7 +1,9 @@
 package me.giangnguyen.attendancetracker.common.config;
 
 import me.giangnguyen.attendancetracker.form.FormService;
+import me.giangnguyen.attendancetracker.project.ProjectRepository;
 import me.giangnguyen.attendancetracker.support.AdminTestUsers;
+import me.giangnguyen.attendancetracker.user.PositionRepository;
 import me.giangnguyen.attendancetracker.user.UserService;
 import me.giangnguyen.attendancetracker.user.dto.UpdateProfileRequest;
 import org.junit.jupiter.api.AfterEach;
@@ -15,13 +17,16 @@ import org.springframework.http.MediaType;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.test.context.TestSecurityContextHolder;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.interceptor.TransactionInterceptor;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -30,6 +35,8 @@ class CacheTests extends AdminTestUsers {
     @Autowired CacheManager cacheManager;
     @Autowired FormService formService;
     @Autowired UserService userService;
+    @MockitoSpyBean ProjectRepository projectRepository;
+    @MockitoSpyBean PositionRepository positionRepository;
 
     @BeforeEach
     @AfterEach
@@ -39,6 +46,22 @@ class CacheTests extends AdminTestUsers {
 
     private String read(MockHttpServletRequestBuilder request) throws Exception {
         return call(director, "MANAGER", request).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    }
+
+    @Test
+    void emptyListsAreNotCached() throws Exception {
+        doReturn(List.of()).when(projectRepository).findAllByOrderByNameAsc();
+        doReturn(List.of()).when(positionRepository).findSignupPositions();
+
+        String empty = read(get("/api/v1/auth/signup-options"));
+        assertTrue(empty.contains("\"positions\":[]") && empty.contains("\"projects\":[]"), empty);
+
+        reset(projectRepository, positionRepository);
+        String filled = read(get("/api/v1/auth/signup-options"));
+        assertFalse(filled.contains("\"positions\":[]") || filled.contains("\"projects\":[]"), filled);
+        assertEquals(filled, read(get("/api/v1/auth/signup-options")));
+        verify(projectRepository).findAllByOrderByNameAsc();
+        verify(positionRepository).findSignupPositions();
     }
 
     @Test

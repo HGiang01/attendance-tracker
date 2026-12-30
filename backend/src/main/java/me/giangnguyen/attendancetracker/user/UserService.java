@@ -236,7 +236,7 @@ public class UserService {
     }
 
     @Transactional(readOnly = true)
-    @Cacheable("signupOptions")
+    @Cacheable(cacheNames = "signupOptions", unless = "#result.positions().isEmpty()")
     public SignupOptions getSignupOptions() {
         return new SignupOptions(userRepository.findSignupManagers(), positionRepository.findSignupPositions());
     }

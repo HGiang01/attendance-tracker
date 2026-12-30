@@ -151,7 +151,8 @@ spring:
 
 Redis keeps four lists that rarely change for up to one hour: forms, projects
 with their shifts, signup options and attendance settings. Saving a change
-through the application clears the matching list after the commit. After editing
+through the application clears the matching list after the commit. Empty project
+and position lists are not kept, so the first deployment needs no clearing. After editing
 these tables directly in the database, wait an hour or delete the key, such as
 `forms::all`. Without Redis the application reads PostgreSQL. The Redis settings
 above are enough. `backend/build.gradle` turns the cache off for tests.

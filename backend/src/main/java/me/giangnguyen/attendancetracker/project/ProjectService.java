@@ -48,7 +48,7 @@ public class ProjectService {
     private final AttendanceService attendanceService;
     private final AuditService auditService;
 
-    @Cacheable("projectOptions")
+    @Cacheable(cacheNames = "projectOptions", unless = "#result.isEmpty()")
     public List<ProjectOption> getProjectOptions() {
         return projectRepository.findAllByOrderByNameAsc().stream()
                 .map(project -> new ProjectOption(project.getId(), project.getName(),
