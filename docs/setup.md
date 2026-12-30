@@ -57,15 +57,44 @@ coordinates rounded to four decimals to Nominatim. Set `VITE_NOMINATIM_URL`
 to a hosted or self-managed reverse endpoint for multi-user deployments.
 Review the [public service policy](https://operations.osmfoundation.org/policies/nominatim/).
 
+## First deployment
+
+Git ignores the migrations and `application.yaml`. Copy
+`backend/src/main/resources/db/migration/` and
+`backend/src/main/resources/application.yaml` to the server before building there,
+or build the jar locally and copy it. The jar contains both, so keep it private.
+
+Start the backend once so it creates the tables, attendance settings and form
+types. Then create the first position, office project, shift and admin from the
+repository root. The script asks for each value:
+
+```shell
+docker compose cp backend/scripts/initial-data.sql postgres:/tmp/initial-data.sql
+docker compose exec postgres sh -c 'psql -U $POSTGRES_USER -d $POSTGRES_DB -f /tmp/initial-data.sql'
+```
+
+The script saves everything or nothing and stops if the database already has an
+account.
+
+The admin has no password. Open the login page and choose "Quên mật khẩu?" to set
+one, which needs working email settings. Then:
+
+1. The admin adds the other positions at `/admin/positions`.
+2. Level 2 managers sign up and the admin approves them.
+3. A level 2 manager creates projects with shifts and a workflow for each form.
+   Employees cannot send a form without a workflow.
+
+Nobody can edit the first project in the application because no manager created
+it, so check its name, address and shift before pressing Enter on the last value.
+
 ## Admin area
 
 Users with the `ADMIN` role go straight to `/admin` after login. They manage
 accounts, positions, attendance settings, stored photos, month deletion and the
 audit log. They do not approve requests or edit working hours.
 
-Git ignores the migrations, so copy `V20__admin_area.sql` to each environment
-before starting the backend. No screen creates the first admin. Sign up
-normally, then run this in the database with the email of that account:
+If the database already has accounts but no admin, sign up normally, then run
+this in the database with the email of that account:
 
 ```sql
 UPDATE users
