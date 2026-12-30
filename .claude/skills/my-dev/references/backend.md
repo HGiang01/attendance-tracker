@@ -33,6 +33,8 @@ backend/src/main/java/<base package>/
 - When defining REST controllers, use one plural resource path, keep only mapped operations and order corresponding service methods consistently before private helpers.
 - When writing repository queries, name methods for the data returned, place each parameter on its own line for multiline signatures and keep SQL and search pattern escaping in the repository. Prefer Spring Data escape() for literal LIKE searches.
 - When processing images, isolate format-specific logic in helper methods and release temporary caches and resources on both success and failure instead of relying on garbage collection for cleanup.
+- When building an area for one role that spans several features, put it in one package with a single controller and service that call the other features' services instead of adding a small controller and service per function.
+- When naming classes, methods and variables, state what they hold or do (oldAssignment, monthsByPhotoKey, UndeletedFilesResponse) instead of vague names like previous, data, file or management.
 - When running a job at startup and on a schedule, enable scheduling in application configuration and use separate handlers calling a transactional service or repository instead of combining triggers and transactions on one method.
 - When defining records or DTOs used by a service, place them in separate feature files instead of declaring them inside the service.
 - When testing time-dependent calculations, pass the timestamp to the calculation instead of adding a feature-specific Spring configuration solely for tests.
