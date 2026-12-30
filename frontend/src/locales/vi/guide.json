@@ -1,0 +1,121 @@
+{
+  "title": "Hướng dẫn sử dụng",
+  "where": "Mở từ",
+  "note": "Lưu ý",
+  "employee": {
+    "title": "Nhân viên",
+    "punch": {
+      "title": "Chấm công",
+      "where": "Trang chủ",
+      "steps": [
+        "Bấm “Đồng ý” rồi cho phép trình duyệt dùng vị trí. Chỉ cần làm lần đầu.",
+        "Chờ màn hình báo “Trong phạm vi” (văn phòng) hoặc “Đã định vị” (ngoại nghiệp, công tác).",
+        "Văn phòng: bấm “Chấm công”. Ngoại nghiệp, công tác, tăng ca: bấm “Chụp ảnh lần 1” tại nơi làm việc.",
+        "Làm lại khi ra ca. Ngoại nghiệp chấm 4 lần mỗi ngày, các hình thức khác chấm 2 lần."
+      ],
+      "note": "Nút bị mờ? Kiểm tra bạn đã đến giờ chấm, đứng đủ gần văn phòng và ở nơi thoáng để GPS chính xác hơn."
+    },
+    "requests": {
+      "title": "Gửi đơn từ",
+      "where": "Menu → Đơn từ",
+      "steps": [
+        "Bấm “Đăng ký đơn từ”, chọn loại đơn.",
+        "Chọn ngày, giờ, nhập lý do. Đính kèm ảnh hoặc PDF nếu có, tối đa 5 MB.",
+        "Bấm “Tìm người duyệt” rồi chọn một người trong danh sách.",
+        "Bấm “Gửi yêu cầu xét duyệt”."
+      ],
+      "note": "Nếu thấy cảnh báo vượt hạn mức, bạn vẫn gửi được. Riêng đơn nghỉ, phần vượt sẽ không được tính công."
+    },
+    "tracking": {
+      "title": "Theo dõi đơn",
+      "where": "Menu → Đơn từ",
+      "steps": [
+        "Xem trạng thái ngay trên từng đơn trong danh sách “Đơn đã gửi”.",
+        "Bấm các nút phía trên danh sách để chỉ xem đơn chờ duyệt, đã duyệt hoặc bị từ chối.",
+        "Khi có kết quả, thông báo hiện trên màn hình. Bấm vào để mở đơn.",
+        "Gửi nhầm? Bấm “Xóa đơn” khi đơn còn chờ duyệt, rồi gửi lại."
+      ],
+      "note": "Đơn đã được xử lý thì không xóa được."
+    },
+    "history": {
+      "title": "Xem lại công",
+      "where": "Menu → Tài khoản",
+      "steps": [
+        "Mở mục “Lịch trình ngày”, bấm vào một ngày trên lịch.",
+        "Xem giờ vào, giờ ra, ảnh và số giờ đã làm của ngày đó.",
+        "Mở mục “Tổng kết tháng” để xem ngày công, ngày nghỉ và biểu đồ.",
+        "Chạm vào cột trên biểu đồ để xem giờ đi trễ, về sớm, tăng ca của ngày."
+      ],
+      "note": "Quên chấm công? Vào Menu → Đơn từ và gửi đơn đề nghị cập nhật công."
+    },
+    "account": {
+      "title": "Tài khoản",
+      "where": "Menu → Tài khoản",
+      "steps": [
+        "Chưa có tài khoản: bấm “Đăng ký”, chọn quản lý của bạn và chờ duyệt.",
+        "Đổi mật khẩu: bấm “Đổi mật khẩu”. Nếu quên, bấm “Quên mật khẩu?” ở trang đăng nhập.",
+        "Nhập email, bấm “Gửi mã”, rồi nhập mã 6 số nhận được cùng mật khẩu mới.",
+        "Đổi ngôn ngữ hoặc giao diện sáng, tối trong Menu."
+      ],
+      "note": "Mã có hiệu lực 5 phút. Không gửi mã cho bất kỳ ai."
+    }
+  },
+  "manager": {
+    "title": "Quản lý",
+    "approvals": {
+      "title": "Duyệt đơn",
+      "where": "Menu → Cổng quản lý",
+      "steps": [
+        "Xem các đơn chờ bạn duyệt ngay bên dưới các ô chức năng.",
+        "Bấm “Chi tiết” để đọc lý do, xem tệp minh chứng và những người duyệt khác.",
+        "Bấm “Duyệt đơn” hoặc “Từ chối”.",
+        "Đọc cảnh báo nếu có: ngày nhân viên đã chấm công sẽ giữ nguyên lịch."
+      ],
+      "note": "Đơn có hai cấp duyệt thì cấp 1 duyệt trước. Công chỉ được cập nhật khi mọi người đã duyệt."
+    },
+    "activation": {
+      "title": "Duyệt tài khoản mới",
+      "where": "Cổng quản lý → Tiếp nhận đơn từ",
+      "steps": [
+        "Chọn “Kích hoạt tài khoản”.",
+        "Đối chiếu họ tên, CCCD, chức vụ, dự án và ca làm việc.",
+        "Bấm “Kích hoạt” nếu đúng, “Từ chối” nếu sai.",
+        "Báo nhân viên đăng nhập, hoặc đăng ký lại nếu bị từ chối."
+      ],
+      "note": "Bạn chỉ thấy người đã chọn bạn làm quản lý. Từ chối sẽ xóa hẳn đăng ký đó."
+    },
+    "attendance": {
+      "title": "Theo dõi chấm công",
+      "where": "Cổng quản lý → Quản lý chấm công",
+      "steps": [
+        "Chọn tháng cần xem.",
+        "Lọc theo cả tháng, ngày lẻ hoặc khoảng ngày, dự án và nhân viên.",
+        "Xem ngày công ở chiều cao cột, giờ tăng ca ở số trong ngoặc.",
+        "Bấm “Xuất Excel” để tải bảng công của cả tháng."
+      ],
+      "note": "File Excel luôn gồm mọi nhân viên trong tháng, không theo bộ lọc. Cột tổng để trống cho kế toán."
+    },
+    "projects": {
+      "title": "Dự án và ca",
+      "where": "Cổng quản lý → Quản lý dự án",
+      "steps": [
+        "Bấm “Tạo dự án mới”, nhập tên, địa điểm và ngày bắt đầu.",
+        "Nhập giờ làm, giờ nghỉ và chọn ngày làm việc của ca. Bấm “Thêm ca” nếu có nhiều ca.",
+        "Bấm “Lưu dự án”. Nhân viên chọn được dự án ngay.",
+        "Cần sửa: tìm dự án trong danh sách rồi bấm “Chỉnh sửa”."
+      ],
+      "note": "Chỉ người tạo mới sửa được. Dự án đã có chấm công thì chỉ gia hạn được ngày kết thúc."
+    },
+    "forms": {
+      "title": "Loại đơn và quy trình",
+      "where": "Cổng quản lý → Đơn từ và quy trình",
+      "steps": [
+        "Bấm “Thêm loại đơn”, đặt tên và nhập hạn mức nếu có.",
+        "Bấm biểu tượng bánh răng trên thẻ để cấu hình quy trình.",
+        "Thêm điều kiện và chọn cấp duyệt. Đặt “Chỉ xét cấp” ở cuối để nhận các đơn còn lại.",
+        "Bấm “Lưu cấu hình quy trình”. Nhân viên gửi được đơn này từ lúc đó."
+      ],
+      "note": "Chỉ quản lý cấp 2 thêm và sửa được. Biểu tượng đỏ nghĩa là loại đơn chưa có quy trình nên chưa gửi được."
+    }
+  }
+}

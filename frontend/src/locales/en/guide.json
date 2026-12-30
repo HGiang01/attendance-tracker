@@ -1,0 +1,121 @@
+{
+  "title": "User guide",
+  "where": "Open from",
+  "note": "Note",
+  "employee": {
+    "title": "Employees",
+    "punch": {
+      "title": "Attendance",
+      "where": "Home page",
+      "steps": [
+        "Give your consent, then allow the browser to use your location. This is needed only the first time.",
+        "Wait until the screen shows that you are in range (office) or located (field work, business trips).",
+        "Office: press the punch button. Field work, trips and overtime: take the photo at your workplace.",
+        "Do the same when you leave. Field work needs 4 punches a day, other modes need 2."
+      ],
+      "note": "Is the button disabled? Check that punching is open, that you are close enough to the office and that you stand in the open for better GPS."
+    },
+    "requests": {
+      "title": "Send a request",
+      "where": "Menu → Requests",
+      "steps": [
+        "Start a new request and choose its type.",
+        "Choose the dates and times and enter the reason. Attach a photo or PDF of up to 5 MB if you have one.",
+        "Look up the approvers and choose one from the list.",
+        "Send the request."
+      ],
+      "note": "You can still send a request above the limit. For leave, the part above the limit is not counted as work."
+    },
+    "tracking": {
+      "title": "Track your requests",
+      "where": "Menu → Requests",
+      "steps": [
+        "See the status on each request in the list.",
+        "Filter by pending, approved or rejected.",
+        "A notification appears when a request is decided. Press it to open the request.",
+        "Sent by mistake? Delete the request while it is pending and send a new one."
+      ],
+      "note": "A decided request cannot be deleted."
+    },
+    "history": {
+      "title": "Review your attendance",
+      "where": "Menu → Account",
+      "steps": [
+        "Open the daily schedule and choose a day in the calendar.",
+        "See the punch times, photos and hours worked on that day.",
+        "Open the monthly summary to see workdays, leave and the chart.",
+        "Touch a column to see late arrival, early departure and overtime for that day."
+      ],
+      "note": "Forgot to punch? Send an attendance correction request from Menu → Requests."
+    },
+    "account": {
+      "title": "Account",
+      "where": "Menu → Account",
+      "steps": [
+        "No account yet: sign up, choose your manager and wait for approval.",
+        "To change the password, use the button on this page. If you forgot it, use the link on the login page.",
+        "Enter your email, request a code, then enter the 6 digits and the new password.",
+        "Change the language or the light and dark theme in the menu."
+      ],
+      "note": "The code is valid for 5 minutes. Never share it with anyone."
+    }
+  },
+  "manager": {
+    "title": "Managers",
+    "approvals": {
+      "title": "Approve requests",
+      "where": "Menu → Manager portal",
+      "steps": [
+        "Find the requests waiting for you below the tiles.",
+        "Open the details to read the reason and see the evidence and the other approvers.",
+        "Approve or reject the request.",
+        "Read the warning if there is one: days with recorded punches keep their schedule."
+      ],
+      "note": "With two levels, level 1 decides first. Attendance is updated only when everyone has approved."
+    },
+    "activation": {
+      "title": "Approve new accounts",
+      "where": "Manager portal → Request inbox",
+      "steps": [
+        "Choose account activation.",
+        "Check the name, citizen ID, position, project and shift.",
+        "Activate the account if it is right, reject it if not.",
+        "Tell the employee to sign in, or to sign up again after a rejection."
+      ],
+      "note": "You only see people who chose you as their manager. Rejecting deletes the signup."
+    },
+    "attendance": {
+      "title": "Follow attendance",
+      "where": "Manager portal → Attendance",
+      "steps": [
+        "Choose the month.",
+        "Filter by the full month, single days or a range, by project and by employee.",
+        "Read workdays from the column height and overtime from the number in brackets.",
+        "Export to Excel to download the timesheet of the month."
+      ],
+      "note": "The Excel file always has every employee of the month and ignores the filters. Totals stay empty for the accountant."
+    },
+    "projects": {
+      "title": "Projects and shifts",
+      "where": "Manager portal → Projects",
+      "steps": [
+        "Create a project with its name, location and start date.",
+        "Enter the working hours, break and working days of the shift. Add more shifts if needed.",
+        "Save the project. Employees can choose it right away.",
+        "To change it, find the project in the list and edit it."
+      ],
+      "note": "Only its creator can edit a project. Once it has attendance, only the end date can be extended."
+    },
+    "forms": {
+      "title": "Request types and workflows",
+      "where": "Manager portal → Request types",
+      "steps": [
+        "Add a type, name it and enter a limit if there is one.",
+        "Press the gear on its card to set up the workflow.",
+        "Add conditions and choose the approver level. Put a level-only condition last to accept all other requests.",
+        "Save the workflow. Employees can send this request from then on."
+      ],
+      "note": "Only level 2 managers can add and edit. A red icon means the type has no workflow, so it cannot be sent yet."
+    }
+  }
+}

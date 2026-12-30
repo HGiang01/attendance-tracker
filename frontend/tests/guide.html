@@ -1,0 +1,48 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<div id="root"></div>
+<script type="module">
+  import "/src/index.css"
+  import "/src/lib/i18n"
+  import i18n from "i18next"
+  import { createElement as h } from "react"
+  import { createRoot } from "react-dom/client"
+  import { MemoryRouter } from "react-router"
+  import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+  import { ThemeProvider } from "/src/app/providers/theme-provider"
+  import { api } from "/src/lib/axios"
+  import { GuidePage } from "/src/pages/guide-page"
+
+  const query = new URLSearchParams(location.search)
+  const role = query.get("role") ?? "MANAGER"
+  sessionStorage.setItem("access_token", "test")
+  api.defaults.adapter = async (config) => ({ config, status: 200, data: { id: "u", role, positionLevel: 1, isAttendanceRequired: true } })
+  await i18n.changeLanguage(query.get("lang") ?? "vi")
+  createRoot(document.querySelector("#root")).render(
+    h(QueryClientProvider, { client: new QueryClient() }, h(ThemeProvider, null, h(MemoryRouter, null, h(GuidePage)))))
+
+  const sleep = (ms = 400) => new Promise((resolve) => setTimeout(resolve, ms))
+  const topics = () => [...document.querySelectorAll("main > section > button")]
+  const panel = (topic) => document.getElementById(topic.getAttribute("aria-controls"))
+  try {
+    await sleep(800)
+    if (topics().length !== (role === "MANAGER" ? 10 : 5)) throw Error("topics " + topics().length)
+    for (const topic of topics()) {
+      topic.click()
+      await sleep(50)
+      if (panel(topic).querySelector("h3").textContent !== topic.textContent || panel(topic).querySelectorAll("li").length !== 4)
+        throw Error("panel does not follow " + topic.textContent)
+      if (topics().filter((item) => item.ariaExpanded === "true").length !== (role === "MANAGER" ? 2 : 1))
+        throw Error("each role keeps one selected topic")
+      if (document.documentElement.scrollWidth > innerWidth) throw Error("horizontal overflow")
+      if (innerWidth >= 1280 && innerHeight >= 600 && document.documentElement.scrollHeight > innerHeight)
+        throw Error("scrolls at " + innerHeight + " by " + (document.documentElement.scrollHeight - innerHeight) + " on " + topic.textContent)
+      if (topic.scrollWidth > topic.clientWidth) throw Error("label overflow " + topic.textContent)
+    }
+    topics()[Number(query.get("topic") ?? 0)].click()
+    document.body.dataset.result = "ok"
+  } catch (error) {
+    document.body.dataset.result = error.message
+  }
+</script>

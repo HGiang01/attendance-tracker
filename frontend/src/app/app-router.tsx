@@ -34,6 +34,7 @@ import { IntroductionPage } from "@/pages/introduction-page"
 import { SignupPage } from "@/pages/signup-page"
 import { LoginPage } from "@/pages/login-page"
 import { ForgotPasswordPage } from "@/pages/forgot-password-page"
+import { GuidePage } from "@/pages/guide-page"
 import { HelpPage } from "@/pages/help-page"
 import { PrivacyPage } from "@/pages/privacy-page"
 import { AttendancePage } from "@/pages/attendance-page"
@@ -127,6 +128,7 @@ export function AppRouter() {
           ))}
         </Route>
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/guide" element={<GuidePage />} />
         <Route path="/help" element={<HelpPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
       </Routes>

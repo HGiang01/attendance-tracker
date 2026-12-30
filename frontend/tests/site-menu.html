@@ -42,7 +42,7 @@
       trigger.click()
       await pause()
       const items = document.querySelectorAll('[role="menuitem"]')
-      if (items.length !== 3 || Array.from(items).some(item => item.textContent === i18n.t("common:account"))) {
+      if (items.length !== 4 || Array.from(items).some(item => item.textContent === i18n.t("common:account"))) {
         throw Error("Guest menu must hide Account")
       }
       items.forEach(checkSize)
@@ -72,7 +72,7 @@
         }
       }
     }
-    for (const index of [0, 2]) {
+    for (const index of [0, 3]) {
       useUserStore.setState({ user: index === 0 ? { id: "demo", positionLevel: 0 } : null })
       await pause()
       document.querySelector("#root button").click()
@@ -91,7 +91,7 @@
       item.click()
       await pause()
       const messages = toast.getHistory().slice(count)
-      if (index === 2) {
+      if (index === 3) {
         const env = import.meta.env
         const logo = document.querySelector("section img")
         if (!logo?.naturalWidth || logo.src !== document.querySelector("header img").src) {

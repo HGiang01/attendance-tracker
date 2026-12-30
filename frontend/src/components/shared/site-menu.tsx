@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   CircleHelp,
   FileClock,
   Clock3,
@@ -176,6 +177,13 @@ export function SiteMenu() {
               </DropdownMenuRadioGroup>
             </DropdownMenuSubContent>
           </DropdownMenuSub>
+          <DropdownMenuItem
+            className={menuItemClass}
+            render={<Link to="/guide" />}
+          >
+            <BookOpen className="size-4.5" />
+            {t("guide")}
+          </DropdownMenuItem>
           <DropdownMenuItem
             className={menuItemClass}
             render={<Link to="/help" />}

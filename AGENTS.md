@@ -61,6 +61,8 @@
 - When returning monthly attendance summaries, calculate durations in the backend and return each interval once instead of duplicating it in per-category hour fields.
 - When caching, put @Cacheable directly on service methods whose data rarely changes, register the DTO in CacheConfig and put @CacheEvict on the method that commits the change, instead of adding a cache service or caching changing data. Do not cache methods that check permissions inside their body.
 - When managing positions, let admins add, rename and delete them in /admin/positions, never change the level after creation and refuse to delete a position that any account has, including locked and pending ones.
+- When adding or changing a feature that employees or managers use, update the guide page texts in frontend/src/locales/*/guide.json.
+- When laying out the guide page, give each role its own section, employees first. On wide screens put the illustration and feature buttons in one row above the role's panel and fill the window without scrolling. On phones stack the features as full-width rows and open the steps below the pressed one instead of squeezing five buttons into a row. Write steps that say what to press, in the words shown on screen, instead of describing features.
 ## Project Structure
 
 The root `README.md` identifies the attendance-tracker project. The repository is at its initial commit, with no application source, tests, or assets yet. When introducing an application, follow the conventions of the chosen framework and document where contributors can find the entry point, tests, and any static assets.
